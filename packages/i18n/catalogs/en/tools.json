@@ -12,5 +12,8 @@
   "projects.update": "{count, plural, one {Edit a field of a project} other {Edit # fields of a project}}",
   "projects.update_and_set_status": "{count, plural, one {Edit a field of a project and set it to “{status}”} other {Edit # fields of a project and set it to “{status}”}}",
   "tags.apply": "{count, plural, one {Tag an item “{tag}”} other {Tag # items “{tag}”}}",
-  "tags.remove": "{count, plural, one {Take the tag “{tag}” off an item} other {Take the tag “{tag}” off # items}}"
+  "tags.remove": "{count, plural, one {Take the tag “{tag}” off an item} other {Take the tag “{tag}” off # items}}",
+  "workspaces.list": "List the businesses",
+  "workspaces.switch": "{target, select, portfolio {Show all businesses} named {Switch to “{name}”} other {Switch to the chosen business}}",
+  "workspaces.unarchive": "Bring back an archived business"
 }

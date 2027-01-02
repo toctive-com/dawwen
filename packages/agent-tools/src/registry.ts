@@ -8,6 +8,7 @@ import { PEOPLE_TOOLS } from './people.js';
 import { PROJECT_TOOLS } from './projects.js';
 import { type Catalog, catalogOf } from './schema/index.js';
 import { TAG_TOOLS } from './tags.js';
+import { WORKSPACE_TOOLS } from './workspaces.js';
 
 /**
  * A lookup of tools by name. Throws when two share a name, or when a tool runs a command that is not in `commands`: a
@@ -33,6 +34,7 @@ export function toolRegistry(
 /** Every tool; a test keeps it equal to `TOOL_SCHEMAS`. */
 export const TOOLS: Catalog<AnyTool> = toolRegistry([
   ...PEOPLE_TOOLS,
+  ...WORKSPACE_TOOLS,
   ...PROJECT_TOOLS,
   ...TAG_TOOLS,
   ...ITEM_TOOLS,

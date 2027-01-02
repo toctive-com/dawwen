@@ -14,6 +14,8 @@ describe('[F3.2] the tool result the model reads', () => {
       result: { completed: 2 },
       actionGroupId: 'g',
       replayed: true,
+      clientAction: null,
+      ui: null,
     };
     expect(modelResultOf(outcome)).toEqual({ ok: true, result: { completed: 2 } });
   });

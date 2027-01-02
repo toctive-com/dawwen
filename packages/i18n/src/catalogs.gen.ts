@@ -1137,6 +1137,9 @@ export interface Messages {
   "tools.projects.update_and_set_status": { "count": number; "status": string };
   "tools.tags.apply": { "count": number; "tag": string };
   "tools.tags.remove": { "count": number; "tag": string };
+  "tools.workspaces.list": undefined;
+  "tools.workspaces.switch": { "name": string; "target": "named" | "other" | "portfolio" };
+  "tools.workspaces.unarchive": undefined;
   "vocabulary_kinds.brand": undefined;
   "vocabulary_kinds.jargon": undefined;
   "vocabulary_kinds.place": undefined;
@@ -2409,6 +2412,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "tools.projects.update_and_set_status": "{count, plural, zero {تعديل بيانات مشروع وتغيير حالته إلى «{status}»} one {تعديل خانة في بيانات مشروع وتغيير حالته إلى «{status}»} two {تعديل خانتين في بيانات مشروع وتغيير حالته إلى «{status}»} few {تعديل # خانات في بيانات مشروع وتغيير حالته إلى «{status}»} many {تعديل # خانة في بيانات مشروع وتغيير حالته إلى «{status}»} other {تعديل # خانة في بيانات مشروع وتغيير حالته إلى «{status}»}}",
     "tools.tags.apply": "{count, plural, zero {وضع وسم «{tag}»} one {وضع وسم «{tag}» على حاجة} two {وضع وسم «{tag}» على حاجتين} few {وضع وسم «{tag}» على # حاجات} many {وضع وسم «{tag}» على # حاجة} other {وضع وسم «{tag}» على # حاجة}}",
     "tools.tags.remove": "{count, plural, zero {شيل وسم «{tag}»} one {شيل وسم «{tag}» من حاجة} two {شيل وسم «{tag}» من حاجتين} few {شيل وسم «{tag}» من # حاجات} many {شيل وسم «{tag}» من # حاجة} other {شيل وسم «{tag}» من # حاجة}}",
+    "tools.workspaces.list": "عرض الشركات",
+    "tools.workspaces.switch": "{target, select, portfolio {عرض كل الشركات} named {التحويل على «{name}»} other {التحويل على الشركة اللي اخترتها}}",
+    "tools.workspaces.unarchive": "رجوع شركة من الأرشيف",
     "vocabulary_kinds.brand": "علامة تجارية",
     "vocabulary_kinds.jargon": "مصطلح",
     "vocabulary_kinds.place": "مكان",
@@ -3679,6 +3685,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "tools.projects.update_and_set_status": "{count, plural, one {Edit a field of a project and set it to “{status}”} other {Edit # fields of a project and set it to “{status}”}}",
     "tools.tags.apply": "{count, plural, one {Tag an item “{tag}”} other {Tag # items “{tag}”}}",
     "tools.tags.remove": "{count, plural, one {Take the tag “{tag}” off an item} other {Take the tag “{tag}” off # items}}",
+    "tools.workspaces.list": "List the businesses",
+    "tools.workspaces.switch": "{target, select, portfolio {Show all businesses} named {Switch to “{name}”} other {Switch to the chosen business}}",
+    "tools.workspaces.unarchive": "Bring back an archived business",
     "vocabulary_kinds.brand": "Brand",
     "vocabulary_kinds.jargon": "Jargon",
     "vocabulary_kinds.place": "Place",

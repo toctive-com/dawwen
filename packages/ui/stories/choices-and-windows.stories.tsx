@@ -12,6 +12,7 @@ import {
   Text,
   TextField,
   useToast,
+  WorkspaceChoices,
 } from '../src/index.js';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -91,6 +92,56 @@ export function Choices() {
       >
         <Text>{tab === 'details' ? texts.warning : texts.empty}</Text>
       </Tabs>
+    </Column>
+  );
+}
+
+/** The agent's question when a spoken name fits several businesses (E4 F4.1 Behavior 5). */
+export function WhichBusiness() {
+  const texts = useTexts({
+    ar: { question: 'أنهي واحدة؟', archived: 'مؤرشفة', chosen: 'اخترت' },
+    en: { question: 'Which one?', archived: 'Archived', chosen: 'Chosen' },
+  });
+  const [chosen, setChosen] = useState<string | null>(null);
+  return (
+    <Column>
+      <Text>{texts.question}</Text>
+      <WorkspaceChoices
+        label={texts.question}
+        archivedLabel={texts.archived}
+        isDisabled={chosen !== null}
+        onChoose={setChosen}
+        choices={[
+          {
+            workspace_id: 'nour',
+            name: 'كافيه النور',
+            name_alt: null,
+            kind: 'business',
+            color: 'orange',
+            icon: 'coffee',
+            archived: false,
+          },
+          {
+            workspace_id: 'zamalek',
+            name: 'Zamalek Café',
+            name_alt: null,
+            kind: 'business',
+            color: 'teal',
+            icon: 'store',
+            archived: false,
+          },
+          {
+            workspace_id: 'old',
+            name: 'كافيه المعادي',
+            name_alt: null,
+            kind: 'business',
+            color: 'slate',
+            icon: 'coffee',
+            archived: true,
+          },
+        ]}
+      />
+      {chosen !== null && <Text>{`${texts.chosen}: ${chosen}`}</Text>}
     </Column>
   );
 }

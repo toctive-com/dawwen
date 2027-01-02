@@ -51,6 +51,18 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
   (`projects.move`, F4.2-AC3). Ids stay ids there: the card is the owner's, not the model's.
 - **Always asking.** A write that the owner confirms whatever its arguments (`people.create`, D-050) sets
   `confirm: { escalation }`: the call is held with that escalation. An approved call runs like any other.
+- **Client directives.** A read that changes only what the device shows sets `clientAction(result, input)`: the
+  executed outcome carries it as `clientAction`, with real ids, and the model reads the same directive in the
+  projection, with handles. The envelope is `clientActionSchema` of `@dawwen/core` (`set_scope` today; `open_view`
+  joins with `views.open`). On the device, `applyClientAction(directive, handlers)` of `@dawwen/api-client` applies it
+  (`set_scope` → `useActiveScope().setScope`) and ignores a type from a newer server. `workspaces.switch` is the example
+  (`packages/agent-tools/src/workspaces.ts`).
+- **What the screens show.** `ui(result, input)` is the outcome's `ui`: what a chat shows besides the text, with real
+  ids, such as the choices of `workspaces.switch` (`workspaceSwitchUiSchema` of `@dawwen/core`) that
+  `WorkspaceChoices` of `@dawwen/ui` renders as chips.
+- **A deleted conversation workspace.** Every call is refused as `not_found` when the conversation's workspace is
+  gone, except a read with `runsWithoutWorkspace: true` (`workspaces.list`, `workspaces.switch`), which runs in the
+  portfolio so the owner can leave it.
 
 ## The export
 

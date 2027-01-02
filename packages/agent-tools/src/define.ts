@@ -2,7 +2,7 @@
 // The server half of a tool (E3 F3.2 Behavior 1, 02-architecture §5.2): what a call runs and what the model sees of
 // the result. A tool is a thin wrapper: a write runs a `core` command, the same one the screens run; a read runs a
 // query. The executor (T3.2-03) validates, authorizes, decides the risk and records the action group around it.
-import type { AnyCommand, Change, CommandContext, Json } from '@dawwen/core';
+import type { AnyCommand, Change, ClientAction, CommandContext, Json } from '@dawwen/core';
 import type { z } from 'zod';
 import type { Escalation } from './executor/outcome.js';
 import type { RiskContext, ToolInput, ToolSchema } from './schema/index.js';
@@ -91,6 +91,23 @@ export interface QueryImplementation<Input extends ToolInput, Result> {
   query: (context: QueryContext, input: z.output<Input>) => Promise<Result>;
   /** The compact result the model reads, entities as `entityRef(kind, id)` (see `CommandImplementation.project`). */
   project: (result: Result, input: z.output<Input>) => Json;
+  /**
+   * What the device does after the result (the `client_action` of the F3.2 catalog): `workspaces.switch` sets the
+   * active scope. Real ids, for the client; the model reads the same directive in `project`, with handles. Only a read
+   * has one: it changes what a device shows, never data.
+   */
+  clientAction?: (result: Result, input: z.output<Input>) => ClientAction | null;
+  /**
+   * What the screens show of the result besides the text, with real ids (F3.2 Behavior 3a "UI"): the chips of a
+   * question, a deep link. Null: nothing.
+   */
+  ui?: (result: Result, input: z.output<Input>) => Json | null;
+  /**
+   * Runs even when the conversation's workspace is gone (deleted since the conversation began), in the portfolio:
+   * `workspaces.list` and `workspaces.switch` are how the owner leaves it. Every other tool is refused as `not_found`
+   * there, so nothing reads or writes in a workspace that no longer exists.
+   */
+  runsWithoutWorkspace?: true;
 }
 
 export type CommandTool<
@@ -152,6 +169,14 @@ export function defineTool(
     return Object.freeze({ ...schema, kind: 'command' as const, ...implementation });
   }
   if (typeof implementation.query !== 'function') fail('the query is not a function');
+  for (const part of ['clientAction', 'ui'] as const) {
+    const given: unknown = implementation[part];
+    if (given !== undefined && typeof given !== 'function') fail(`${part} is not a function`);
+  }
+  const { runsWithoutWorkspace } = implementation;
+  if (runsWithoutWorkspace !== undefined && runsWithoutWorkspace !== true) {
+    fail('runsWithoutWorkspace is true or absent');
+  }
   // A query changes nothing, so there is nothing to confirm and nothing to escalate.
   if (schema.tier !== 'read') fail('a query is a read');
   if (schema.risk) fail('a read does not escalate');

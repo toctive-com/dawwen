@@ -111,6 +111,23 @@ describe('[F3.2] defineTool', () => {
     ).toThrow(/a read does not escalate/);
   });
 
+  test('a client directive, a ui payload and runsWithoutWorkspace are checked', () => {
+    const query = () => Promise.resolve([]);
+    const project = () => null;
+    expect(() => defineTool(listSchema, { query, project, ui: 1 } as never)).toThrow(
+      /ui is not a function/,
+    );
+    expect(() => defineTool(listSchema, { query, project, clientAction: 'x' } as never)).toThrow(
+      /clientAction is not a function/,
+    );
+    expect(() =>
+      defineTool(listSchema, { query, project, runsWithoutWorkspace: false } as never),
+    ).toThrow(/runsWithoutWorkspace/);
+    expect(defineTool(listSchema, { query, project, runsWithoutWorkspace: true })).toMatchObject({
+      runsWithoutWorkspace: true,
+    });
+  });
+
   test('takes either a command or a query, never both or neither', () => {
     expect(() =>
       defineTool(completeSchema, {

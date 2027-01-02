@@ -6,6 +6,7 @@ import { ITEM_TOOL_SCHEMAS } from './items.js';
 import { PEOPLE_TOOL_SCHEMAS } from './people.js';
 import { PROJECT_TOOL_SCHEMAS } from './projects.js';
 import { TAG_TOOL_SCHEMAS } from './tags.js';
+import { WORKSPACE_TOOL_SCHEMAS } from './workspaces.js';
 
 export interface Catalog<T extends { name: string }> {
   /** In the order they were given. */
@@ -34,6 +35,7 @@ export function catalogOf<T extends { name: string }>(entries: readonly T[]): Ca
 /** Every tool the agent may be offered, for the screens. */
 export const TOOL_SCHEMAS: Catalog<AnyToolSchema> = catalogOf<AnyToolSchema>([
   ...PEOPLE_TOOL_SCHEMAS,
+  ...WORKSPACE_TOOL_SCHEMAS,
   ...PROJECT_TOOL_SCHEMAS,
   ...TAG_TOOL_SCHEMAS,
   ...ITEM_TOOL_SCHEMAS,
