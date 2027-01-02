@@ -56,7 +56,8 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
   projection, with handles. The envelope is `clientActionSchema` of `@dawwen/core` (`set_scope` today; `open_view`
   joins with `views.open`). On the device, `applyClientAction(directive, handlers)` of `@dawwen/api-client` applies it
   (`set_scope` → `useActiveScope().setScope`) and ignores a type from a newer server. `workspaces.switch` is the example
-  (`packages/agent-tools/src/workspaces.ts`).
+  (`packages/agent-tools/src/workspaces.ts`); [Workspace scope](workspace-scope.md) says how the runner and the chat
+  must apply its `set_scope`.
 - **What the screens show.** `ui(result, input)` is the outcome's `ui`: what a chat shows besides the text, with real
   ids, such as the choices of `workspaces.switch` (`workspaceSwitchUiSchema` of `@dawwen/core`) that
   `WorkspaceChoices` of `@dawwen/ui` renders as chips.

@@ -951,6 +951,11 @@
       "updated": "2027-01-02",
       "note": "workspaces.list, workspaces.switch (read, no action group) and workspaces.unarchive (write, new F3.2 row) in agent-tools. The switch resolves the spoken name with core suggest over names, name_alt and trusted aliases; a spoken Latin article (el/al/il/the) is dropped, so \"el mat3am\" finds المطعم with no alias. Best tier only: one match (or the one whole match) switches, several are up to 5 choices, an archived one is the unarchive offer; a prefix or near match of fewer than 3 letters beyond the article is only a choice, and an article alone is none. list and switch also run when the conversation's workspace was deleted (runsWithoutWorkspace), in the portfolio. The set_scope envelope is clientActionSchema in core, the chips payload workspaceSwitchUiSchema; executed outcomes carry clientAction and ui (real ids); applyClientAction in api-client applies it; WorkspaceChoices chips in @dawwen/ui. For the runner (T3.1-01/T3.1-17, no status row yet): it must apply an executed outcome's clientAction set_scope to agent_conversations.workspace_id (portfolio = NULL) in the turn's transaction and send it to the client; the chat (T3.1-05/T3.1-06) renders ui and calls applyClientAction."
     },
+    "T4.1-12": {
+      "status": "done",
+      "updated": "2027-01-02",
+      "note": "Help page Businesses and switching (docs/help/ar|en/businesses-and-switching.md, in the help index): the Workspaces tab, archive and restore, the switcher and Ctrl/Cmd+0-9, device-local scope, the quick-capture pill. Voice switching is left out until the chat ships. Developer note docs/workspace-scope.md: scope values (workspace, portfolio, Personal, archived), what is scoped, the set_scope envelope and results, how the runner and the chat apply it, and the gaps (T3.1-01/17, T3.1-05/06, F4.5 views, T4.1-07)."
+    },
     "T4.2-01": {
       "status": "done",
       "updated": "2026-12-29",
