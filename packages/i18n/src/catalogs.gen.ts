@@ -1128,6 +1128,9 @@ export interface Messages {
   "tools.people.merge": { "count": number };
   "tools.people.search": { "query": string };
   "tools.people.update": { "count": number };
+  "tools.workspaces.list": undefined;
+  "tools.workspaces.switch": { "name": string; "target": "named" | "other" | "portfolio" };
+  "tools.workspaces.unarchive": undefined;
   "vocabulary_kinds.brand": undefined;
   "vocabulary_kinds.jargon": undefined;
   "vocabulary_kinds.place": undefined;
@@ -2391,6 +2394,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "tools.people.merge": "{count, plural, zero {دمج أشخاص} one {دمج شخص في شخص تاني} two {دمج شخصين في شخص واحد} few {دمج # أشخاص في شخص واحد} many {دمج # شخص في شخص واحد} other {دمج # شخص في شخص واحد}}",
     "tools.people.search": "البحث عن «{query}» في الناس",
     "tools.people.update": "{count, plural, zero {تعديل بيانات شخص} one {تعديل خانة في بيانات شخص} two {تعديل خانتين في بيانات شخص} few {تعديل # خانات في بيانات شخص} many {تعديل # خانة في بيانات شخص} other {تعديل # خانة في بيانات شخص}}",
+    "tools.workspaces.list": "عرض الشركات",
+    "tools.workspaces.switch": "{target, select, portfolio {عرض كل الشركات} named {التحويل على «{name}»} other {التحويل على الشركة اللي اخترتها}}",
+    "tools.workspaces.unarchive": "رجوع شركة من الأرشيف",
     "vocabulary_kinds.brand": "علامة تجارية",
     "vocabulary_kinds.jargon": "مصطلح",
     "vocabulary_kinds.place": "مكان",
@@ -3652,6 +3658,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "tools.people.merge": "{count, plural, one {Merge a person into another} other {Merge # people into one}}",
     "tools.people.search": "Search people for “{query}”",
     "tools.people.update": "{count, plural, one {Edit a field of a person} other {Edit # fields of a person}}",
+    "tools.workspaces.list": "List the businesses",
+    "tools.workspaces.switch": "{target, select, portfolio {Show all businesses} named {Switch to “{name}”} other {Switch to the chosen business}}",
+    "tools.workspaces.unarchive": "Bring back an archived business",
     "vocabulary_kinds.brand": "Brand",
     "vocabulary_kinds.jargon": "Jargon",
     "vocabulary_kinds.place": "Place",

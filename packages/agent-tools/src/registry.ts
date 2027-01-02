@@ -5,6 +5,7 @@ import { type AnyCommand, COMMANDS } from '@dawwen/core';
 import type { AnyTool } from './define.js';
 import { PEOPLE_TOOLS } from './people.js';
 import { type Catalog, catalogOf } from './schema/index.js';
+import { WORKSPACE_TOOLS } from './workspaces.js';
 
 /**
  * A lookup of tools by name. Throws when two share a name, or when a tool runs a command that is not in `commands`: a
@@ -25,4 +26,4 @@ export function toolRegistry(
 }
 
 /** Every tool; a test keeps it equal to `TOOL_SCHEMAS`. */
-export const TOOLS: Catalog<AnyTool> = toolRegistry([...PEOPLE_TOOLS]);
+export const TOOLS: Catalog<AnyTool> = toolRegistry([...PEOPLE_TOOLS, ...WORKSPACE_TOOLS]);

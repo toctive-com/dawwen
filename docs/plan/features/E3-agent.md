@@ -472,6 +472,7 @@ WhatsApp/background runs) can call safely, with ar/en previews and full audit.
 | `workspaces.list` | read | F4.1 | T4.1-09 | M2 | Canonical name (F4.1 wrote `workspace.list`) |
 | `setup.apply` | bulk | F4.7 | T4.7-17 | M2 | Setup-interview only (F3.1 Behavior 14): creates workspaces/projects, writes `time_prefs.work_hours`/routine fields in one previewed group; never T4 groups |
 | `workspaces.switch` | read (client state only; no action group) | F4.1 | T4.1-09 | M2 | Sets `agent_conversations.workspace_id` and emits `client_action: set_scope`. Replaces `context.set_workspace` and F4.1's `workspace.switch` |
+| `workspaces.unarchive` | write | F4.1 | T4.1-09 | M2 | The unarchive offer of `workspaces.switch` when the owner names an archived business (F4.1 Behavior 6) |
 | `views.open` | read | F4.5 | T4.5-11 | M2 | `client_action: open_view` |
 | `reminders.set` / `reminders.cancel` | write | F4.3 | T3.2-06 | M2 | Prayer-anchored allowed |
 | `calendar.get` | read | F4.6 | T4.6-13 | M3 | Free text of events organized by someone else taints when projected; the owner's own events and all structured fields never taint (D-073) |

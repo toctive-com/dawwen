@@ -148,6 +148,8 @@ export async function executeToolCall(
         result: await withHandles(tool.project(rows, input), turn.handles),
         actionGroupId: undefined,
         replayed: false,
+        clientAction: tool.clientAction?.(rows, input) ?? null,
+        ui: tool.ui?.(rows, input) ?? null,
       };
     }
     const write = { tool, input, risk, id, toolCallId, conversationId: call.conversationId };
@@ -208,6 +210,8 @@ async function runWrite(
       result: await withHandles(tool.project({ changes: previous.changes }, input), turn.handles),
       actionGroupId: previous.groupId,
       replayed: true,
+      clientAction: null,
+      ui: null,
     };
   }
 
@@ -297,6 +301,8 @@ async function runWrite(
       result: await withHandles(tool.project({ changes: run.changes }, input), turn.handles),
       actionGroupId: run.groupId,
       replayed: false,
+      clientAction: null,
+      ui: null,
     };
   } catch (error) {
     if (error instanceof HoldForOwner) return await hold(error.escalations, error.lockedFields);

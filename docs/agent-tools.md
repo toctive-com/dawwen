@@ -44,6 +44,14 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
   `confirm: { escalation, card }`: the call is held with that escalation, and the held outcome carries `card(context,
   input)`, read after the dry run, for the confirmation card (ids stay ids there: the card is the owner's, not the
   model's). An approved call runs like any other.
+- **Client directives.** A read that changes only what the device shows sets `clientAction(result, input)`: the
+  executed outcome carries it as `clientAction`, with real ids, and the model reads the same directive in the
+  projection, with handles. The envelope is `clientActionSchema` of `@dawwen/core` (`set_scope` today; `open_view`
+  joins with `views.open`). On the device, `applyClientAction(directive, handlers)` of `@dawwen/api-client` applies it
+  (`set_scope` → `useActiveScope().setScope`) and ignores a type from a newer server. `workspaces.switch` is the example
+  (`packages/agent-tools/src/workspaces.ts`).
+- **What the screens show.** `ui(result, input)` is the outcome's `ui`: what a chat shows besides the text, with real
+  ids, such as the choices of `workspaces.switch` that `WorkspaceChoices` of `@dawwen/ui` renders as chips.
 
 ## The export
 

@@ -252,5 +252,90 @@
       "additionalProperties": false
     },
     "unions": 4
+  },
+  {
+    "name": "workspaces.list",
+    "wire_name": "workspaces__list",
+    "description": "List the owner's businesses in their order, with their handles, other names and which one is active. Archived ones only when asked. e.g. «عندي كام شركة؟»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "include_archived": {
+          "type": "boolean",
+          "description": "True to list archived businesses too"
+        }
+      },
+      "required": [
+        "include_archived"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 0
+  },
+  {
+    "name": "workspaces.switch",
+    "wire_name": "workspaces__switch",
+    "description": "Show one business, or all of them, on the owner’s device. Give the name as said, or the handle of a business the owner chose, or portfolio. Changes no data. When names are close it returns choices to ask about; when the business is archived it returns an offer to unarchive it. e.g. «حوّلني على المطعم», «وريني كل الشركات»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at least 1, length at most 60)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The business as the owner said it, or null"
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^W\\d{1,6}$",
+              "description": "workspace handle from an earlier result, like W12"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The business the owner chose from a list, or null"
+        },
+        "portfolio": {
+          "type": "boolean",
+          "description": "True for all businesses; then name and workspace_id are null"
+        }
+      },
+      "required": [
+        "name",
+        "workspace_id",
+        "portfolio"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 2
+  },
+  {
+    "name": "workspaces.unarchive",
+    "wire_name": "workspaces__unarchive",
+    "description": "Bring back an archived business, with its items, once the owner agreed to the offer of workspaces.switch. e.g. «أيوه رجّع المطعم»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^W\\d{1,6}$",
+          "description": "workspace handle from an earlier result, like W12"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 0
   }
 ]
