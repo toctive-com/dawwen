@@ -5,7 +5,7 @@ import { createDatabase, type Database, migrate, schema } from '@dawwen/db';
 import { createMemoryMailer, type MemoryMailer } from '@dawwen/notify';
 import { createLogger } from '@dawwen/observability';
 import { CONTAINER_STOP_MS } from '@dawwen/testing';
-import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import { startPostgres, type TestPostgres, type TestTemplate } from '@dawwen/testing/postgres';
 import { asc, eq } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -35,9 +35,12 @@ const links = {
 };
 
 let postgres: TestPostgres;
+/** Migrated once, and copied for each test: a migration per test took most of a test's timeout on CI. */
+let migrated: TestTemplate;
 let rules: SecurityRules;
 beforeAll(async () => {
   postgres = await startPostgres();
+  migrated = await postgres.createTemplate(({ ownerUrl }) => migrate(ownerUrl));
   rules = await loadSecurityRules();
 }, 120_000);
 afterAll(() => postgres.stop(), CONTAINER_STOP_MS);
@@ -51,8 +54,7 @@ let now: Date;
 let closers: (() => Promise<unknown>)[] = [];
 
 beforeEach(async () => {
-  const database = await postgres.createDatabase();
-  await migrate(database.ownerUrl);
+  const database = await migrated.createDatabase();
   const pool = new pg.Pool({ connectionString: database.ownerUrl });
   owner = drizzle(pool);
   const options = { max: 2, onError: () => undefined };

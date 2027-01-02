@@ -31,7 +31,18 @@ export interface TestDatabase {
 export interface TestPostgres extends AsyncDisposable {
   /** Creates an empty database with the product's roles and extensions. */
   createDatabase(): Promise<TestDatabase>;
+  /**
+   * Prepares a database once, for example migrates it, and returns a source of copies of it. A copy is a file copy on the
+   * server and takes a fraction of the time of the preparation: a test that needs a fresh migrated database takes a copy
+   * instead of migrating one, which on a busy CI runner takes most of a test's timeout.
+   */
+  createTemplate(prepare: (database: TestDatabase) => Promise<void>): Promise<TestTemplate>;
   stop(): Promise<void>;
+}
+
+export interface TestTemplate {
+  /** Creates a database with the contents of the template as it was prepared. */
+  createDatabase(): Promise<TestDatabase>;
 }
 
 /** Starts a throwaway Postgres server. Share one per test file, with a database per test. */
@@ -58,21 +69,33 @@ export async function startPostgres(): Promise<TestPostgres> {
     throw error;
   }
 
+  const copy = async (template: string): Promise<TestDatabase> => {
+    const name = `test_${randomUUID().replaceAll('-', '')}`;
+    await run(urlOf('postgres'), `CREATE DATABASE ${name} TEMPLATE ${template} OWNER dawwen_owner`);
+    return {
+      ownerUrl: urlOf(name, 'dawwen_owner'),
+      appUrl: urlOf(name, 'dawwen_app'),
+      authUrl: urlOf(name, 'dawwen_auth'),
+      opsUrl: urlOf(name, 'dawwen_ops'),
+      replicationUrl: urlOf(name, 'powersync_repl'),
+      reportingUrl: urlOf(name, 'dawwen_reporting'),
+    };
+  };
+
   return {
-    async createDatabase() {
-      const name = `test_${randomUUID().replaceAll('-', '')}`;
+    createDatabase: () => copy(TEMPLATE),
+    async createTemplate(prepare) {
+      const database = await copy(TEMPLATE);
+      await prepare(database);
+      const name = new URL(database.ownerUrl).pathname.slice(1);
+      // A database is copied only while nobody is connected to it: end what the preparation left open, and let nobody
+      // connect again, so a copy never fails because a test still holds the template.
       await run(
         urlOf('postgres'),
-        `CREATE DATABASE ${name} TEMPLATE ${TEMPLATE} OWNER dawwen_owner`,
+        `ALTER DATABASE ${name} ALLOW_CONNECTIONS false;
+         SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${name}';`,
       );
-      return {
-        ownerUrl: urlOf(name, 'dawwen_owner'),
-        appUrl: urlOf(name, 'dawwen_app'),
-        authUrl: urlOf(name, 'dawwen_auth'),
-        opsUrl: urlOf(name, 'dawwen_ops'),
-        replicationUrl: urlOf(name, 'powersync_repl'),
-        reportingUrl: urlOf(name, 'dawwen_reporting'),
-      };
+      return { createDatabase: () => copy(name) };
     },
     stop,
     [Symbol.asyncDispose]: stop,
