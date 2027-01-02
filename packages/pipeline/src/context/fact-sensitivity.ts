@@ -11,6 +11,7 @@ import {
   findUnsafeSpans,
   type Layer2Failure,
   type Layer2Result,
+  MEMORY_FACT_MAX,
   removeSpans,
   type SensitivityVerdict,
 } from '@dawwen/core';
@@ -55,8 +56,14 @@ export interface FactSensitivityRequest {
   promptVersion: string;
 }
 
-/** Dropped by the fold: harakat, the superscript alef, tatweel, and format controls (zero-width, bidi, soft hyphen). */
-const DROPPED = /[\u064B-\u065F\u0670\u0640\p{Cf}]/u;
+/** Dropped by the fold: harakat, the superscript alef and tatweel. */
+const DROPPED = /[\u064B-\u065F\u0670\u0640]/u;
+/**
+ * Format controls (zero-width, bidi, soft hyphen): dropped too, so «ح\u200Bسن» is «حسن», but each one is a possible
+ * word boundary, so «حسن\u200Bعيان» is «حسن» and a word.
+ */
+const FORMAT = /\p{Cf}/u;
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 /** The letter folds of `normalizeArabic` in core, one character at a time. */
 const LETTERS: Readonly<Record<string, string>> = {
   أ: 'ا',
@@ -75,6 +82,8 @@ interface Folded {
   /** For each character of `text`, the span of the original character it came from. */
   starts: number[];
   ends: number[];
+  /** `breaks[i]`: a format control was dropped right before character `i` (or at the end, `i = text.length`). */
+  breaks: Uint8Array;
 }
 
 /**
@@ -83,11 +92,16 @@ interface Folded {
  * plain spelling, and a hit is cut from the text as it was written.
  */
 function foldWithMap(text: string): Folded {
-  const folded: Folded = { text: '', starts: [], ends: [] };
+  const folded: Omit<Folded, 'breaks'> = { text: '', starts: [], ends: [] };
+  const breaks = new Set<number>();
   let at = 0;
   for (const char of text) {
     const start = at;
     at += char.length;
+    if (FORMAT.test(char)) {
+      breaks.add(folded.starts.length);
+      continue;
+    }
     if (DROPPED.test(char)) continue;
     const out = LETTERS[char] ?? char.normalize('NFKC').toLowerCase();
     for (const unit of out) {
@@ -96,7 +110,9 @@ function foldWithMap(text: string): Folded {
       folded.ends.push(at);
     }
   }
-  return folded;
+  const marks = new Uint8Array(folded.starts.length + 1);
+  for (const index of breaks) marks[index] = 1;
+  return { ...folded, breaks: marks };
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -116,10 +132,11 @@ const HANDLE = /(?<![\p{L}\p{N}_.@])@[\p{L}\p{N}_.]{2,}/gu;
 function contactSpans(text: string): { start: number; end: number }[] {
   const spans: { start: number; end: number }[] = findUnsafeSpans(text);
   for (const match of text.matchAll(HANDLE)) {
-    const handle = match[0].replace(/\.+$/, '');
     const start = match.index;
-    const end = start + handle.length;
-    if (handle.length < 3 || spans.some((span) => span.start < end && start < span.end)) continue;
+    // Trailing dots end the sentence, not the handle. A backward scan: `/\.+$/` is quadratic on a run of dots.
+    let end = start + match[0].length;
+    while (end > start && text[end - 1] === '.') end--;
+    if (end - start < 3 || spans.some((span) => span.start < end && start < span.end)) continue;
     spans.push({ start, end });
   }
   return spans;
@@ -134,16 +151,31 @@ function nameSpans(text: string, names: readonly string[]): { start: number; end
   ].sort((a, b) => b.length - a.length);
   const taken = new Uint8Array(folded.text.length);
   const spans: { start: number; end: number }[] = [];
+  /**
+   * A word boundary of the folded text at `index`, between a match and its neighbour: the edge of the text, a
+   * dropped format control, or a neighbour that is no letter or digit.
+   */
+  const boundary = (index: number) =>
+    index <= 0 ||
+    index >= folded.text.length ||
+    folded.breaks[index] === 1 ||
+    !LETTER_OR_DIGIT.test(folded.text[index - 1] ?? '') ||
+    !LETTER_OR_DIGIT.test(folded.text[index] ?? '');
   for (const key of keys) {
-    const pattern = new RegExp(
-      `(?<![\\p{L}\\p{N}])([وف]?[بلك]?(?:ال)?)(${escape(key)})(?![\\p{L}\\p{N}])`,
-      'gu',
-    );
-    for (const match of folded.text.matchAll(pattern)) {
+    // The words of a name may be written together or with a hyphen: «ابوعلي», «Abu-Ali».
+    const body = key.split(/\s+/).map(escape).join('(?:\\s+|[-\u2010-\u2014_]|)');
+    // The letters Arabic joins to the front of a word, «لل» («للحسن») included.
+    const pattern = new RegExp(`([وف]?(?:لل|[بلك])?(?:ال)?)(${body})`, 'gu');
+    for (let match = pattern.exec(folded.text); match; match = pattern.exec(folded.text)) {
       const word = match.index;
-      if (IDIOMS.some((idiom) => folded.text.startsWith(idiom, word))) continue;
       const start = word + (match[1] ?? '').length;
       const end = start + (match[2] ?? '').length;
+      // Not a whole word here: look again one character later, where a shorter prefix may make one.
+      if (!boundary(word) || !boundary(end)) {
+        pattern.lastIndex = word + 1;
+        continue;
+      }
+      if (IDIOMS.some((idiom) => folded.text.startsWith(idiom, word))) continue;
       if (taken.subarray(start, end).some(Boolean)) continue;
       taken.fill(1, start, end);
       let originalEnd = folded.ends[end - 1] ?? text.length;
@@ -157,8 +189,10 @@ function nameSpans(text: string, names: readonly string[]): { start: number; end
 
 /**
  * The fact as the model may see it. Contact details and social handles are cut out (`removeSpans`); then each name of
- * the person is «فلان»: compared folded (spelling variants, harakat, tatweel, case), as a whole word, also with the
- * letters Arabic joins to its front («و», «ف», «ب», «ل», «ك», «ال»), except in idioms such as «لحسن الحظ».
+ * the person is «فلان»: compared folded (spelling variants, harakat, tatweel, format controls, case), as a whole word
+ * (a format control counts as a boundary), also with the letters Arabic joins to its front («و», «ف», «ب», «ل», «ك»,
+ * «لل», «ال»), and with the words of a name together or hyphenated («ابوعلي», «Abu-Ali»); except in idioms such as
+ * «لحسن الحظ».
  */
 export function redactFact(text: string, names: readonly string[]): string {
   const clean = removeSpans(text, contactSpans(text));
@@ -233,11 +267,13 @@ export async function askFactSensitivity(
   input: FactSensitivityInput,
 ): Promise<Layer2Result> {
   const timer = AbortSignal.timeout(deps.timeoutMs ?? FACT_SENSITIVITY_TIMEOUT_MS);
+  // A fact is at most MEMORY_FACT_MAX characters (the commands' schema): no longer text reaches the scans or the model.
+  const capped = { ...input, text: input.text.slice(0, MEMORY_FACT_MAX) };
   try {
     if (deps.task === null || !deps.task.enabled) return { status: 'failed', reason: 'no_chain' };
     const route = budgetRoute(deps.task, deps.budget);
     if (route.kind !== 'models') return { status: 'failed', reason: 'no_chain' };
-    const request = renderFactSensitivityRequest(input, deps.delimit);
+    const request = renderFactSensitivityRequest(capped, deps.delimit);
     const answer = await deps.client.chat({
       task: route.task,
       tenantId: deps.tenantId,
@@ -262,5 +298,18 @@ export async function checkFactSensitivity(
   input: FactSensitivityInput,
 ): Promise<FactSensitivityCheck> {
   const layer2 = await askFactSensitivity(deps, input);
-  return { ...combineSensitivity(input.text, layer2), layer2 };
+  return { ...combineSensitivity(input.text.slice(0, MEMORY_FACT_MAX), layer2), layer2 };
+}
+
+/**
+ * One entry of `factChecks` (`RunOptions` of packages/db, `Environment` of core) for a fact text a command will store:
+ * the text as the command parses it (trimmed), and what layer 2 said about it. The `POST /v1/commands` route calls it
+ * for the `fact` of `memory.edit` before it opens the transaction; without the entry the fact is stored sensitive.
+ */
+export async function factCheckEntry(
+  deps: FactSensitivityDeps,
+  input: FactSensitivityInput,
+): Promise<[string, Layer2Result]> {
+  const text = input.text.trim();
+  return [text, await askFactSensitivity(deps, { ...input, text })];
 }

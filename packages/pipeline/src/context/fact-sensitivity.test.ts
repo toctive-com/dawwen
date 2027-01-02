@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The sensitivity check of one fact (F3.6 Behavior 4a, T3.6-13): what the model sees, and fail closed on every way the
 // `facts.sensitivity` call can go wrong.
+import { MEMORY_FACT_MAX } from '@dawwen/core';
 import { AiError, type AiClient, readSnapshot, resolveTask } from '@dawwen/ai';
 import { describe, expect, test, vi } from 'vitest';
 import {
   askFactSensitivity,
   checkFactSensitivity,
+  factCheckEntry,
   PERSON_PLACEHOLDER,
   redactFact,
   renderFactSensitivityRequest,
@@ -69,6 +71,26 @@ describe('what the model sees', () => {
     );
   });
 
+  test('«لل» before a name is a prefix too', () => {
+    expect(redactFact('قلت للحسن امبارح', ['حسن'])).toBe(`قلت لل${PERSON_PLACEHOLDER} امبارح`);
+  });
+
+  test('a format control is a word boundary, also where it glues the name to the next word', () => {
+    expect(redactFact('حسن\u200Bعيان', ['حسن'])).toBe(`${PERSON_PLACEHOLDER}\u200Bعيان`);
+    expect(redactFact('قابلت\u200Fحسن', ['حسن'])).toBe(`قابلت\u200F${PERSON_PLACEHOLDER}`);
+    // Without the control, the same letters are one other word.
+    expect(redactFact('حسنعيان', ['حسن'])).toBe('حسنعيان');
+  });
+
+  test.each([
+    ['ابوعلي عنده سكر', 'أبو علي'],
+    ['أبو-علي عنده سكر', 'ابو علي'],
+    ['Abu-Ali 3ando sokkar', 'abu ali'],
+    ['AbuAli 3ando sokkar', 'Abu Ali'],
+  ])('a name of two words is found written together or hyphenated: %s', (text, name) => {
+    expect(redactFact(text, [name]).startsWith(`${PERSON_PLACEHOLDER} `)).toBe(true);
+  });
+
   test('idioms in which a name is an ordinary word stay', () => {
     expect(redactFact('لحسن الحظ حسن خف', ['حسن'])).toBe(`لحسن الحظ ${PERSON_PLACEHOLDER} خف`);
     expect(redactFact('عمل كده بحسن نية', ['حسن'])).toBe('عمل كده بحسن نية');
@@ -85,6 +107,15 @@ describe('what the model sees', () => {
     ['الأكونت (@حسن_مصر) بتاعه', 'الأكونت () بتاعه'],
   ])('a social handle is cut out: %s', (text, expected) => {
     expect(redactFact(text, [])).toBe(expected);
+  });
+
+  test('a handle with a long run of dots is trimmed in linear time', () => {
+    const dots = (n: number) => `حسابه @hassan${'.'.repeat(n)}x`;
+    expect(redactFact('حسابه @hassan_eg...', [])).toBe('حسابه...');
+    const started = performance.now();
+    redactFact(dots(100_000), []);
+    // The regex trim took ≈ 13 s here; the backward scan takes milliseconds.
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   test('the @ of an email is no handle; the email goes as a contact detail', () => {
@@ -237,6 +268,29 @@ describe('[F3.6-AC10] fail closed', () => {
     ).toMatchObject({ sensitive: true, layer2: { status: 'failed', reason: 'unavailable' } });
     expect(calls).toHaveLength(0);
     expect(onFailure).toHaveBeenCalledOnce();
+  });
+
+  test('no more than MEMORY_FACT_MAX characters of a fact reach the model', async () => {
+    const { client, calls } = answering({ sensitivity: 'none', categories: [] });
+    const long = `${'ا'.repeat(MEMORY_FACT_MAX)}${'ب'.repeat(100_000)}`;
+    await askFactSensitivity({ client, task, tenantId, budget: 'ok' }, { ...CLEAN, text: long });
+    const user = calls[0]?.messages[1]?.content as string;
+    expect(user).toContain('ا'.repeat(MEMORY_FACT_MAX));
+    expect(user).not.toContain('ب');
+  });
+
+  test('factCheckEntry gives the trimmed text and the answer, as factChecks wants them', async () => {
+    const { client, calls } = answering({ sensitivity: 'unsure', categories: ['health'] });
+    expect(
+      await factCheckEntry(
+        { client, task, tenantId, budget: 'ok' },
+        { ...EUPHEMISM, text: `  ${EUPHEMISM.text}\n` },
+      ),
+    ).toEqual([
+      EUPHEMISM.text,
+      { status: 'answered', sensitivity: 'unsure', categories: ['health'] },
+    ]);
+    expect(calls).toHaveLength(1);
   });
 
   test("the caller's own cancellation is passed on, not read as an answer", async () => {

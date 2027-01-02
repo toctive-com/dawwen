@@ -18,6 +18,7 @@ export {
   askFactSensitivity,
   checkFactSensitivity,
   FACT_SENSITIVITY_PROMPT_VERSION,
+  factCheckEntry,
   FACT_SENSITIVITY_TIMEOUT_MS,
   type FactSensitivityCheck,
   type FactSensitivityDeps,

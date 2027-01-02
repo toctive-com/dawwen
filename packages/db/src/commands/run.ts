@@ -47,8 +47,8 @@ export interface RunOptions {
   jobs?: JobQueue | undefined;
   /**
    * Layer 2 of the fact sensitivity check for the fact texts of these commands (`Environment.factChecks` of core): the
-   * route runs `checkFactSensitivity` of packages/pipeline before it opens the transaction. Without it `memory.edit`
-   * stores every changed fact sensitive (fail closed).
+   * route builds each entry with `factCheckEntry` of packages/pipeline before it opens the transaction. Without it
+   * `memory.edit` stores every changed fact sensitive (fail closed).
    */
   factChecks?: ReadonlyMap<string, Layer2Result> | undefined;
 }

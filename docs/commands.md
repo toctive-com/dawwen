@@ -226,13 +226,13 @@ Rules for `run`:
   Edit changes an `accepted` fact and clears `ai_use_allowed`. The owner's typing is the confirmed act of D-090: a
   normal fact whose new text the check of F3.6 Behavior 4a finds sensitive is auto-marked. The check is
   `combineSensitivity()`: the stricter of the lexicon and the `facts.sensitivity` model call. Layer 2 is never an
-  argument, so no client can claim a fact is harmless: the server runs `checkFactSensitivity()` of `packages/pipeline`
-  on the trimmed text before it opens the transaction and passes the result as `factChecks` (`RunOptions` of
-  packages/db, `Environment` of core); the command reads it with `context.factSensitivity(text)`, bound to its own
-  text. **The `POST /v1/commands` route must do this before `memory.edit`**, or every typed edit is stored sensitive:
-  a text without a check counts as sensitive (fail closed), as it does for `unsure`, a timeout, a refusal or an answer
-  outside the schema. Because a sensitive fact must be the owner's
-  (`memory_facts_sensitivity_check`) and only the Repo writes `created_by`, the edit forgets the old row and inserts
+  argument, so no client can claim a fact is harmless: before it opens the transaction, the server builds the entry
+  with `factCheckEntry()` of `packages/pipeline` (the trimmed text and the `facts.sensitivity` answer) and passes it in
+  `factChecks` (`RunOptions` of packages/db, `Environment` of core); the command reads it with
+  `context.factSensitivity(text)`, bound to its own text. **The `POST /v1/commands` route must do this before
+  `memory.edit`**, or every typed edit is stored sensitive: a text without a check counts as sensitive (fail closed),
+  as it does for `unsure`, a timeout, a refusal or an answer outside the schema. Because a sensitive fact must be the
+  owner's (`memory_facts_sensitivity_check`) and only the Repo writes `created_by`, the edit forgets the old row and inserts
   the text as a `sensitive`, `accepted` fact with the id `markedFactId(tenant, id)`, stamped with the caller.
   `memory.unmarkSensitive` is the owner's "not sensitive": the fact becomes `normal`, syncs and may be used by the AI.
   Forget sets `deleted_at` on any fact; the row is a tombstone that the nightly purge deletes 30 days later
