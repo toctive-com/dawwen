@@ -19,6 +19,28 @@ function outsideParentheses(cell: string): string {
   return kept;
 }
 
+/** In a cell with server-owned columns: "all except `a`, `b`", the only columns that a command of a device sets. */
+const EXCEPT = /^all except (.+)$/;
+
+/** Never set by a device in any table, so the plan does not name them (registry.ts, `Sync.serverOwned`). */
+const ALWAYS = ['id', 'tenant_id', 'user_id', 'in_window'];
+
+/**
+ * The server-owned columns of the entry as the plan words them: "all", a list, or with `except` the columns on devices
+ * that a device may set, as "all except a,b".
+ */
+function ownedByServer(table: string, entry: TableEntry, except: boolean): string {
+  const { sync } = entry;
+  if (!sync || sync.serverOwned === 'all') return 'all';
+  const owned = [...sync.serverOwned].sort();
+  if (!except) return owned.join();
+  const [synced] = syncedTables({ [table]: entry });
+  const settable = Object.keys(synced?.columns ?? {}).filter(
+    (column) => !ALWAYS.includes(column) && !owned.includes(column),
+  );
+  return `all except ${settable.sort().join()}`;
+}
+
 /** In a cell with server-owned columns: "(`a`, `b` not synced)". */
 const NOT_SYNCED = /\(([^()]*) not synced\)/;
 
@@ -75,10 +97,14 @@ export function checkTables(
       return !sync === !row ? [] : [`${table}: is ${sync ? 'not ' : ''}in the plan for devices`];
     }
     const [direction = '', owned = '', window = '', bucket = ''] = row;
-    const columns = owned.startsWith('all')
-      ? 'all'
-      : names(owned.replace(NOT_SYNCED, '')).sort().join();
-    const own = sync.serverOwned === 'all' ? 'all' : [...sync.serverOwned].sort().join();
+    const except = EXCEPT.exec(owned)?.[1];
+    const columns =
+      except !== undefined
+        ? `all except ${names(except).sort().join()}`
+        : owned.startsWith('all')
+          ? 'all'
+          : names(owned.replace(NOT_SYNCED, '')).sort().join();
+    const own = ownedByServer(table, entry, except !== undefined);
     const days = /within (\d+) days/.exec(window)?.[1];
     const pairs = [
       ['direction', sync.direction, /^\w+/.exec(direction)?.[0]],

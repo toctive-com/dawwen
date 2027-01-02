@@ -84,6 +84,10 @@ streams:
         FROM "action_log"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
+        SELECT "id", "tenant_id", "user_id", "plan_id", "date", "locale", "script", "script_hash", "voice", "audio_object_key", "duration_ms", "status", "played_at", "listened_ms", "content_provenance", "in_window", "created_at", "updated_at"
+        FROM "briefs"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
         SELECT "id", "tenant_id", "user_id", "capture_id", "kind", "from_stage", "command_id", "status", "in_window", "created_at", "updated_at"
         FROM "capture_requests"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true

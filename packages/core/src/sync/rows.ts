@@ -4,10 +4,12 @@
 // table that devices write gets its schema here with its migration, and `@dawwen/sync` tests that the columns agree with
 // the generated client tables.
 import { z } from 'zod';
+import { BRIEF_LISTENED_MAX, briefHolds } from '../briefs/row.js';
 import { CAPTURE_TEXT_MAX } from '../capture/limits.js';
 import { CORRECTION_FIELD_PATTERN, CORRECTION_SNIPPET_MAX } from '../corrections.js';
 import {
   addressGenderSchema,
+  briefStatusSchema,
   captureContentSchema,
   captureFailureCodeSchema,
   captureIntentSchema,
@@ -16,6 +18,7 @@ import {
   captureRequestKindSchema,
   captureRequestStatusSchema,
   captureSourceSchema,
+  contentProvenanceSchema,
   duePrecisionSchema,
   extractionReviewStatusSchema,
   fieldLockActorSchema,
@@ -404,6 +407,30 @@ export const DEVICE_ROWS = {
     .refine((row) => row.status !== 'read' || row.read_at !== null, {
       message: 'A read notification has read_at',
       path: ['read_at'],
+    }),
+  // Written by the worker; a device sets only `played_at` and `listened_ms` (`brief.markPlayed`, F5.2).
+  briefs: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      plan_id: z.uuid().nullable().default(null),
+      date,
+      locale: localeSchema,
+      script: z.json().nullable().default(null),
+      script_hash: z.string().nullable().default(null),
+      voice: z.string().nullable().default(null),
+      audio_object_key: z.string().nullable().default(null),
+      duration_ms: z.int().min(0).nullable().default(null),
+      status: briefStatusSchema.default('scheduled'),
+      played_at: instant.nullable().default(null),
+      listened_ms: z.int().min(0).max(BRIEF_LISTENED_MAX).default(0),
+      content_provenance: contentProvenanceSchema.default('self'),
+      in_window: z.boolean().default(true),
+    })
+    // The CHECKs of `briefs` (packages/db briefs.ts).
+    .refine(briefHolds, {
+      message: 'A brief that nobody played has heard nothing, and a ready one has its audio',
+      path: ['played_at'],
     }),
   // A capture as the device holds it (02 §2.5): `capture.create` writes the device's columns, the server the others.
   captures: z.strictObject({

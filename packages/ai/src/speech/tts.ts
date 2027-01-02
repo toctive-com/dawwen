@@ -28,7 +28,7 @@ export interface TtsCall {
   subject?: UsageSubject | undefined;
   /**
    * The text quotes other people (a tainted turn, an `<external_content>` span): ZDR endpoints only (D-027, F3.3
-   * Behavior 7a). Without one, nothing is sent and the call fails with `E_AI_NO_PROVIDER`.
+   * Behavior 7a). Without one, nothing is sent and the call fails with `E_AI_NO_ZDR`.
    */
   thirdParty: boolean;
   strictPrivacy?: boolean | undefined;

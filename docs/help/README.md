@@ -13,4 +13,5 @@ ships.
 | Page | Arabic | English | Feature |
 | --- | --- | --- | --- |
 | Choosing models | [اختيار الموديلات](ar/choosing-models.md) | [Choosing models](en/choosing-models.md) | F0.9 |
+| Spoken replies | [الرد بالصوت](ar/spoken-replies.md) | [Spoken replies](en/spoken-replies.md) | F3.3 |
 | Tags and project groups | [الوسوم ومجموعات المشاريع](ar/tags-and-groups.md) | [Tags and project groups](en/tags-and-groups.md) | F4.2 |

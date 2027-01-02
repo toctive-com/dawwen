@@ -5,6 +5,7 @@ import { getTableConfig, type PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, test } from 'vitest';
 import { TABLE_ACCESS } from './access.js';
 import { NATURAL_KEYS } from './commands/natural-keys.js';
+import { serverOwnedColumns } from './commands/server-owned.js';
 import { type ExportMapping, PENDING_FOREIGN_KEYS, type TableEntry, TABLES } from './registry.js';
 import * as schema from './schema/index.js';
 import { JOBS_READABLE } from './schema/policies.js';
@@ -159,4 +160,18 @@ test('[F5.7] devices write every column of a session, and get the open ones and 
   // One open session per user is command semantics, not a natural key (§3.4 rule 11): a second create is refused.
   expect(TABLES.focus_sessions.merge).toBe('reject');
   expect(TABLES.focus_sessions).toMatchObject({ owner: 'user_id', workspace: 'direct' });
+});
+
+test('[F5.2] devices set only played_at and listened_ms of a brief, through brief.markPlayed (§2.13)', () => {
+  const owned = serverOwnedColumns().briefs ?? [];
+  const columns = Object.keys(getTableColumns(schema.briefs)).filter((column) => column !== 'id');
+  expect(columns.filter((column) => !owned.includes(column)).sort()).toEqual([
+    'listened_ms',
+    'played_at',
+  ]);
+  expect(TABLES.briefs.sync).toMatchObject({
+    direction: 'down',
+    bucket: 'user',
+    window: { column: 'date', days: 30 },
+  });
 });

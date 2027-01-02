@@ -115,6 +115,36 @@ describe('[F5.7] focus_sessions reach the devices of their user while open and 9
   });
 });
 
+describe('[F5.2] briefs reach the devices of their user for 30 days (02-architecture §2.13, T5.2-01)', () => {
+  const [briefs] = tables.filter(({ name }) => name === 'briefs');
+
+  test('are windowed and in the bucket of their user', () => {
+    expect(briefs).toMatchObject({ windowed: true, bucket: 'user', live: false });
+    expect(TABLES.briefs.sync.window).toEqual({ column: 'date', days: 30 });
+  });
+
+  test('leave the devices when the sweep takes them out of the window', () => {
+    expect(received('briefs', { date: '2026-12-29' })).toHaveLength(1);
+    expect(received('briefs', { date: '2026-11-01', in_window: 0n })).toEqual([]);
+  });
+
+  test("never reach another user's devices of the tenant", () => {
+    const [sent] = received('briefs');
+    expect(bucketsOf({ sub: 'sara', tenant_id: 'tenant-a' })).not.toContain(sent?.bucket);
+  });
+
+  test('carry what brief.markPlayed sets, so every device shows the brief as heard', () => {
+    const [sent] = received('briefs', {
+      played_at: '2026-12-29T06:05:00.000Z',
+      listened_ms: 118_000n,
+    });
+    expect(sent?.data).toMatchObject({
+      played_at: '2026-12-29T06:05:00.000Z',
+      listened_ms: 118_000n,
+    });
+  });
+});
+
 describe('[F3.6] memory_facts reach devices as a projection (02-architecture §2.13)', () => {
   const sent = (change: SqliteRow) =>
     received('memory_facts', { id: 'f', subject_type: 'person', fact: 'x', ...change });

@@ -4,6 +4,7 @@
 // supports, because an unsupported field is a 400 (T2.1-92): word and segment times as `verbose_json`, keyterms,
 // speakers. Retries, the walk over the run, deadlines and the 60 s upstream timeout are the client's.
 import type { AiClient } from '../client/client.js';
+import { routableModels } from '../client/call.js';
 import { AiError } from '../client/errors.js';
 import type { Granularity, Transcription, TranscriptionFields } from '../client/transcription.js';
 import { directProvider } from '../registry/override.js';
@@ -108,7 +109,8 @@ export function createOpenRouterStt(options: OpenRouterSttOptions): SttProvider 
           `a chunk of ${String(audio.durationMs)} ms is over the ${String(OPENROUTER_STT_MAX_SECONDS)} s cap`,
         );
       }
-      const models = modelsFor(run, request);
+      // Before the audio is read: other people's audio reaches only models that keep nothing (D-027, 03-ai §7.5).
+      const models = modelsFor(routableModels(call.task, run, catalog(), call), request);
       const data = await audioBytes(audio, readAudio, OPENROUTER_STT, signal);
       const audioSeconds = audio.durationMs / 1000;
       const answer = await client.transcribe({

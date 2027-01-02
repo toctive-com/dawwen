@@ -1,6 +1,6 @@
 {
-  "id": "c5742942-2d3e-454a-b304-21557715d433",
-  "prevId": "a8ba4258-3d5e-42bc-8da7-33ebcf314882",
+  "id": "90b5cfee-c046-4f18-98b8-0da486ed61cc",
+  "prevId": "4c4764d8-ad0e-4ca3-8714-31c57b8ddc0a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1519,6 +1519,217 @@
         "security_alerts_events_check": {
           "name": "security_alerts_events_check",
           "value": "\"security_alerts\".\"events\" > 0 AND \"security_alerts\".\"repeats\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.briefs": {
+      "name": "briefs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan_id": {
+          "name": "plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locale": {
+          "name": "locale",
+          "type": "locale",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "script": {
+          "name": "script",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "script_hash": {
+          "name": "script_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "voice": {
+          "name": "voice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audio_object_key": {
+          "name": "audio_object_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "brief_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scheduled'"
+        },
+        "played_at": {
+          "name": "played_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "listened_ms": {
+          "name": "listened_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "content_provenance": {
+          "name": "content_provenance",
+          "type": "content_provenance",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'self'"
+        },
+        "in_window": {
+          "name": "in_window",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "briefs_tenant_id_tenants_id_fk": {
+          "name": "briefs_tenant_id_tenants_id_fk",
+          "tableFrom": "briefs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "briefs_user_fk": {
+          "name": "briefs_user_fk",
+          "tableFrom": "briefs",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "briefs_tenant_id_user_id_date_key": {
+          "name": "briefs_tenant_id_user_id_date_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "user_id",
+            "date"
+          ]
+        }
+      },
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"briefs\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"briefs\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "briefs_duration_ms_check": {
+          "name": "briefs_duration_ms_check",
+          "value": "\"briefs\".\"duration_ms\" >= 0"
+        },
+        "briefs_listened_ms_check": {
+          "name": "briefs_listened_ms_check",
+          "value": "\"briefs\".\"listened_ms\" BETWEEN 0 AND 3600000"
+        },
+        "briefs_played_check": {
+          "name": "briefs_played_check",
+          "value": "\"briefs\".\"played_at\" IS NOT NULL OR \"briefs\".\"listened_ms\" = 0"
+        },
+        "briefs_ready_check": {
+          "name": "briefs_ready_check",
+          "value": "\"briefs\".\"status\" <> 'ready' OR \"briefs\".\"audio_object_key\" IS NOT NULL"
+        },
+        "briefs_played_at_check": {
+          "name": "briefs_played_at_check",
+          "value": "\"briefs\".\"played_at\" >= (\"briefs\".\"date\" - 1)::timestamp AT TIME ZONE 'UTC'"
+        },
+        "briefs_audio_object_key_check": {
+          "name": "briefs_audio_object_key_check",
+          "value": "\"briefs\".\"audio_object_key\" <> ''"
+        },
+        "briefs_script_hash_check": {
+          "name": "briefs_script_hash_check",
+          "value": "\"briefs\".\"script_hash\" <> ''"
         }
       },
       "isRLSEnabled": false
@@ -9358,6 +9569,185 @@
       },
       "isRLSEnabled": false
     },
+    "public.person_merges": {
+      "name": "person_merges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "into_id": {
+          "name": "into_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_ids": {
+          "name": "person_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "command_id": {
+          "name": "command_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aliases": {
+          "name": "aliases",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_alias_ids": {
+          "name": "created_alias_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "facts": {
+          "name": "facts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'"
+        },
+        "last_interaction_before": {
+          "name": "last_interaction_before",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_interaction_after": {
+          "name": "last_interaction_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "undone_at": {
+          "name": "undone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "person_merges_tenant_id_person_ids_idx": {
+          "name": "person_merges_tenant_id_person_ids_idx",
+          "columns": [
+            {
+              "expression": "person_ids",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "person_merges_tenant_id_into_id_idx": {
+          "name": "person_merges_tenant_id_into_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "into_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "person_merges_tenant_id_tenants_id_fk": {
+          "name": "person_merges_tenant_id_tenants_id_fk",
+          "tableFrom": "person_merges",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "person_merges_into_fk": {
+          "name": "person_merges_into_fk",
+          "tableFrom": "person_merges",
+          "tableTo": "people",
+          "columnsFrom": [
+            "tenant_id",
+            "into_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"person_merges\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"person_merges\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "person_merges_person_ids_check": {
+          "name": "person_merges_person_ids_check",
+          "value": "cardinality(\"person_merges\".\"person_ids\") >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.person_workspaces": {
       "name": "person_workspaces",
       "schema": "",
@@ -10224,6 +10614,26 @@
         "failed",
         "no_recipient",
         "unavailable"
+      ]
+    },
+    "public.brief_status": {
+      "name": "brief_status",
+      "schema": "public",
+      "values": [
+        "scheduled",
+        "scripting",
+        "synthesizing",
+        "ready",
+        "text_only",
+        "failed"
+      ]
+    },
+    "public.content_provenance": {
+      "name": "content_provenance",
+      "schema": "public",
+      "values": [
+        "self",
+        "external"
       ]
     },
     "public.capture_content": {

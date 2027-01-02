@@ -15,6 +15,7 @@ import {
   cancelled,
   type Deadline,
   isPrivate,
+  routableEntries,
   MAX_JITTER_MS,
   pause,
   timeoutOf,
@@ -421,8 +422,10 @@ export function createSpeaker(deps: SpeakerDeps) {
   }
 
   return async function speak(request: SpeechRequest): Promise<SpeechAnswer> {
-    const { task, models, signal } = request;
-    if (models.length === 0) throw new Error(`${task.key}: no model to speak with`);
+    const { task, signal } = request;
+    if (request.models.length === 0) throw new Error(`${task.key}: no model to speak with`);
+    // Other people's words only to models with an endpoint that keeps nothing, or nothing is sent (D-027).
+    const models = routableEntries(task, request.models, catalog(), request);
     let retried = false;
     for (let index = 0; ;) {
       if (signal?.aborted) throw cancelled();
