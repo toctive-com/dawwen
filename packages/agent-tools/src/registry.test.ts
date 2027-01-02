@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { COMMANDS, completeTask, defineCommand } from '@dawwen/core';
+import { type AnyCommand, COMMANDS, completeTask, defineCommand, reopenTask } from '@dawwen/core';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { defineTool } from './define.js';
@@ -45,6 +45,21 @@ describe('[F3.2] tool registry', () => {
     );
     expect(COMMANDS).toContain(completeTask);
     expect(() => toolRegistry([wrapping('items.complete')], [])).toThrow(/not a registered/);
+  });
+
+  test('checks the commands of also like the command', () => {
+    const copy = defineCommand({ ...reopenTask, name: 'items.reopen' });
+    const both = (also: AnyCommand) =>
+      defineTool(schema('items.complete'), {
+        command: completeTask,
+        also: [also],
+        args: ({ id }) => [{ id }],
+        project: () => null,
+      });
+    expect(toolRegistry([both(reopenTask)]).names).toEqual(['items.complete']);
+    expect(() => toolRegistry([both(copy)])).toThrow(
+      'Tool items.complete runs items.reopen, which is not a registered command',
+    );
   });
 });
 
