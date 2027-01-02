@@ -27,6 +27,7 @@ import {
   auth_passkeys,
   auth_sessions,
   auth_verifications,
+  briefs,
   calendar_overrides,
   capture_requests,
   captures,
@@ -200,6 +201,14 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(notifications)
     .values({ id, tenant_id, user_id, kind: 'reminder', dedupe_key: `reminder:${id}` });
+  await db.insert(briefs).values({
+    id,
+    tenant_id,
+    user_id,
+    date: '2026-12-29',
+    locale: 'ar',
+    status: 'text_only',
+  });
   await db
     .insert(notification_deliveries)
     .values({ id, tenant_id, notification_id: id, device_id: id, channel: 'push', status: 'sent' });

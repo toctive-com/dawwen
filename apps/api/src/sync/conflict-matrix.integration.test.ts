@@ -34,6 +34,7 @@ import { Device, viewOf, type Who } from './testing/devices.js';
 const {
   action_groups,
   action_log,
+  briefs,
   items,
   notifications,
   reminders,
@@ -317,6 +318,56 @@ describe('rule 2: field-level last writer wins, in the order the server receives
       expect(view['notifications']).toContainEqual(
         expect.objectContaining({ id, status: 'dismissed' }),
       );
+    }
+  });
+
+  test('[§3.4-2] [F5.2] one brief played on two devices offline: the earliest play and the furthest position, in either order, on both devices', async () => {
+    const orders = [
+      [phone, laptop],
+      [laptop, phone],
+    ] as const;
+    for (const [index, [first, second]] of orders.entries()) {
+      const id = phone.newId();
+      await stack.owner.insert(briefs).values({
+        id,
+        tenant_id: A.tenant,
+        user_id: A.user,
+        date: `2026-12-${20 + index}`,
+        locale: 'ar',
+        audio_object_key: `t/${A.tenant}/tts/${id}.mp3`,
+        status: 'ready',
+      });
+      // The first device played the whole brief at 08:00; the second a part of it at 08:30.
+      first.issue(
+        'brief.markPlayed',
+        { id, listened_ms: 118_000 },
+        {
+          issued_at: '2026-12-20T08:00:00.000Z',
+        },
+      );
+      second.issue(
+        'brief.markPlayed',
+        { id, listened_ms: 30_000 },
+        {
+          issued_at: '2026-12-20T08:30:00.000Z',
+        },
+      );
+      expect(statusOf([...(await first.sync()), ...(await second.sync())])).toEqual([
+        'applied',
+        'applied',
+      ]);
+      const [row] = await stack.owner
+        .select({ played_at: briefs.played_at, listened_ms: briefs.listened_ms })
+        .from(briefs)
+        .where(eq(briefs.id, id));
+      expect(row).toEqual({
+        played_at: new Date('2026-12-20T08:00:00.000Z'),
+        listened_ms: 118_000,
+      });
+      const view = await ownersView();
+      const synced = view['briefs']?.find((one) => one['id'] === id);
+      expect(synced).toMatchObject({ listened_ms: 118_000 });
+      expect(new Date(String(synced?.['played_at']))).toEqual(row?.played_at);
     }
   });
 
