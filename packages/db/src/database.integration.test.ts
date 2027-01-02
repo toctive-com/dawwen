@@ -34,6 +34,7 @@ import {
   devices,
   entity_aliases,
   extraction_reviews,
+  focus_sessions,
   idempotency_keys,
   item_field_locks,
   item_occurrence_overrides,
@@ -187,6 +188,16 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(reminders)
     .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
+  await db.insert(focus_sessions).values({
+    id,
+    tenant_id,
+    user_id,
+    item_id: id,
+    workspace_id: id,
+    device_id: id,
+    mode: 'focus',
+    started_at: later,
+  });
   await db.insert(scheduled_runs).values({ id, tenant_id, user_id, rule_id: id, kind: 'reminder' });
   await db.insert(captures).values({
     id,

@@ -148,3 +148,15 @@ test('[D-052] every fact is exported with its status, sensitivity and AI flag, a
     live: true,
   });
 });
+
+test('[F5.7] devices write every column of a session, and get the open ones and those ended within 90 days (§2.13)', () => {
+  expect(TABLES.focus_sessions.sync).toEqual({
+    direction: 'both',
+    bucket: 'user',
+    serverOwned: [],
+    window: { column: 'ended_at', days: 90 },
+  });
+  // One open session per user is command semantics, not a natural key (§3.4 rule 11): a second create is refused.
+  expect(TABLES.focus_sessions.merge).toBe('reject');
+  expect(TABLES.focus_sessions).toMatchObject({ owner: 'user_id', workspace: 'direct' });
+});
