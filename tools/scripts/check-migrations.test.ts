@@ -107,8 +107,9 @@ describe('[F0.7-AC3] migrations', () => {
     // adds the restrictive `system_write` policy to `ai_model_catalog`, which the application only reads, so it
     // refuses nothing that worked before. 0034 adds the recurrence columns of `items` with their key, foreign key and
     // CHECKs (T4.3-04): every existing row has none of the new columns, so each CHECK holds, and no released app
-    // writes them. 0041 adds `focus_sessions.paused_at` with its CHECK (T5.7-02): no command paused a session before,
-    // so every row is unpaused and holds it.
+    // writes them. 0040 adds the key `(tenant_id, id)` to `tenant_secrets` for `calendar_accounts.secret_id`: `id` is
+    // the primary key, so every existing row already holds it. 0041 adds `focus_sessions.paused_at` with its CHECK
+    // (T5.7-02): no command paused a session before, so every row is unpaused and holds it.
     expect(found).toEqual([
       '0001_updated-at-and-system-tenant.sql',
       '0002_row-level-security.sql',
@@ -124,6 +125,7 @@ describe('[F0.7-AC3] migrations', () => {
       '0030_item-postponements-tombstone.sql',
       '0031_calendar-overrides.sql',
       '0034_recurrence-series.sql',
+      '0040_calendar-sync.sql',
       '0041_time-entries.sql',
     ]);
   });

@@ -134,6 +134,30 @@ test('[F2.6 Behavior 5] the retention keeps a variant that the owner removed, so
   expect(Math.min(...Object.values(ALIAS_VARIANT_WEIGHTS))).toBeGreaterThan(REMOVED_VARIANT_WEIGHT);
 });
 
+test('[F4.6] devices set only the mapping of a calendar, and never get the credentials or the cursor (§2.13)', () => {
+  const owned = serverOwnedColumns().calendars ?? [];
+  const columns = Object.keys(getTableColumns(schema.calendars)).filter(
+    (column) => column !== 'id',
+  );
+  expect(sorted(columns.filter((column) => !owned.includes(column)))).toEqual([
+    'color',
+    'workspace_id',
+  ]);
+  expect(TABLES.calendars.sync.onlyOnServer).toEqual(
+    expect.arrayContaining(['sync_token', 'push_channel_id', 'push_token_hash', 'push_expires_at']),
+  );
+  expect(TABLES.calendar_accounts.sync).toBeNull();
+  // Events and links are written by the server only; events reach devices for −60 … +60 days.
+  expect(TABLES.calendar_events.sync).toMatchObject({
+    direction: 'down',
+    serverOwned: 'all',
+    window: { column: 'start_at', days: 60, ahead: 60 },
+  });
+  expect(TABLES.calendar_links.sync).toMatchObject({ direction: 'down', serverOwned: 'all' });
+  // Imported events are other people's text (§9.3.1), and never in an archive.
+  expect(TABLES.calendar_events).toMatchObject({ subject: 'mixed', export: 'excluded' });
+});
+
 test('[D-052] every fact is exported with its status, sensitivity and AI flag, and devices get only the projection', () => {
   const { sync } = TABLES.memory_facts;
   const mapping: ExportMapping = TABLES.memory_facts.export;
@@ -176,11 +200,11 @@ test('[F5.2] devices set only played_at and listened_ms of a brief, through brie
   });
 });
 
-test('[F6.5] time entries are the user’s, insert-only with a server-owned confidence, and 90 days on devices (§2.13)', () => {
+test('[F6.5] time entries are the user’s, insert-only with a server-owned confidence and calendar link, and 90 days on devices (§2.13)', () => {
   expect(TABLES.time_entries.sync).toEqual({
     direction: 'both',
     bucket: 'user',
-    serverOwned: ['confidence'],
+    serverOwned: ['confidence', 'calendar_link_id'],
     window: { column: 'started_at', days: 90 },
   });
   expect(TABLES.time_entries).toMatchObject({

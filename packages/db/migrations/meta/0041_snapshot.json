@@ -1,6 +1,6 @@
 {
-  "id": "df3ada65-f5b9-4bec-a41d-7544742da420",
-  "prevId": "90b5cfee-c046-4f18-98b8-0da486ed61cc",
+  "id": "67629227-8a2b-4504-a13f-8318b23bb431",
+  "prevId": "18c996b3-ad8f-4407-9de1-b288b076c70c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2925,6 +2925,1065 @@
       },
       "isRLSEnabled": false
     },
+    "public.calendar_accounts": {
+      "name": "calendar_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "calendar_provider",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_email": {
+          "name": "account_email",
+          "type": "citext",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secret_id": {
+          "name": "secret_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "calendar_account_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'connected'"
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "calendar_accounts_tenant_id_tenants_id_fk": {
+          "name": "calendar_accounts_tenant_id_tenants_id_fk",
+          "tableFrom": "calendar_accounts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_accounts_user_fk": {
+          "name": "calendar_accounts_user_fk",
+          "tableFrom": "calendar_accounts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_accounts_secret_fk": {
+          "name": "calendar_accounts_secret_fk",
+          "tableFrom": "calendar_accounts",
+          "tableTo": "tenant_secrets",
+          "columnsFrom": [
+            "tenant_id",
+            "secret_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "calendar_accounts_tenant_id_id_key": {
+          "name": "calendar_accounts_tenant_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        "calendar_accounts_tenant_id_user_id_provider_account_email_key": {
+          "name": "calendar_accounts_tenant_id_user_id_provider_account_email_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "user_id",
+            "provider",
+            "account_email"
+          ]
+        }
+      },
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"calendar_accounts\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"calendar_accounts\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "calendar_accounts_secret_check": {
+          "name": "calendar_accounts_secret_check",
+          "value": "\"calendar_accounts\".\"secret_id\" IS NOT NULL OR \"calendar_accounts\".\"status\" = 'disconnected'"
+        },
+        "calendar_accounts_account_email_check": {
+          "name": "calendar_accounts_account_email_check",
+          "value": "char_length(\"calendar_accounts\".\"account_email\") >= 3"
+        },
+        "calendar_accounts_last_error_check": {
+          "name": "calendar_accounts_last_error_check",
+          "value": "char_length(\"calendar_accounts\".\"last_error\") BETWEEN 1 AND 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.calendar_events": {
+      "name": "calendar_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "calendar_id": {
+          "name": "calendar_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_event_id": {
+          "name": "provider_event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ical_uid": {
+          "name": "ical_uid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recurring_event_id": {
+          "name": "recurring_event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_start": {
+          "name": "original_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_at": {
+          "name": "start_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_at": {
+          "name": "end_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "all_day": {
+          "name": "all_day",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "source_tz": {
+          "name": "source_tz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "calendar_event_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'confirmed'"
+        },
+        "my_response": {
+          "name": "my_response",
+          "type": "calendar_response",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attendee_count": {
+          "name": "attendee_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "organizer_is_self": {
+          "name": "organizer_is_self",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "etag": {
+          "name": "etag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "promoted_item_id": {
+          "name": "promoted_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "in_window": {
+          "name": "in_window",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "calendar_events_tenant_id_user_id_start_at_idx": {
+          "name": "calendar_events_tenant_id_user_id_start_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "start_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "calendar_events_tenant_id_ical_uid_idx": {
+          "name": "calendar_events_tenant_id_ical_uid_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ical_uid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "original_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"calendar_events\".\"ical_uid\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "calendar_events_tenant_id_calendar_id_recurring_event_id_idx": {
+          "name": "calendar_events_tenant_id_calendar_id_recurring_event_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "calendar_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "recurring_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "original_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"calendar_events\".\"recurring_event_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "calendar_events_tenant_id_promoted_item_id_idx": {
+          "name": "calendar_events_tenant_id_promoted_item_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "promoted_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"calendar_events\".\"promoted_item_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendar_events_tenant_id_tenants_id_fk": {
+          "name": "calendar_events_tenant_id_tenants_id_fk",
+          "tableFrom": "calendar_events",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_events_user_fk": {
+          "name": "calendar_events_user_fk",
+          "tableFrom": "calendar_events",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_events_calendar_fk": {
+          "name": "calendar_events_calendar_fk",
+          "tableFrom": "calendar_events",
+          "tableTo": "calendars",
+          "columnsFrom": [
+            "tenant_id",
+            "calendar_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "calendar_events_workspace_fk": {
+          "name": "calendar_events_workspace_fk",
+          "tableFrom": "calendar_events",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_events_promoted_item_fk": {
+          "name": "calendar_events_promoted_item_fk",
+          "tableFrom": "calendar_events",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "promoted_item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "calendar_events_tenant_id_id_key": {
+          "name": "calendar_events_tenant_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        "calendar_events_tenant_id_calendar_id_provider_event_id_key": {
+          "name": "calendar_events_tenant_id_calendar_id_provider_event_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "calendar_id",
+            "provider_event_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"calendar_events\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"calendar_events\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "calendar_events_end_at_check": {
+          "name": "calendar_events_end_at_check",
+          "value": "\"calendar_events\".\"end_at\" >= \"calendar_events\".\"start_at\""
+        },
+        "calendar_events_attendee_count_check": {
+          "name": "calendar_events_attendee_count_check",
+          "value": "\"calendar_events\".\"attendee_count\" >= 0"
+        },
+        "calendar_events_instance_check": {
+          "name": "calendar_events_instance_check",
+          "value": "(\"calendar_events\".\"recurring_event_id\" IS NULL) = (\"calendar_events\".\"original_start\" IS NULL)"
+        },
+        "calendar_events_provider_event_id_check": {
+          "name": "calendar_events_provider_event_id_check",
+          "value": "\"calendar_events\".\"provider_event_id\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.calendar_links": {
+      "name": "calendar_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "calendar_id": {
+          "name": "calendar_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_event_id": {
+          "name": "external_event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recurring_event_id": {
+          "name": "recurring_event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "instance_key": {
+          "name": "instance_key",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "etag": {
+          "name": "etag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_synced_at": {
+          "name": "last_synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "calendar_link_origin",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "calendar_links_tenant_id_item_id_idx": {
+          "name": "calendar_links_tenant_id_item_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendar_links_tenant_id_tenants_id_fk": {
+          "name": "calendar_links_tenant_id_tenants_id_fk",
+          "tableFrom": "calendar_links",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_links_user_fk": {
+          "name": "calendar_links_user_fk",
+          "tableFrom": "calendar_links",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_links_calendar_fk": {
+          "name": "calendar_links_calendar_fk",
+          "tableFrom": "calendar_links",
+          "tableTo": "calendars",
+          "columnsFrom": [
+            "tenant_id",
+            "calendar_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "calendar_links_item_fk": {
+          "name": "calendar_links_item_fk",
+          "tableFrom": "calendar_links",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "calendar_links_tenant_id_id_key": {
+          "name": "calendar_links_tenant_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        "calendar_links_event_instance_key": {
+          "name": "calendar_links_event_instance_key",
+          "nullsNotDistinct": true,
+          "columns": [
+            "tenant_id",
+            "calendar_id",
+            "external_event_id",
+            "instance_key"
+          ]
+        }
+      },
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"calendar_links\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"calendar_links\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "calendar_links_instance_check": {
+          "name": "calendar_links_instance_check",
+          "value": "\"calendar_links\".\"instance_key\" IS NULL OR \"calendar_links\".\"recurring_event_id\" IS NOT NULL"
+        },
+        "calendar_links_external_event_id_check": {
+          "name": "calendar_links_external_event_id_check",
+          "value": "\"calendar_links\".\"external_event_id\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.calendars": {
+      "name": "calendars",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sync_direction": {
+          "name": "sync_direction",
+          "type": "calendar_sync_direction",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'read'"
+        },
+        "is_dawwen_target": {
+          "name": "is_dawwen_target",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "sync_token": {
+          "name": "sync_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "push_channel_id": {
+          "name": "push_channel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "push_token_hash": {
+          "name": "push_token_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "push_expires_at": {
+          "name": "push_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "color": {
+          "name": "color",
+          "type": "workspace_color",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "calendars_dawwen_target_key": {
+          "name": "calendars_dawwen_target_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"calendars\".\"is_dawwen_target\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "calendars_push_channel_id_key": {
+          "name": "calendars_push_channel_id_key",
+          "columns": [
+            {
+              "expression": "push_channel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"calendars\".\"push_channel_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendars_tenant_id_tenants_id_fk": {
+          "name": "calendars_tenant_id_tenants_id_fk",
+          "tableFrom": "calendars",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendars_user_fk": {
+          "name": "calendars_user_fk",
+          "tableFrom": "calendars",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendars_account_fk": {
+          "name": "calendars_account_fk",
+          "tableFrom": "calendars",
+          "tableTo": "calendar_accounts",
+          "columnsFrom": [
+            "tenant_id",
+            "account_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "calendars_workspace_fk": {
+          "name": "calendars_workspace_fk",
+          "tableFrom": "calendars",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "calendars_tenant_id_id_key": {
+          "name": "calendars_tenant_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        "calendars_tenant_id_account_id_external_id_key": {
+          "name": "calendars_tenant_id_account_id_external_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "account_id",
+            "external_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"calendars\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"calendars\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "calendars_dawwen_target_check": {
+          "name": "calendars_dawwen_target_check",
+          "value": "NOT \"calendars\".\"is_dawwen_target\" OR \"calendars\".\"sync_direction\" = 'read_write'"
+        },
+        "calendars_push_check": {
+          "name": "calendars_push_check",
+          "value": "(\"calendars\".\"push_channel_id\" IS NULL) = (\"calendars\".\"push_token_hash\" IS NULL) AND (\"calendars\".\"push_channel_id\" IS NULL) = (\"calendars\".\"push_expires_at\" IS NULL)"
+        },
+        "calendars_name_check": {
+          "name": "calendars_name_check",
+          "value": "char_length(\"calendars\".\"name\") BETWEEN 1 AND 255"
+        },
+        "calendars_external_id_check": {
+          "name": "calendars_external_id_check",
+          "value": "\"calendars\".\"external_id\" <> ''"
+        },
+        "calendars_push_channel_id_check": {
+          "name": "calendars_push_channel_id_check",
+          "value": "\"calendars\".\"push_channel_id\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.focus_sessions": {
       "name": "focus_sessions",
       "schema": "",
@@ -5470,7 +6529,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "tenant_secrets_tenant_id_id_key": {
+          "name": "tenant_secrets_tenant_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
       "policies": {
         "tenant": {
           "name": "tenant",
@@ -10565,6 +11633,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "calendar_link_id": {
+          "name": "calendar_link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "focus_session_id": {
           "name": "focus_session_id",
           "type": "uuid",
@@ -10714,6 +11788,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "time_entries_tenant_id_calendar_link_id_idx": {
+          "name": "time_entries_tenant_id_calendar_link_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "calendar_link_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"time_entries\".\"calendar_link_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -10767,6 +11863,21 @@
           "columnsFrom": [
             "tenant_id",
             "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "time_entries_calendar_link_fk": {
+          "name": "time_entries_calendar_link_fk",
+          "tableFrom": "time_entries",
+          "tableTo": "calendar_links",
+          "columnsFrom": [
+            "tenant_id",
+            "calendar_link_id"
           ],
           "columnsTo": [
             "tenant_id",
@@ -11106,6 +12217,60 @@
         "computed",
         "curated",
         "user"
+      ]
+    },
+    "public.calendar_provider": {
+      "name": "calendar_provider",
+      "schema": "public",
+      "values": [
+        "google",
+        "microsoft",
+        "caldav"
+      ]
+    },
+    "public.calendar_account_status": {
+      "name": "calendar_account_status",
+      "schema": "public",
+      "values": [
+        "connected",
+        "needs_reconsent",
+        "error",
+        "disconnected"
+      ]
+    },
+    "public.calendar_event_status": {
+      "name": "calendar_event_status",
+      "schema": "public",
+      "values": [
+        "confirmed",
+        "tentative",
+        "cancelled"
+      ]
+    },
+    "public.calendar_link_origin": {
+      "name": "calendar_link_origin",
+      "schema": "public",
+      "values": [
+        "dawwen",
+        "external"
+      ]
+    },
+    "public.calendar_response": {
+      "name": "calendar_response",
+      "schema": "public",
+      "values": [
+        "accepted",
+        "tentative",
+        "declined",
+        "needs_action"
+      ]
+    },
+    "public.calendar_sync_direction": {
+      "name": "calendar_sync_direction",
+      "schema": "public",
+      "values": [
+        "read",
+        "read_write"
       ]
     },
     "public.focus_mode": {

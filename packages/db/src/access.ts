@@ -74,6 +74,12 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   captures: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Commands write reminders; the worker fires them. They go with their item.
   reminders: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
+  // The calendar sync worker writes accounts, calendars, events and links, and the disconnect deletes them within 24 h
+  // (F4.6 Behavior 7). The sweep moves `in_window` of the events, and the window's end hard-deletes them (§9.4.1).
+  calendar_accounts: { dawwen_app: ALL },
+  calendars: { dawwen_app: ALL },
+  calendar_events: { dawwen_app: ALL, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
+  calendar_links: { dawwen_app: ALL },
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.
   notifications: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   notification_deliveries: { dawwen_app: WRITE, dawwen_ops: PURGE },

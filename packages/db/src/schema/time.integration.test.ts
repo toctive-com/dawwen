@@ -15,9 +15,13 @@ import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
 import { sweepWindows } from '../sweep.js';
 import {
+  calendar_accounts,
+  calendar_links,
+  calendars,
   devices,
   focus_sessions,
   items,
+  tenant_secrets,
   tenants,
   time_entries,
   users,
@@ -30,6 +34,9 @@ const [MONA, HASSAN] = [testId(10), testId(11)] as const;
 const WORKSPACE = (tenant: string) => testId(tenant === A ? 30 : 31);
 const ITEM = (tenant: string) => testId(tenant === A ? 40 : 41);
 const SESSION = (tenant: string) => testId(tenant === A ? 50 : 51);
+/** A calendar of each tenant's owner, and the link of the task to one of its events. */
+const CALENDAR = (tenant: string) => testId(tenant === A ? 60 : 61);
+const LINK = (tenant: string) => testId(tenant === A ? 70 : 71);
 const DAY_MS = 86_400_000;
 
 let postgres: TestPostgres;
@@ -101,6 +108,44 @@ beforeAll(async () => {
       ended_at: minutes(50),
       state: 'ended',
       outcome: 'done',
+    });
+    const [secret, account] = [
+      testId(user_id === MONA ? 80 : 81),
+      testId(user_id === MONA ? 90 : 91),
+    ];
+    const bytes = Buffer.from([1]);
+    await db.insert(tenant_secrets).values({
+      id: secret,
+      tenant_id,
+      kind: 'calendar_oauth',
+      ciphertext: bytes,
+      dek_wrapped: bytes,
+      key_version: 1,
+    });
+    await db.insert(calendar_accounts).values({
+      id: account,
+      tenant_id,
+      user_id,
+      provider: 'google',
+      account_email: `${user_id}@example.com`,
+      secret_id: secret,
+    });
+    await db.insert(calendars).values({
+      id: CALENDAR(tenant_id),
+      tenant_id,
+      user_id,
+      account_id: account,
+      external_id: 'work',
+      name: 'الشغل',
+    });
+    await db.insert(calendar_links).values({
+      id: LINK(tenant_id),
+      tenant_id,
+      user_id,
+      calendar_id: CALENDAR(tenant_id),
+      item_id: ITEM(tenant_id),
+      external_event_id: 'supplier-meeting',
+      origin: 'external',
     });
   }
 }, 120_000);
@@ -198,12 +243,13 @@ describe('[§2.7] the constraints of time_entries', () => {
       .values(entry({ voids_entry_id: first.id, source: 'manual', ended_at: minutes(10) }));
   });
 
-  test('user, workspace, item, session and voided entry all belong to the tenant of the entry', async () => {
+  test('user, workspace, item, calendar link, session and voided entry all belong to the tenant of the entry', async () => {
     const other = entry({
       tenant_id: B,
       user_id: HASSAN,
       workspace_id: WORKSPACE(B),
       item_id: ITEM(B),
+      calendar_link_id: LINK(B),
       focus_session_id: SESSION(B),
     });
     await db.insert(time_entries).values(other);
@@ -220,12 +266,49 @@ describe('[§2.7] the constraints of time_entries', () => {
       'time_entries_item_fk',
     );
     await violates(
+      db.insert(time_entries).values(entry({ calendar_link_id: LINK(B) })),
+      'time_entries_calendar_link_fk',
+    );
+    await violates(
       db.insert(time_entries).values(entry({ focus_session_id: SESSION(B) })),
       'time_entries_focus_session_fk',
     );
     await violates(
       db.insert(time_entries).values(entry({ voids_entry_id: other.id })),
       'time_entries_voids_entry_fk',
+    );
+  });
+
+  test('a calendar whose link has logged time cannot go: the disconnect job decides what the time keeps (T6.5-01)', async () => {
+    const calendar = fresh();
+    const link = fresh();
+    const [account] = await db
+      .select({ id: calendar_accounts.id })
+      .from(calendar_accounts)
+      .where(eq(calendar_accounts.tenant_id, A));
+    await db.insert(calendars).values({
+      id: calendar,
+      tenant_id: A,
+      user_id: MONA,
+      account_id: account?.id ?? '',
+      external_id: 'home',
+      name: 'البيت',
+    });
+    await db.insert(calendar_links).values({
+      id: link,
+      tenant_id: A,
+      user_id: MONA,
+      calendar_id: calendar,
+      item_id: ITEM(A),
+      external_event_id: 'family-visit',
+      origin: 'external',
+    });
+    await db
+      .insert(time_entries)
+      .values(entry({ source: 'calendar', focus_session_id: null, calendar_link_id: link }));
+    await violates(
+      db.delete(calendars).where(eq(calendars.id, calendar)),
+      'time_entries_calendar_link_fk',
     );
   });
 });
@@ -239,6 +322,7 @@ describe('[§3.4-7] insert-only, with confirmed_at and deleted_at set once', () 
     ['confidence', { confidence: 0.6 }],
     ['note', { note: 'x' }],
     ['focus_session_id', { focus_session_id: null }],
+    ['calendar_link_id', { calendar_link_id: LINK(A) }],
   ])('a value never changes: %s', async (_, change) => {
     const row = entry();
     await db.insert(time_entries).values(row);

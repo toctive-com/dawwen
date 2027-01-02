@@ -2,6 +2,7 @@
 // The client-safe list of tools. Each tool owner (E3 F3.2 canonical catalog, "Implemented in") adds its schema to
 // `TOOL_SCHEMAS` and the tool to `TOOLS` of the package root; a test keeps the two lists the same.
 import type { AnyToolSchema } from './define.js';
+import { PEOPLE_TOOL_SCHEMAS } from './people.js';
 
 export interface Catalog<T extends { name: string }> {
   /** In the order they were given. */
@@ -27,5 +28,7 @@ export function catalogOf<T extends { name: string }>(entries: readonly T[]): Ca
   });
 }
 
-/** Every tool the agent may be offered, for the screens. Empty until the first tools land (T3.2-04, T3.2-05…). */
-export const TOOL_SCHEMAS: Catalog<AnyToolSchema> = catalogOf<AnyToolSchema>([]);
+/** Every tool the agent may be offered, for the screens. */
+export const TOOL_SCHEMAS: Catalog<AnyToolSchema> = catalogOf<AnyToolSchema>([
+  ...PEOPLE_TOOL_SCHEMAS,
+]);

@@ -29,6 +29,7 @@ import { defineTool } from '../define.js';
 import { toolRegistry } from '../registry.js';
 import { bulkAbove, defineToolSchema, type PreviewLocale } from '../schema/index.js';
 import { type ExecutorDependencies, executeToolCall, type TurnContext } from './execute.js';
+import { memoryHandleMap } from './handles.js';
 import { argsHashOf } from './keys.js';
 import { modelResultOf, type ToolCallOutcome } from './outcome.js';
 
@@ -187,6 +188,7 @@ const turnOf = (patch: Partial<TurnContext> = {}): TurnContext => ({
   externalRequested: false,
   workspaceId: w1(),
   approval: null,
+  handles: memoryHandleMap(),
   ...patch,
 });
 

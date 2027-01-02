@@ -68,6 +68,21 @@ test('[T5.2-01] "all except" names the only columns on devices that a device may
   ]);
 });
 
+test('[T4.6-02] "all except" stops before the columns that the plan keeps on the server', () => {
+  const { calendars } = TABLES;
+  const row = (kept: string) => `### 2.13 Sync scope
+| \`calendars\` | both | all except \`workspace_id\`, \`color\` (${kept} not synced) | all | user |
+### 2.14 Next
+`;
+  const hidden =
+    '`sync_token`, `external_id`, `push_channel_id`, `push_token_hash`, `push_expires_at`';
+  expect(checkTables(row(hidden), { calendars })).toEqual([]);
+  // A column that devices get, but that the plan keeps on the server, is still found.
+  expect(checkTables(row(`${hidden}, \`name\``), { calendars })).toEqual([
+    'calendars: name goes to devices, but the plan keeps it on the server',
+  ]);
+});
+
 test('does not pass when the plan has another form', () => {
   expect(checkTables('# 02', TABLES)).toEqual(['The table of §2.13 was not found']);
 });

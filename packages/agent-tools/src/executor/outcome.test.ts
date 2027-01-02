@@ -27,10 +27,13 @@ describe('[F3.2] the tool result the model reads', () => {
       input: {},
       lockedFields: [],
       preview: { ar: 'خلّص ٦ مهام', en: 'Complete 6 tasks' },
+      card: { similar: ['someone'] },
     };
     const result = modelResultOf(outcome) as Record<string, unknown>;
     expect(result).toMatchObject({ ok: true, status: 'awaiting_confirmation' });
     expect(result['message']).toMatch(/confirm.*do not call it again/);
+    // The card is the owner's.
+    expect(JSON.stringify(result)).not.toContain('someone');
   });
 
   test('a refusal gives the code, the message, the hint and the fields', () => {

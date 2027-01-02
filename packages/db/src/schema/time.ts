@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Logged time (02-architecture §2.7, E6 F6.5, E5 F5.7): finished spans only; the running timer is a `focus_sessions` row
 // (focus.ts). Insert-only (§3.4 rule 7): an edit or a trim inserts a replacement that voids the old row. Pulled forward
-// from T6.5-01 by T5.7-02, whose focus commands write the first rows; `plan_entry_id` and `calendar_link_id` come with
-// F6.5 once their tables exist.
+// from T6.5-01 by T5.7-02, whose focus commands write the first rows; `plan_entry_id` comes with F6.5 once
+// `plan_entries` exists.
 import { TIME_ENTRY_NOTE_MAX, timeEntrySourceSchema } from '@dawwen/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, pgTable, real, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { enumFrom, id, instant, inWindow, timestamps } from './columns.js';
+import { calendar_links } from './external-calendars.js';
 import { focus_sessions } from './focus.js';
 import { tenants, users } from './identity.js';
 import { items } from './items.js';
@@ -30,6 +31,8 @@ export const time_entries = pgTable(
     /** Where the time is logged; stays when the item moves (F6.5 edge cases: history is history). */
     workspace_id: uuid().notNull(),
     item_id: uuid(),
+    /** The calendar event the time was spent in (`source='calendar'`, F6.5 Behavior 1), written by the server. */
+    calendar_link_id: uuid(),
     /** The focus session or timer that logged it. */
     focus_session_id: uuid(),
     started_at: instant().notNull(),
@@ -67,6 +70,11 @@ export const time_entries = pgTable(
       foreignColumns: [items.tenant_id, items.id],
     }),
     foreignKey({
+      name: 'time_entries_calendar_link_fk',
+      columns: [table.tenant_id, table.calendar_link_id],
+      foreignColumns: [calendar_links.tenant_id, calendar_links.id],
+    }),
+    foreignKey({
       name: 'time_entries_focus_session_fk',
       columns: [table.tenant_id, table.focus_session_id],
       foreignColumns: [focus_sessions.tenant_id, focus_sessions.id],
@@ -89,6 +97,10 @@ export const time_entries = pgTable(
     index('time_entries_tenant_id_item_id_idx')
       .on(table.tenant_id, table.item_id)
       .where(sql`${table.item_id} IS NOT NULL`),
+    // The key a link's deletion checks (F4.6: a disconnected calendar's links go).
+    index('time_entries_tenant_id_calendar_link_id_idx')
+      .on(table.tenant_id, table.calendar_link_id)
+      .where(sql`${table.calendar_link_id} IS NOT NULL`),
     check('time_entries_span_check', sql`${table.ended_at} > ${table.started_at}`),
     check('time_entries_confidence_check', sql`${table.confidence} BETWEEN 0 AND 1`),
     check('time_entries_voids_entry_check', sql`${table.voids_entry_id} <> ${table.id}`),

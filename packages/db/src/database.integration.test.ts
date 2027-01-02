@@ -28,7 +28,11 @@ import {
   auth_sessions,
   auth_verifications,
   briefs,
+  calendar_accounts,
+  calendar_events,
+  calendar_links,
   calendar_overrides,
+  calendars,
   capture_requests,
   captures,
   corrections,
@@ -231,6 +235,45 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     date: '2026-12-29',
     locale: 'ar',
     status: 'text_only',
+  });
+  await db.insert(calendar_accounts).values({
+    id,
+    tenant_id,
+    user_id,
+    provider: 'google',
+    account_email: 'mona@example.com',
+    secret_id: id,
+  });
+  await db.insert(calendars).values({
+    id,
+    tenant_id,
+    user_id,
+    account_id: id,
+    external_id: 'primary',
+    name: 'الشغل',
+    workspace_id: id,
+  });
+  await db.insert(calendar_events).values({
+    id,
+    tenant_id,
+    user_id,
+    calendar_id: id,
+    workspace_id: id,
+    provider_event_id: 'event-1',
+    title: 'اجتماع المورد',
+    start_at: later,
+    end_at: later,
+    organizer_is_self: false,
+    promoted_item_id: id,
+  });
+  await db.insert(calendar_links).values({
+    id,
+    tenant_id,
+    user_id,
+    calendar_id: id,
+    item_id: id,
+    external_event_id: 'event-1',
+    origin: 'external',
   });
   await db
     .insert(notification_deliveries)
