@@ -424,6 +424,8 @@ export const tenant_secrets = pgTable(
   },
   (table) => [
     tenantPolicy(table.tenant_id),
+    // For the keys of the rows that name their credentials, such as `calendar_accounts.secret_id` (§2.1).
+    unique('tenant_secrets_tenant_id_id_key').on(table.tenant_id, table.id),
     index('tenant_secrets_tenant_id_kind_idx').on(table.tenant_id, table.kind),
   ],
 );

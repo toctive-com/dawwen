@@ -5,11 +5,13 @@
 // the generated client tables.
 import { z } from 'zod';
 import { BRIEF_LISTENED_MAX, briefHolds } from '../briefs/row.js';
+import { CALENDAR_NAME_MAX, calendarHolds } from '../calendar/external.js';
 import { CAPTURE_TEXT_MAX } from '../capture/limits.js';
 import { CORRECTION_FIELD_PATTERN, CORRECTION_SNIPPET_MAX } from '../corrections.js';
 import {
   addressGenderSchema,
   briefStatusSchema,
+  calendarSyncDirectionSchema,
   captureContentSchema,
   captureFailureCodeSchema,
   captureIntentSchema,
@@ -521,6 +523,25 @@ export const DEVICE_ROWS = {
     applied_at: instant.nullable().default(null),
     in_window: z.boolean().default(true),
   }),
+  // A connected external calendar (02 §2.10, F4.6). The sync worker writes it; a device changes only its mapping
+  // (`workspace_id`, `color`). Writing to it changes through the online commands `calendar.setTarget` and
+  // `calendar.setWriteAccess` (D-068, D-081).
+  calendars: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      account_id: z.uuid(),
+      name: z.string().min(1).max(CALENDAR_NAME_MAX),
+      workspace_id: z.uuid().nullable().default(null),
+      sync_direction: calendarSyncDirectionSchema.default('read'),
+      is_dawwen_target: z.boolean().default(false),
+      color: workspaceColorSchema.nullable().default(null),
+    })
+    // The CHECK of `calendars` (packages/db external-calendars.ts).
+    .refine(calendarHolds, {
+      message: 'The "Dawwen" calendar is always written to (D-068)',
+      path: ['sync_direction'],
+    }),
   user_settings: z.strictObject({
     ...stamps,
     user_id: z.uuid(),

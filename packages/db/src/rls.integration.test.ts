@@ -93,6 +93,8 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
     created_by: '{"kind":"system"}',
     hijri_year: '1448',
   }),
+  // A made-up account has no secret, which only a disconnected one may lack.
+  calendar_accounts: () => ({ status: 'disconnected' }),
   security_alerts: () => ({ events: '1', repeats: '0' }),
   // Failures and costs are part of the calls.
   ai_usage_rollups: () => ({

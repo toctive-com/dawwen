@@ -90,6 +90,33 @@ export const calendarOverrideKindSchema = z.enum([
 export const calendarOverrideSourceSchema = z.enum(['computed', 'curated', 'user']);
 /** The longest name of a `calendar_overrides` row, in characters. */
 export const CALENDAR_OVERRIDE_NAME_MAX = 100;
+/** Where an external calendar account lives (02 §2.10, E4 F4.6 Behavior 1). */
+export const calendarAccountProviderSchema = z.enum(['google', 'microsoft', 'caldav']);
+export type CalendarAccountProvider = z.infer<typeof calendarAccountProviderSchema>;
+/**
+ * The connection of a `calendar_accounts` row (F4.6 Behavior 2): `needs_reconsent` when the provider took the consent
+ * back (a testing-mode Google token expired, D-068), `error` after a failure that `last_error` names, `disconnected`
+ * from the disconnect until the account's rows are gone (within 24 h, Behavior 7).
+ */
+export const calendarAccountStatusSchema = z.enum([
+  'connected',
+  'needs_reconsent',
+  'error',
+  'disconnected',
+]);
+export type CalendarAccountStatus = z.infer<typeof calendarAccountStatusSchema>;
+/** `read` for conflicts only (D-068); `read_write` for the "Dawwen" calendar and the calendars opted in (D-081). */
+export const calendarSyncDirectionSchema = z.enum(['read', 'read_write']);
+export type CalendarSyncDirection = z.infer<typeof calendarSyncDirectionSchema>;
+/** An imported event as the provider has it (F4.6 Behavior 4): tentative ones are shown hatched. */
+export const calendarEventStatusSchema = z.enum(['confirmed', 'tentative', 'cancelled']);
+export type CalendarEventStatus = z.infer<typeof calendarEventStatusSchema>;
+/** The owner's answer to an invitation (F4.6 Behavior 4); NULL on an event the owner is not invited to. */
+export const calendarResponseSchema = z.enum(['accepted', 'tentative', 'declined', 'needs_action']);
+export type CalendarResponse = z.infer<typeof calendarResponseSchema>;
+/** Who made the provider event of a `calendar_links` row: Dawwen wrote it, or it was imported and promoted. */
+export const calendarLinkOriginSchema = z.enum(['dawwen', 'external']);
+export type CalendarLinkOrigin = z.infer<typeof calendarLinkOriginSchema>;
 /** Names, because the value depends on the theme: `WORKSPACE_COLORS` in packages/ui (F0.2). */
 export const workspaceColorSchema = z.enum([
   'red',
