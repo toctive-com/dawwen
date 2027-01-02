@@ -307,11 +307,17 @@ milestone after the feature is done.
   refuses an unknown or unlisted tool, arguments that do not fit its zod schema, and an `external` action in a
   background run or in a tainted turn that the owner's own message did not ask for; holds `bulk`, `external` and
   tainted writes for the owner (`awaiting_confirmation`); refuses a write past 50 in the turn or 200 in 24 hours;
-  runs the commands in a savepoint with `source='agent'` and `source_ref {tool_call_id, turn_id, conversation_id}`,
-  and rolls them back to ask the owner when they write a field the owner locked (`item_field_locks`) or another
-  workspace than the conversation's. The call's id is a UUIDv5 of its key `sha256(conversation_id, message_id,
-  tool_call_index)`, so a call that ran already returns the projection of its group's changes and runs nothing. Agent
-  writes of one user are serialized by an advisory lock; the owner's own commands do not take it.
+  runs the commands in a savepoint with `source='agent'` and `source_ref {tool_call_id, turn_id, conversation_id,
+  tool_name, args_hash}`, and rolls them back to ask the owner when they write a field the owner locked
+  (`item_field_locks`) or another workspace than the conversation's. A call held before running still runs in a
+  savepoint that is always rolled back, so its card lists those locked fields and workspaces too. A call the owner
+  approved (`turn.approval`, with what its card showed) runs past the caps, but is held again when its run writes a
+  locked field or a workspace the card did not show. The call's id is a UUIDv5 of its key `sha256(conversation_id,
+  message_id, tool_call_index)`: a call that ran already returns the projection of its group's changes and runs
+  nothing, and the same key with another tool or other arguments is refused (`idempotency_conflict`). Agent writes of
+  one user are serialized by an advisory lock; the owner's own commands do not take it. **Limit** until
+  `agent_tool_calls` stores each call and its result (T3.1-17, T3.2-17): only a call that changed something leaves a
+  trace, so a retried call that changed nothing, failed or was held runs again on the current state.
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and
