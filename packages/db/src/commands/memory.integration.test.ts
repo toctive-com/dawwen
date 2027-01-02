@@ -47,7 +47,7 @@ beforeAll(async () => {
       email: `${id}@example.com`,
       display_name: 'x',
       role: 'owner' as const,
-      locale: 'ar',
+      locale: 'ar' as const,
       timezone: 'Africa/Cairo',
     })),
   );
