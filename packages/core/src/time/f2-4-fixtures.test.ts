@@ -105,14 +105,31 @@ describe('the §5.4.2 fixtures (T2.4-90)', () => {
     },
   );
 
-  test('the decided defaults have their rows: D-036, D-037, D-098, D-114 and a custom work week', () => {
+  test('the decided defaults have their rows: D-036, D-037, D-097, D-098, D-114 and custom work weeks', () => {
     const ids = new Set(fixtures.map((fixture) => fixture.id));
     for (const id of [
       'R01-tomorrow-before-fajr',
       'R01-today-deadline-before-rollover',
+      // D-097: every day a workday, 09:00–21:00, and the per-workspace overrides (AC2, AC11, AC13).
+      'R05-end-of-day',
+      'R05-end-of-day-friday',
+      'R05-end-of-day-workspace-hours',
+      'R05-end-of-day-workspace-days-only',
+      // D-098: «الأسبوع الجاي» is due Friday.
+      'R08-next-week',
       'R08-next-week-deadline',
+      'R08-next-week-said-friday',
+      'R08-next-week-workspace-sun-thu',
+      'R09-end-of-week',
+      'R09-end-of-week-without-friday',
+      'R09-end-of-week-after-work-hours',
       'R09-end-of-week-five-day-work-week',
+      'R09-end-of-week-workspace-overrides-user',
+      'R09-end-of-week-work-days-with-gaps',
+      'R09-end-of-week-work-days-with-gaps-passed',
       'R10-start-of-next-week',
+      'R10-start-of-next-week-said-friday',
+      'R10-start-of-next-week-work-days-with-gaps',
     ]) {
       expect(ids, id).toContain(id);
     }
