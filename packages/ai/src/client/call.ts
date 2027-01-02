@@ -3,7 +3,7 @@
 // (rule 2) and the reading of a failure.
 import type { ResolvedTask } from '../registry/resolve.js';
 import type { Catalog } from '../registry/types.js';
-import { AiError, type AiErrorCode } from './errors.js';
+import { AiError, type AiErrorCode, FINAL_CODES } from './errors.js';
 
 /** Errors that may not happen again a moment later (03-ai §2.1 rule 2, §8.6). */
 export const TRANSIENT = new Set<AiErrorCode>(['E_AI_TIMEOUT', 'E_AI_NETWORK', 'E_AI_UNAVAILABLE']);
@@ -71,6 +71,48 @@ export function routableModels(
     );
   }
   return kept;
+}
+
+/** `routableModels` for a run whose models carry what to ask of each (`/audio/transcriptions`, `/audio/speech`). */
+export function routableEntries<M extends { id: string }>(
+  task: Pick<ResolvedTask, 'key'>,
+  models: readonly M[],
+  catalog: Catalog,
+  privacy: { thirdParty: boolean; strictPrivacy?: boolean | undefined },
+): M[] {
+  const kept = new Set(
+    routableModels(
+      task,
+      models.map(({ id }) => id),
+      catalog,
+      privacy,
+    ),
+  );
+  return models.filter(({ id }) => kept.has(id));
+}
+
+/**
+ * The adapters of one stage in the order of the chain (03-ai §3.1): the first answer wins. A refusal for privacy
+ * (`E_AI_NO_ZDR`) or any other error that another provider might not have moves on to the next adapter; a final error
+ * (the caller stopped, our account) stops at once. When every adapter refused for privacy, the stage fails with
+ * `E_AI_NO_ZDR`, which a capture turns into `E_NO_ZDR_PROVIDER`; otherwise the last other error is thrown, since
+ * trying again may help.
+ */
+export async function acrossAdapters<T>(attempts: readonly (() => Promise<T>)[]): Promise<T> {
+  if (attempts.length === 0) throw new Error('acrossAdapters: no adapter to ask');
+  let other: AiError | undefined;
+  let refusal: AiError | undefined;
+  for (const attempt of attempts) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (!(error instanceof AiError)) throw error;
+      if (FINAL_CODES.has(error.code)) throw error;
+      if (error.code === 'E_AI_NO_ZDR') refusal = error;
+      else other = error;
+    }
+  }
+  throw other ?? refusal ?? new Error('acrossAdapters: no answer');
 }
 
 export const cancelled = () => new AiError('E_AI_CANCELLED', 'the caller stopped it');

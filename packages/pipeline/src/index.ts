@@ -154,6 +154,7 @@ export {
   trySamples,
 } from './try/samples.js';
 export {
+  captureFailureOf,
   captureSegments,
   type CleanupOptions,
   cleanupRequests,

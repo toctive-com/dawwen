@@ -171,10 +171,13 @@ export type HandOffResult<T> =
   | {
       status: 'extracted';
       items: (T & { derived: DerivedProvenance })[];
-      /** Media parts still without text: extracted later, when their text is there (T1.6-11). */
+      /** Media parts left out on purpose (`proceedWithoutMedia`): their text is extracted later (T1.6-11). */
       waiting: number[];
     }
-  /** Only media that waits for its text: nothing to extract yet. */
+  /**
+   * A media part has no text yet. The capture waits for it as a whole, so the owner's note is never extracted without
+   * the image or audio it is about (F1.6 AC 2), which would lose its intent or make the same items twice.
+   */
   | { status: 'waiting'; waiting: number[] }
   /** The call needed a ZDR route and the chain had none; nothing was sent (03-ai §7.5, 02 §2.5). */
   | { status: 'failed'; failureCode: 'E_NO_ZDR_PROVIDER'; failureStage: HandOffStage };
@@ -188,9 +191,32 @@ export interface HandOffDeps<T> extends CleanupOptions {
   /** The `extract.items` call (T2.3-04) with `input.text` in its slot and `thirdParty: input.thirdParty`, no tools. */
   extract: (input: ExtractionInput) => Promise<T[]>;
   mediaText?: ReadonlyMap<number, string> | undefined;
+  /**
+   * Extract the text that is there while media still waits: only when the media cannot get its text now (the
+   * `extract.image` flag is off, or its budget rung is `pause`; F1.6, D-031), so the owner's note is the capture text.
+   * A capture with an external part stays in quarantine all the same.
+   */
+  proceedWithoutMedia?: boolean | undefined;
 }
 
-const noZdr = (error: unknown) => error instanceof AiError && error.code === 'E_AI_NO_ZDR';
+/** Whether the error, or any error it wraps, is a refusal for privacy (`E_AI_NO_ZDR`), however a stage reports it. */
+function isNoZdr(error: unknown, seen = new Set<unknown>()): boolean {
+  if (error === null || typeof error !== 'object' || seen.has(error)) return false;
+  seen.add(error);
+  if (error instanceof AiError && error.code === 'E_AI_NO_ZDR') return true;
+  if (error instanceof AggregateError && error.errors.some((inner) => isNoZdr(inner, seen))) {
+    return true;
+  }
+  return 'cause' in error && isNoZdr(error.cause, seen);
+}
+
+/**
+ * The capture failure of a stage error (02 §2.5, 03-ai §7.5): `E_NO_ZDR_PROVIDER` for a refusal for privacy from any
+ * path (chat, transcription, speech, a direct adapter, `acrossAdapters`), undefined for anything else. Stages outside
+ * this hand-off (STT, `extract.image`) use it too, so the code is the same from every path.
+ */
+export const captureFailureOf = (error: unknown): 'E_NO_ZDR_PROVIDER' | undefined =>
+  isNoZdr(error) ? 'E_NO_ZDR_PROVIDER' : undefined;
 
 /** Runs the hand-off: cleanup per segment, then one extraction, then the derived provenance on every item. */
 export async function handOffCapture<T extends object>(
@@ -198,12 +224,13 @@ export async function handOffCapture<T extends object>(
   deps: HandOffDeps<T>,
 ): Promise<HandOffResult<T>> {
   const split = captureSegments(capture, deps.mediaText);
-  if (split.segments.length === 0) return { status: 'waiting', waiting: split.waiting };
+  const waits = split.waiting.length > 0 && deps.proceedWithoutMedia !== true;
+  if (waits || split.segments.length === 0) return { status: 'waiting', waiting: split.waiting };
   const at = async <R>(stage: HandOffStage, run: () => Promise<R>) => {
     try {
       return { value: await run() };
     } catch (error) {
-      if (noZdr(error)) {
+      if (captureFailureOf(error)) {
         return {
           failed: {
             status: 'failed',

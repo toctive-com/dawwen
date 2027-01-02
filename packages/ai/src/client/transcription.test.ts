@@ -160,6 +160,32 @@ describe('the request', () => {
     },
   );
 
+  test.each([{ thirdParty: true }, { strictPrivacy: true }])(
+    '%o with only retaining models: nothing is sent and no row is written (D-027)',
+    async (privacy) => {
+      const { transcribe, bodies, rows } = setUp(answers());
+      const call = transcribe({
+        ...privacy,
+        models: [{ id: 'openai/whisper-1', fields: WORDS }],
+      });
+      await expect(call).rejects.toMatchObject({ code: 'E_AI_NO_ZDR' });
+      expect(bodies).toEqual([]);
+      expect(rows).toEqual([]);
+    },
+  );
+
+  test('third-party audio skips the retaining models of the run', async () => {
+    const { transcribe, bodies } = setUp(answers());
+    await transcribe({
+      thirdParty: true,
+      models: [
+        { id: 'openai/whisper-1', fields: WORDS },
+        { id: SCRIBE, fields: WORDS },
+      ],
+    });
+    expect(bodies.map((body) => body['model'])).toEqual([SCRIBE]);
+  });
+
   test('keeps the routing of the task that this endpoint knows', async () => {
     const task = speech('stt.transcribe', {
       routing: { order: ['azure'], ignore: ['groq'], sort: 'price' },

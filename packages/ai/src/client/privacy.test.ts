@@ -8,9 +8,9 @@ import { TASK_KEYS, TASKS, type TaskKey } from '../registry/defaults.js';
 import { resolveTask } from '../registry/resolve.js';
 import type { Catalog } from '../registry/types.js';
 import type { UsageRecord } from '../usage/usage.js';
-import { routableModels } from './call.js';
+import { acrossAdapters, routableModels } from './call.js';
 import { type ChatRequest, createAiClient } from './client.js';
-import { AiError } from './errors.js';
+import { AiError, isFinal } from './errors.js';
 
 const catalog: Catalog = new Map(readSnapshot().models.map((model) => [model.id, model]));
 const taskOf = (key: TaskKey) =>
@@ -153,5 +153,52 @@ describe('routableModels', () => {
 
   test('an empty chain stays empty: that is a fallback without a model, not a refusal', () => {
     expect(routableModels(task, [], catalog, { thirdParty: true })).toEqual([]);
+  });
+});
+
+describe('one code for a refusal for privacy, across the adapters of a stage', () => {
+  const refuses = () => Promise.reject(new AiError('E_AI_NO_ZDR', 'keeps audio'));
+  const answers = (value: string) => () => Promise.resolve(value);
+
+  test('E_AI_NO_ZDR is not final, so a stage moves on to its next adapter', () => {
+    expect(isFinal(new AiError('E_AI_NO_ZDR', 'x'))).toBe(false);
+  });
+
+  test('a refusing adapter hands over to the next one, which answers', async () => {
+    expect(await acrossAdapters([refuses, answers('soniox')])).toBe('soniox');
+  });
+
+  test('through the real client: a retaining chain refuses unsent, then a ZDR chain answers', async () => {
+    const { chat, fetch, bodies } = setUp();
+    const answer = await acrossAdapters([
+      () => chat({ task: { ...EXTRACT, models: RETAINING }, thirdParty: true }),
+      () => chat({ task: { ...EXTRACT, models: KEEPS_NOTHING }, thirdParty: true }),
+    ]);
+    expect(answer.model).toBe(KEEPS_NOTHING[0]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(bodies.flatMap((body) => body.models).every(zdr)).toBe(true);
+  });
+
+  test('when every adapter refuses, the stage fails with E_AI_NO_ZDR', async () => {
+    const call = acrossAdapters([refuses, refuses]);
+    expect(await code(call)).toBe('E_AI_NO_ZDR');
+  });
+
+  test('another error among the refusals wins: trying again may help', async () => {
+    const timeout = () => Promise.reject(new AiError('E_AI_TIMEOUT', 'late'));
+    expect(await code(acrossAdapters([refuses, timeout]))).toBe('E_AI_TIMEOUT');
+    expect(await code(acrossAdapters([timeout, refuses]))).toBe('E_AI_TIMEOUT');
+  });
+
+  test('a final error stops at once', async () => {
+    const next = vi.fn(answers('never'));
+    const auth = () => Promise.reject(new AiError('E_AI_AUTH', 'bad key'));
+    expect(await code(acrossAdapters([auth, next]))).toBe('E_AI_AUTH');
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('a bug is not swallowed as a provider failure', async () => {
+    const bug = () => Promise.reject(new TypeError('x is undefined'));
+    await expect(acrossAdapters([bug, answers('x')])).rejects.toThrow(TypeError);
   });
 });

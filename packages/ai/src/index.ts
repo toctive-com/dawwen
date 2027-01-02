@@ -61,6 +61,7 @@ export {
   createAiClient,
 } from './client/client.js';
 export { AiError, type AiErrorCode } from './client/errors.js';
+export { acrossAdapters, routableModels } from './client/call.js';
 export type {
   Granularity,
   Transcription,

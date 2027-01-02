@@ -15,8 +15,10 @@ export type AiErrorCode =
   /** No provider of the models fits the price, the privacy or the parameters, or a rule of the account forbids them. */
   | 'E_AI_NO_PROVIDER'
   /**
-   * The request carries other people's content (or the tenant wants strict privacy) and no model of the chain has an
-   * endpoint that keeps nothing. Nothing was sent (D-027, 03-ai §7.5); a capture ends `E_NO_ZDR_PROVIDER`.
+   * The request carries other people's content (or the tenant wants strict privacy) and no model or adapter of this run
+   * keeps nothing. Nothing was sent (D-027, 03-ai §7.5). Every refusal for privacy uses it, chat, transcription, speech
+   * and direct adapters alike. Not final: a stage moves on to its next adapter, and only when every adapter refuses
+   * (`acrossAdapters`) does the capture end `E_NO_ZDR_PROVIDER`.
    */
   | 'E_AI_NO_ZDR'
   | 'E_AI_UNAVAILABLE'
@@ -46,13 +48,12 @@ export class AiError extends Error {
 }
 
 /** After these, another model would fail in the same way. */
-const FINAL = new Set<AiErrorCode>([
+export const FINAL_CODES: ReadonlySet<AiErrorCode> = new Set<AiErrorCode>([
   'E_AI_CANCELLED',
   'E_AI_AUTH',
   'E_AI_NO_CREDIT',
-  'E_AI_NO_ZDR',
 ]);
-export const isFinal = ({ code }: AiError) => FINAL.has(code);
+export const isFinal = ({ code }: AiError) => FINAL_CODES.has(code);
 
 export const apiErrorSchema = z.object({
   code: z.union([z.number(), z.string()]).nullish().catch(null),

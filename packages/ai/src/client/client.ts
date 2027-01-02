@@ -453,6 +453,7 @@ export function createAiClient(options: ClientOptions): AiClient {
   const transcribe = createTranscriber({
     fetch,
     headers,
+    catalog,
     record,
     now,
     random,

@@ -3,6 +3,7 @@
 // any of the owner's words, the external part and the extraction go only to models that keep nothing, with no tools,
 // and the items come out derived-external. No network, no model.
 import {
+  acrossAdapters,
   AiError,
   cleanupResultSchema,
   createAiClient,
@@ -16,6 +17,7 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { EXTERNAL_TAG, outsideExternalBlocks } from '../context/delimit.js';
 import {
+  captureFailureOf,
   captureSegments,
   cleanupRequests,
   extractionInput,
@@ -342,6 +344,81 @@ describe('handOffCapture with the AI client and a fake OpenRouter', () => {
     expect(bodies).toEqual([]);
   });
 
+  // F1.6 AC 2: an invoice screenshot with «ادفعها قبل آخر الشهر». The note alone must not be extracted first.
+  const invoice: HandOffCapture = {
+    raw_text: NOTE,
+    parts: [{ ix: 0, role: 'external', attachment_id: testId(9) }],
+    provenance: 'mixed',
+  };
+
+  test('a note whose image has no text yet waits with it: no call, not the note alone', async () => {
+    const { deps, bodies } = setUp();
+    expect(await handOffCapture(invoice, deps())).toEqual({ status: 'waiting', waiting: [0] });
+    expect(bodies).toEqual([]);
+  });
+
+  test('once the image has its text, note and image are extracted together', async () => {
+    const { deps, sent } = setUp();
+    const result = await handOffCapture(invoice, { ...deps(), mediaText: new Map([[0, SHARED]]) });
+    expect(result).toMatchObject({ status: 'extracted', waiting: [] });
+    const [extraction, ...more] = sent('extract_result');
+    expect(more).toEqual([]);
+    expect(extraction?.messages.at(-1)?.content).toContain(NOTE);
+    expect(extraction?.messages.at(-1)?.content).toContain(SHARED);
+  });
+
+  test('with proceedWithoutMedia (extract.image gated) the note is extracted, still in quarantine', async () => {
+    const { deps, sent } = setUp();
+    const result = await handOffCapture(invoice, { ...deps(), proceedWithoutMedia: true });
+    expect(result).toMatchObject({
+      status: 'extracted',
+      waiting: [0],
+      items: [{ derived: { provenance: 'external', external: true } }],
+    });
+    const [extraction] = sent('extract_result');
+    expect(extraction?.models.every(zdr)).toBe(true);
+    expect(extraction?.provider.zdr).toBe(true);
+  });
+
+  test('proceedWithoutMedia with only media still waits: there is nothing to extract', async () => {
+    const { deps, bodies } = setUp();
+    const media = { ...invoice, raw_text: null, provenance: 'external' as const };
+    expect(await handOffCapture(media, { ...deps(), proceedWithoutMedia: true })).toEqual({
+      status: 'waiting',
+      waiting: [0],
+    });
+    expect(bodies).toEqual([]);
+  });
+
+  test('every adapter of the extraction refusing (acrossAdapters) ends E_NO_ZDR_PROVIDER at extracting', async () => {
+    const { deps, sent } = setUp();
+    const base = deps();
+    const viaAdapters = deps({ extract: retaining(EXTRACT) });
+    const result = await handOffCapture(mixed, {
+      ...base,
+      extract: (input) =>
+        acrossAdapters([() => viaAdapters.extract(input), () => viaAdapters.extract(input)]),
+    });
+    expect(result).toEqual({
+      status: 'failed',
+      failureCode: 'E_NO_ZDR_PROVIDER',
+      failureStage: 'extracting',
+    });
+    expect(sent('extract_result')).toEqual([]);
+  });
+
+  test('a refusal wrapped by a stage still maps to E_NO_ZDR_PROVIDER', async () => {
+    const { deps } = setUp();
+    const refusal = new AiError('E_AI_NO_ZDR', 'keeps audio');
+    const wrapped = deps();
+    wrapped.cleanup = () => Promise.reject(new Error('stt chunk 2 failed', { cause: refusal }));
+    expect(await handOffCapture(mixed, wrapped)).toMatchObject({
+      status: 'failed',
+      failureCode: 'E_NO_ZDR_PROVIDER',
+      failureStage: 'cleaning',
+    });
+  });
+
   test('another failure of a stage is not turned into a ZDR failure', async () => {
     const { deps } = setUp();
     const failing = deps();
@@ -355,5 +432,33 @@ describe('handOffCapture with the AI client and a fake OpenRouter', () => {
     await handOffCapture(mixed, withoutCleanup);
     expect(sent('cleanup_result')).toEqual([]);
     expect(sent('extract_result')[0]?.messages.at(-1)?.content).toContain(SHARED);
+  });
+});
+
+describe('captureFailureOf', () => {
+  const refusal = new AiError('E_AI_NO_ZDR', 'keeps audio');
+
+  test.each<[string, unknown]>([
+    ['the refusal itself', refusal],
+    ['a refusal as the cause', new Error('stage', { cause: refusal })],
+    ['a refusal two causes down', new Error('a', { cause: new Error('b', { cause: refusal }) })],
+    ['a refusal among several', new AggregateError([new Error('x'), refusal])],
+  ])('maps %s to E_NO_ZDR_PROVIDER', (_, error) => {
+    expect(captureFailureOf(error)).toBe('E_NO_ZDR_PROVIDER');
+  });
+
+  test.each<[string, unknown]>([
+    ['another AI error', new AiError('E_AI_NO_PROVIDER', 'price')],
+    ['a bug', new TypeError('x')],
+    ['not an error', 'E_AI_NO_ZDR'],
+  ])('leaves %s alone', (_, error) => {
+    expect(captureFailureOf(error)).toBeUndefined();
+  });
+
+  test('a cycle of causes ends', () => {
+    const a = new Error('a');
+    const b = new Error('b', { cause: a });
+    Object.assign(a, { cause: b });
+    expect(captureFailureOf(a)).toBeUndefined();
   });
 });
