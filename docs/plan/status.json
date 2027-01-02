@@ -1158,7 +1158,7 @@
     "T6.5-01": {
       "status": "doing",
       "updated": "2027-01-02",
-      "note": "Pulled forward by T5.7-02 (migration 0041): time_entries with the immutable columns, set-once confirmed_at and deleted_at (insert-only trigger), calendar_link_id (tenant FK to calendar_links, server-owned), focus_session_id, voids_entry_id, ended_at NOT NULL, RLS, registry, sync stream and export entry. Open: plan_entry_id, because plan_entries does not exist on main yet; the migration that adds it comes with F6.5 once that table exists. For the calendar disconnect job (02 §13: links are hard-deleted within 24 h): the calendar_link_id FK is NO ACTION and entries are insert-only, so a link that time was logged against cannot be deleted as is; decide then whether such entries keep the link, are voided, or the link stays."
+      "note": "Pulled forward by T5.7-02 (migration 0041): time_entries with the immutable columns, set-once confirmed_at and deleted_at (insert-only trigger), calendar_link_id (tenant FK to calendar_links, server-owned, ON DELETE SET NULL (calendar_link_id): a deleted link leaves the time and empties only the link, the one change the trigger allows), focus_session_id, voids_entry_id, ended_at NOT NULL, RLS, registry, sync stream and export entry. Open: plan_entry_id, because plan_entries does not exist on main yet; the migration that adds it comes with F6.5 once that table exists."
     },
     "T7.2-01": {
       "status": "doing",

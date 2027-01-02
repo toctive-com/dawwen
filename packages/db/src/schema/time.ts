@@ -69,11 +69,14 @@ export const time_entries = pgTable(
       columns: [table.tenant_id, table.item_id],
       foreignColumns: [items.tenant_id, items.id],
     }),
+    // A disconnected calendar's links are deleted (02 §13): the time stays and loses only its link. Migration 0041
+    // narrows the action to `SET NULL (calendar_link_id)` (Postgres 15+), which drizzle cannot say: the plain form
+    // would empty `tenant_id` too. The insert-only trigger allows exactly that change.
     foreignKey({
       name: 'time_entries_calendar_link_fk',
       columns: [table.tenant_id, table.calendar_link_id],
       foreignColumns: [calendar_links.tenant_id, calendar_links.id],
-    }),
+    }).onDelete('set null'),
     foreignKey({
       name: 'time_entries_focus_session_fk',
       columns: [table.tenant_id, table.focus_session_id],

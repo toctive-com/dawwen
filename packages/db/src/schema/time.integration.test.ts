@@ -279,7 +279,7 @@ describe('[§2.7] the constraints of time_entries', () => {
     );
   });
 
-  test('a calendar whose link has logged time cannot go: the disconnect job decides what the time keeps (T6.5-01)', async () => {
+  test('a deleted calendar link leaves the time: the entry loses its link and nothing else (02 §13)', async () => {
     const calendar = fresh();
     const link = fresh();
     const [account] = await db
@@ -303,13 +303,34 @@ describe('[§2.7] the constraints of time_entries', () => {
       external_event_id: 'family-visit',
       origin: 'external',
     });
-    await db
-      .insert(time_entries)
-      .values(entry({ source: 'calendar', focus_session_id: null, calendar_link_id: link }));
-    await violates(
-      db.delete(calendars).where(eq(calendars.id, calendar)),
-      'time_entries_calendar_link_fk',
-    );
+    const row = entry({ source: 'calendar', focus_session_id: null, calendar_link_id: link });
+    await db.insert(time_entries).values(row);
+    const update = (change: Partial<Entry>) =>
+      errorOf(db.update(time_entries).set(change).where(eq(time_entries.id, row.id)));
+    // Another link, or an emptied link with any other change, is still a change of the entry.
+    expect(await update({ calendar_link_id: LINK(A) })).toMatchObject({
+      code: '23000',
+      message: 'A time entry never changes',
+    });
+    expect(await update({ calendar_link_id: null, confidence: 0.5 })).toMatchObject({
+      code: '23000',
+      message: 'A time entry loses its calendar link with no other change',
+    });
+    expect(await update({ calendar_link_id: null, in_window: false })).toMatchObject({
+      code: '23000',
+    });
+    const [before] = await db.select().from(time_entries).where(eq(time_entries.id, row.id));
+    // Disconnecting the calendar deletes its links (ON DELETE CASCADE), which empties the entry's link alone.
+    await db.delete(calendars).where(eq(calendars.id, calendar));
+    const [after] = await db.select().from(time_entries).where(eq(time_entries.id, row.id));
+    const { calendar_link_id, updated_at, ...rest } = after ?? ({} as NonNullable<typeof after>);
+    expect(calendar_link_id).toBeNull();
+    expect(before?.calendar_link_id).toBe(link);
+    expect({ ...before, calendar_link_id: null, updated_at }).toEqual({
+      ...rest,
+      calendar_link_id: null,
+      updated_at,
+    });
   });
 });
 
