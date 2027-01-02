@@ -190,6 +190,16 @@ Rules for `run`:
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
   `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as
   read. "Mark all read" sends every unread id, at most `NOTIFICATIONS_READ_MAX` per command. Neither has an undo.
+- `memory.accept {id}`, `memory.reject {id}`, `memory.edit {id, fact}` and `memory.forget {id}`
+  (`packages/core/src/memory/commands.ts`, F3.6, F4.4 Behavior 5) are the owner's decisions on facts about people.
+  They are online-only: only the server writes `memory_facts`, and devices hold a down-only projection of the normal
+  facts. Accept and reject decide a `suggested` fact once (`E_STATUS_TRANSITION` the other way); edit changes an
+  `accepted` one and clears a sensitive fact's `ai_use_allowed`; forget sets `deleted_at` on any fact. A text that
+  names health, religion or politics is refused as `E_INVALID_ARGS` with the fields `fact`, `sensitive` when it would
+  be accepted from a suggestion or would turn a normal fact sensitive (D-052, D-090): the check is
+  `isSensitiveFactText()` of `packages/core/src/memory/sensitivity.ts`, the same filter (`suggestableFacts()`) that
+  the F3.6 writer applies before insert and the person page applies before showing a suggestion. Another user's fact
+  is `E_NOT_FOUND`. None has an undo.
 - This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
   on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
   entities only for groups whose changes each have their own inverse, such as the items filed from one capture.
