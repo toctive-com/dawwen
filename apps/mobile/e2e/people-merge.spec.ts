@@ -63,11 +63,12 @@ test('[F4.4-AC3] merge two people: side by side, counts, confirm, one undo, merg
     await expect(page.getByTestId('merge-field-name_alt')).toBeVisible();
     await expect(page.getByTestId('merge-field-phone_e164')).toHaveCount(0);
     await expect(page.getByTestId('merge-items')).toHaveText(words.mergeItemsThree);
+    // «حسن المخزن» is the one new name. The server spells «حسن» as "Hassan" and "7assan" too (the pipeline variants
+    // of his name, synced here), so those of the other are names he has already; «الواد حسن» is «حسن» without the
+    // title.
     const names = page.getByTestId('merge-names');
     await expect(names).toContainText(HASSAN_STORE);
-    await expect(names).toContainText('7assan');
-    // «الواد حسن» is «حسن» without the title: no new name.
-    await expect(names).not.toContainText('الواد');
+    for (const known of ['7assan', 'Hassan', 'الواد']) await expect(names).not.toContainText(known);
   });
 
   await test.step('after the confirmation «حسن» has the items, and one undo gives both back', async () => {
