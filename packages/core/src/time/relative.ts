@@ -533,6 +533,29 @@ function firstReadingOver(
   return later(new Date(first)).getTime() < ctx.now.getTime();
 }
 
+/**
+ * R06 with a bare hour when the named weekday is today, its first reading is over and a later one is still ahead
+ * («الخميس الساعة 11» said Thursday at noon; 23:00 is still ahead). The default is next week's first reading; tonight is
+ * the other option when it is within 18 h, or always under `bare_hour_policy = ask`, so F2.9 asks (confidence 0.6).
+ * «الخميس ده» points at today: tonight is the default and next week the other option.
+ */
+function sameDayOrNextWeek<T>(
+  spec: WhenSpec,
+  tonight: T,
+  nextWeek: T,
+  ctx: ResolveContext,
+  instantOf: (value: T) => Date = (value) => (value as ZonedInstant).instant,
+): { chosen: T; others: { key: string; at: T }[] } {
+  const key = (value: T) => (toLocal(instantOf(value), ctx.zone).hour < 12 ? 'am' : 'pm');
+  if (spec.qualifier === 'this') {
+    return { chosen: tonight, others: [{ key: key(nextWeek), at: nextWeek }] };
+  }
+  const near =
+    ctx.time_prefs.bare_hour_policy === 'ask' ||
+    instantOf(tonight).getTime() - ctx.now.getTime() <= AMBIGUOUS_WITHIN_MS;
+  return { chosen: nextWeek, others: near ? [{ key: key(tonight), at: tonight }] : [] };
+}
+
 /** A point with a time of day: an instant (R01/R05/R06/R07 with «الساعة 5», «آخر النهار»). */
 function resolveTimed(
   spec: WhenSpec,
@@ -573,8 +596,12 @@ function resolveTimed(
     // «الخميس الساعة 11» said on Thursday at noon is next Thursday's. A time log keeps the past.
     if (spec.role !== 'log' && !dayOffset) {
       if (forward && over(result)) result = timedOn(addDays(date, 1), tod, ctx, spec.role);
-      else if (plainWeekday && (over(result) || firstReadingOver(date, tod, later, ctx))) {
+      else if (plainWeekday && over(result))
         result = timedOn(addDays(date, 7), tod, ctx, spec.role);
+      else if (plainWeekday && firstReadingOver(date, tod, later, ctx)) {
+        // Only the later reading is left today: both days are offered (R06 with R03).
+        const nextWeek = timedOn(addDays(date, 7), tod, ctx, spec.role).chosen;
+        result = sameDayOrNextWeek(spec, result.chosen, nextWeek, ctx);
       }
     }
     // A time log of a part of the day without a day word is the last one that has begun: «قعدت بعد الضهر» said at
@@ -873,17 +900,39 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const values = start.readings.map((reading) => {
     const range = timedRange(reading);
     // As for a single time (R01, R06): a meeting «النهارده من ٣ لـ٥» said at 18:00 is tomorrow's, «الخميس من ٣ لـ٥»
-    // said Thursday evening next Thursday's, and «الخميس من 8 لـ10» said Thursday at noon too (the start keeps its
-    // 08:00 reading, `firstReadingOver`). A time log keeps the past.
-    if (range.from && spec.role !== 'log' && spec.offset === null) {
-      if (forward && passed(range.from, ctx)) {
+    // said Thursday evening next Thursday's. «الخميس من 8 لـ10» said Thursday at noon asks between next Thursday
+    // 08:00 and tonight 20:00 (`sameDayOrNextWeek`). A time log keeps the past.
+    const from = range.from;
+    if (from && spec.role !== 'log' && spec.offset === null) {
+      if (forward && passed(from, ctx)) {
         return timedRange(shifted(reading, { ...NO_OFFSET, days: 1 }));
       }
-      const startOver =
-        passed(range.from, ctx) ||
-        (startTod.kind !== 'none' && firstReadingOver(reading.first, startTod, same, ctx));
-      if (plainWeekday && startOver) {
+      if (plainWeekday && passed(from, ctx)) {
         return timedRange(shifted(reading, { ...NO_OFFSET, weeks: 1 }));
+      }
+      if (
+        plainWeekday &&
+        startTod.kind !== 'none' &&
+        firstReadingOver(reading.first, startTod, same, ctx)
+      ) {
+        const nextWeek = timedRange(shifted(reading, { ...NO_OFFSET, weeks: 1 }));
+        const tonight = { ...range, from };
+        const { chosen, others } = sameDayOrNextWeek(
+          spec,
+          tonight,
+          { ...nextWeek, from: nextWeek.from ?? from },
+          ctx,
+          (value) => value.from.instant,
+        );
+        return {
+          ...chosen,
+          others: others.map(({ key, at }) => ({
+            key,
+            value: at.value,
+            shift: at.shift,
+            from: at.from,
+          })),
+        };
       }
     }
     // A time log without a day word looks back: «قعدت من بعد الضهر للمغرب» said at 11:00 is yesterday's.

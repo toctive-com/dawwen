@@ -888,6 +888,28 @@
       }
     },
     {
+      "id": "R16-days-after-eid-morning",
+      "example": "بعد العيد بـ 3 أيام الصبح (3 is a count of days, not 03:00)",
+      "text": "فكرني بعد العيد بـ 3 أيام الصبح",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "بعد العيد بـ 3 أيام الصبح",
+        "role": "remind",
+        "relation": "after",
+        "anchor": "hijri_event",
+        "hijri_event": "eid_fitr",
+        "part_of_day": "morning",
+        "offset": {
+          "days": 3
+        }
+      },
+      "expect": {
+        "rule": "R02",
+        "precision": "exact",
+        "value": { "kind": "instant", "at": "2027-03-14T09:00:00+02:00" }
+      }
+    },
+    {
       "id": "R16-last-ten-nights",
       "example": "في العشر الأواخر",
       "now": "2027-01-10T10:00:00+02:00",
@@ -1294,7 +1316,7 @@
     },
     {
       "id": "R06-role-start-hour-passed-today",
-      "example": "عندي ميتنج الخميس الساعة ١١ (said Thursday at noon)",
+      "example": "عندي ميتنج الخميس الساعة ١١ (said Thursday at noon: next Thursday 11:00, or tonight 23:00)",
       "text": "عندي ميتنج الخميس الساعة ١١",
       "now": "2027-01-14T12:00:00+02:00",
       "spec": {
@@ -1315,7 +1337,37 @@
         "value": {
           "kind": "instant",
           "at": "2027-01-21T11:00:00+02:00"
+        },
+        "confidence": 0.6,
+        "ambiguity_options": 2
+      }
+    },
+    {
+      "id": "R06-this-hour-passed-today",
+      "example": "الخميس ده الساعة 11 (said Thursday at noon: tonight 23:00, or next Thursday 11:00)",
+      "text": "فكرني الخميس ده الساعة 11",
+      "now": "2027-01-14T12:00:00+02:00",
+      "spec": {
+        "raw": "الخميس ده الساعة 11",
+        "role": "remind",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "this",
+        "time": {
+          "hour": 11,
+          "minute": 0,
+          "clock": "12h_spoken"
         }
+      },
+      "expect": {
+        "rule": "R06",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-14T23:00:00+02:00"
+        },
+        "confidence": 0.6,
+        "ambiguity_options": 2
       }
     },
     {

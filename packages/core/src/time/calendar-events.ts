@@ -257,9 +257,10 @@ function hijriDayWithPart(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
 /**
  * R16 with a clock time (R03): «أول يوم رمضان الساعة 5» is 17:00 on that day. The hour is read by `spokenTimeOf`, so
  * the words of `raw` count when the model left `time` empty (T2.4-04). The event fixes the day, so a bare 7–11 keeps
- * each reading that is still ahead on it; the nearer is the default, and the other is asked when it is also within
- * 18 h of now, or always under `bare_hour_policy = ask` (confidence 0.6), as for a bare «الساعة 8». A time already
- * over on the event's day is refused (`hijri_event_time_passed`), as a part of the day is.
+ * both readings on it; the earlier is the default, and the other is asked when it is also within 18 h of now, or
+ * always under `bare_hour_policy = ask` (confidence 0.6), as for a bare «الساعة 8». When the earlier reading is
+ * already over on the event's day («أول يوم رمضان الساعة 11» said that day at noon), the phrase is refused
+ * (`hijri_event_time_passed`) rather than re-read as 23:00, as a part of the day already over is.
  */
 function hijriDayWithClock(spec: WhenSpec, time: SpokenTime, ctx: ResolveContext): ResolveResult {
   const day = eventDay(spec, ctx);
@@ -277,10 +278,13 @@ function hijriDayWithClock(spec: WhenSpec, time: SpokenTime, ctx: ResolveContext
         ctx.zone,
       ),
     }))
-    .filter((reading) => reading.at.instant.getTime() > now)
     .sort((a, b) => a.at.instant.getTime() - b.at.instant.getTime());
-  const [chosen, ...rest] = readings;
-  if (!chosen) return { ok: false, reason: 'not_implemented', feature: 'hijri_event_time_passed' };
+  // The event fixes the day, so the hour keeps the reading it has on any other day: once that first reading is over
+  // there is no later occurrence of the phrase to offer, and tonight's 23:00 is not taken silently. F2.9 asks.
+  const [chosen, ...rest] = readings as [(typeof readings)[number], ...typeof readings];
+  if (chosen.at.instant.getTime() <= now) {
+    return { ok: false, reason: 'not_implemented', feature: 'hijri_event_time_passed' };
+  }
   const ask = ctx.time_prefs.bare_hour_policy === 'ask';
   const others = rest.filter(
     (other) => ask || other.at.instant.getTime() - now <= AMBIGUOUS_WITHIN_MS,

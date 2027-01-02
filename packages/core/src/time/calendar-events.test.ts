@@ -391,7 +391,7 @@ describe('R16: Hijri events', () => {
       });
     });
 
-    test('said on the day: the readings still ahead, asked when both are within 18 h', () => {
+    test('said on the day: both readings asked within 18 h; once the first is over, refused', () => {
       expect(
         resolved(
           resolveEgyptianExpression(
@@ -404,14 +404,13 @@ describe('R16: Hijri events', () => {
         confidence: 0.6,
         ambiguity: { options: [{ key: 'am' }, { key: 'pm' }] },
       });
+      // 08:00 is over and 20:00 is still ahead: the hour is not re-read as 20:00 without asking (R06's rule).
       expect(
-        resolved(
-          resolveEgyptianExpression(
-            firstDay('أول يوم رمضان الساعة 8'),
-            context(`${FIRST_DAY}T09:00:00+02:00`),
-          ),
+        resolveEgyptianExpression(
+          firstDay('أول يوم رمضان الساعة 8'),
+          context(`${FIRST_DAY}T09:00:00+02:00`),
         ),
-      ).toMatchObject({ value: at('20:00'), ambiguity: null });
+      ).toEqual({ ok: false, reason: 'not_implemented', feature: 'hijri_event_time_passed' });
     });
 
     test('a time already over on the event day is refused, never a past instant', () => {
@@ -421,6 +420,35 @@ describe('R16: Hijri events', () => {
           context(`${FIRST_DAY}T18:00:00+02:00`),
         ),
       ).toEqual({ ok: false, reason: 'not_implemented', feature: 'hijri_event_time_passed' });
+    });
+
+    test('a count of days is not read as an hour: «بعد العيد بـ 3 أيام الصبح» is 09:00', () => {
+      for (const [raw, relation, days] of [
+        ['بعد العيد بـ 3 أيام الصبح', 'after', 3],
+        ['عيد الفطر بـ 3 ايام الصبح', 'on', 3],
+      ] as const) {
+        const resolution = resolved(
+          resolveEgyptianExpression(
+            spec(raw, {
+              role: 'remind',
+              relation,
+              hijri_event: 'eid_fitr',
+              part_of_day: 'morning',
+              offset: offset({ days }),
+            }),
+            context(NOW),
+          ),
+        );
+        expect(resolution.value.kind).toBe('instant');
+        if (resolution.value.kind === 'instant') {
+          const hour = new Date(resolution.value.at).toLocaleString('en-GB', {
+            timeZone: 'Africa/Cairo',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          expect(hour).toBe('09:00');
+        }
+      }
     });
 
     test('a time log, a range or «بعد العيد» with a time is not built yet: F2.9 asks', () => {
