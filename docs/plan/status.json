@@ -684,6 +684,11 @@
       "updated": "2027-01-01",
       "note": "Built: Playwright quick-capture-sync.spec.ts (AI capture and plain note saved offline reach the server after reconnect, raw_text verbatim, the note's typed tag and priority locked; external toggle gives provenance external) and quick-capture-layout.spec.ts (phone bottom sheet, tablet centred <= 560 and kept across a narrowing window, bar mirrored ar/en, screenshots attached); Maestro flows apps/mobile/.maestro/capture (AI and plain, airplane mode then sync on Android); 20 token-constrained samples in tools/evals/datasets/extraction with a replay test in pipeline. Stays doing: the [F1.3-AC2] spec checks the note on the server after sync, not that it is visible in the workspace at once, because no screen lists loose notes yet; drafts E2E (kill and reopen offers the draft, F1.3-AC4) waits on local_drafts (T1.3-06); the filed task's tag, priority and locks after sync (F1.3-AC1 pipeline half) wait on the F2.3 extract and file stages; the replay through enforceOnCapture waits on PR #253 (TODO(T1.3-05) in the test); Maestro flows not yet run on a device (mobile E2E job T0.7-03); no pixel baselines for the sheet, since app screens need the stack and differ per engine."
     },
+    "T1.6-08": {
+      "status": "done",
+      "updated": "2027-01-02",
+      "note": "Built: the routing guard in @dawwen/ai (a thirdParty or strictPrivacy chat goes only to catalog models with hasZdr, else E_AI_NO_ZDR and nothing sent; an untrustedInput task refuses tools) and the hand-off in packages/pipeline/src/capture/two-part.ts (captureSegments, per-segment cleanupRequests, the quarantined extractionInput, derived-external items per 02 9.3 rule 2a, handOffCapture mapping E_AI_NO_ZDR to E_NO_ZDR_PROVIDER at cleaning or extracting). Left: the stage runners call it (T2.2-04 cleanup, T2.3-04 extract, T1.6-11 media text); the default stt.transcribe chain has no strict ZDR model, so forwarded audio via openrouter-llm now fails E_AI_NO_ZDR until the T2.1-17 ZDR route joins the chain."
+    },
     "T2.1-04": {
       "status": "done",
       "updated": "2026-12-29"
@@ -848,6 +853,10 @@
     "T3.3-06": {
       "status": "done",
       "updated": "2027-01-01"
+    },
+    "T3.3-11": {
+      "status": "done",
+      "updated": "2027-01-02"
     },
     "T3.4-90": {
       "status": "doing",
@@ -1024,6 +1033,10 @@
       "updated": "2026-12-29",
       "note": "Built and tested: the person editor (create, edit of changed fields only, businesses with roles, soft delete with a confirmation; offline through the T4.4-03 commands), Egyptian phone parsing with the invalid number kept in the notes and an inline error (AC 2), Call (tel:) and WhatsApp (https://wa.me/) on the person page through Linking with a message when no app takes the link, the names screen (names from the person's own name apart from the other names), ar/en, and a deleted person with no page, editor or names screen. Open: adding and removing other names on the names screen. people.addAlias/removeAlias are online-only and no route for online commands (POST /v1/commands, 02 §4.1) exists, so useAliasWriter() in apps/mobile/src/people/alias-writer.ts returns nothing and the screen says the controls are coming; the screen and its add/remove flow are tested with a stand-in writer."
     },
+    "T4.4-07": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
     "T4.4-15": {
       "status": "doing",
       "updated": "2027-01-02",
@@ -1062,6 +1075,10 @@
       "status": "done",
       "updated": "2027-01-01",
       "note": "core/planning/candidates.ts: open tasks and follow-ups selected by overdue, due within 7 user-days, scheduled, priority 1-2, carried over, weekly goal or delegation due; waiting only with its follow-up due. Score out of 100 (deadline 35, priority 25, goal 12, postponed 10, theme 8, age 5, capacity 5), total order, top 60. The F5.3 carry-over, F6.2 share, F6.3 theme, F7.1 goals and F8.3 delegation flags are inputs the caller joins; habits due today come from F7.3 beside these."
+    },
+    "T5.2-01": {
+      "status": "done",
+      "updated": "2027-01-02"
     },
     "T5.3-01": {
       "status": "done",

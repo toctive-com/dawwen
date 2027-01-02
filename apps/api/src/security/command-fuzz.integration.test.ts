@@ -28,10 +28,13 @@ import {
   ATTACKER_ITEM,
   ATTACKER_LOCK,
   ATTACKER_MERGED_ITEM,
+  ATTACKER_MERGED_PERSON,
+  ATTACKER_MERGED_PERSON_ITEM_LINK,
   ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
   ATTACKER_OCCURRENCE,
   ATTACKER_OVERRIDE,
+  ATTACKER_BRIEF,
   ATTACKER_CAPTURE,
   ATTACKER_NOTIFICATION,
   ATTACKER_PERSON,
@@ -50,6 +53,7 @@ import {
   VICTIM_GROUP,
   VICTIM_ITEM,
   VICTIM_LOCK,
+  VICTIM_BRIEF,
   VICTIM_CAPTURE,
   VICTIM_NOTIFICATION,
   VICTIM_OCCURRENCE,
@@ -74,6 +78,7 @@ import {
 
 const {
   action_groups,
+  briefs,
   captures,
   entity_aliases,
   item_field_locks,
@@ -83,6 +88,7 @@ const {
   items,
   notifications,
   people,
+  person_merges,
   project_groups,
   projects,
   reminders,
@@ -235,6 +241,19 @@ async function insertSeries(
   });
 }
 
+/** A ready brief of the user, as `brief.markPlayed` needs it. */
+async function insertBrief(tenant: string, user: string, id: string): Promise<void> {
+  await stack.owner.insert(briefs).values({
+    id,
+    tenant_id: tenant,
+    user_id: user,
+    date: '2026-12-29',
+    locale: 'ar',
+    audio_object_key: `t/${tenant}/tts/${id}.mp3`,
+    status: 'ready',
+  });
+}
+
 /** A sent notification of the user, as the notification commands need it. */
 async function insertNotification(tenant: string, user: string, id: string): Promise<void> {
   await stack.owner.insert(notifications).values({
@@ -332,6 +351,8 @@ beforeAll(async () => {
   ]);
   await insertNotification(A.tenant, A.user, VICTIM_NOTIFICATION);
   await insertNotification(B.tenant, B.user, ATTACKER_NOTIFICATION);
+  await insertBrief(A.tenant, A.user, VICTIM_BRIEF);
+  await insertBrief(B.tenant, B.user, ATTACKER_BRIEF);
   await insertReminder(A.tenant, VICTIM_ITEM, VICTIM_REMINDER);
   await insertReminder(B.tenant, ATTACKER_ITEM, ATTACKER_REMINDER);
   // In another role than on the task it merges into, so that items.merge inserts a link of its own.
@@ -348,6 +369,11 @@ beforeAll(async () => {
     .update(items)
     .set({ due_date: '2027-01-14', due_precision: 'day' })
     .where(eq(items.id, ATTACKER_DUE_ITEM));
+  // The person that people.merge merges into ATTACKER_PERSON, on another task, so the merge moves a link (T4.4-07).
+  await insertPerson(B.tenant, ATTACKER_DUE_ITEM, [
+    ATTACKER_MERGED_PERSON,
+    ATTACKER_MERGED_PERSON_ITEM_LINK,
+  ]);
   // A postponement of each task, for items.removePostponement (T5.3-01).
   await stack.owner.insert(item_postponements).values(
     [
@@ -665,6 +691,17 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
       .where(and(eq(workspaces.tenant_id, B.tenant), ne(workspaces.id, ATTACKER_WORKSPACE)));
     // Likewise items.postpone may insert a postponement with the id of another table's row of the victim: the attacks
     // of items.removePostponement after it must not find such a postponement of the attacker.
+    // A mutation of people.merge may merge another person of the attacker (one that a create's mutation made with a
+    // hostile id) into ATTACKER_PERSON. Its record would rightly hold back the undo of the fixture's older merge, since
+    // merges are undone newest first (E_PERSON_MERGED): the commands after it start from the fixture's merge alone.
+    await stack.owner
+      .delete(person_merges)
+      .where(
+        and(
+          eq(person_merges.tenant_id, B.tenant),
+          sql`NOT (${person_merges.person_ids} = ARRAY[${ATTACKER_MERGED_PERSON}::uuid])`,
+        ),
+      );
     await stack.owner
       .delete(item_postponements)
       .where(

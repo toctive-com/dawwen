@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ALIAS_COMMANDS } from '../alias-commands.js';
+import { BRIEF_COMMANDS } from '../briefs/commands.js';
 import { CAPTURE_COMMANDS } from '../capture/commands.js';
 import { ITEM_COMMANDS } from '../items/commands.js';
 import { ITEM_CREATE_COMMANDS } from '../items/create.js';
@@ -10,6 +11,7 @@ import { SUBTASK_COMMANDS } from '../items/subtasks.js';
 import { MEMORY_COMMANDS } from '../memory/commands.js';
 import { NOTIFICATION_COMMANDS } from '../notifications/commands.js';
 import { PERSON_COMMANDS } from '../people/commands.js';
+import { PERSON_MERGE_COMMANDS } from '../people/merge.js';
 import { PROJECT_COMMANDS } from '../project-commands.js';
 import { REMINDER_COMMANDS } from '../reminders/commands.js';
 import { setAiTaskConfig } from '../settings/ai-config.js';
@@ -46,11 +48,13 @@ export const COMMANDS: readonly AnyCommand[] = [
   ...TAG_COMMANDS,
   ...PROJECT_COMMANDS,
   ...PERSON_COMMANDS,
+  ...PERSON_MERGE_COMMANDS,
   ...ALIAS_COMMANDS,
   ...CAPTURE_COMMANDS,
   ...NOTIFICATION_COMMANDS,
   ...REMINDER_COMMANDS,
   ...MEMORY_COMMANDS,
+  ...BRIEF_COMMANDS,
 ];
 
 /**

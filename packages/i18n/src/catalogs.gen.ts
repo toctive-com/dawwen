@@ -381,6 +381,7 @@ export interface Messages {
   "errors.model_unevaluated": undefined;
   "errors.not_client_callable": undefined;
   "errors.not_found": undefined;
+  "errors.person_merged": undefined;
   "errors.rate_limited": undefined;
   "errors.recurrence": undefined;
   "errors.reminder_no_due": undefined;
@@ -1632,6 +1633,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.model_unevaluated": "هذا الموديل لم يُقيَّم لهذه المهمة بعد. يلزم تأكيد استخدامه رغم ذلك.",
     "errors.not_client_callable": "هذا الإجراء غير متاح من التطبيق.",
     "errors.not_found": "هذا العنصر لم يعد موجودًا.",
+    "errors.person_merged": "الشخص ده اتدمج في شخص تاني. تراجع عن الدمج علشان يرجع بروابطه وأسمائه.",
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
     "errors.recurrence": "لا يمكن تغيير هذا العنصر المتكرر بهذه الطريقة. يلزم تحديثه والمحاولة مرة أخرى.",
     "errors.reminder_no_due": "لا يمكن التذكير قبل الموعد لأن هذا العنصر ليس له موعد. يلزم تحديد وقت للتذكير.",
@@ -2881,6 +2883,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.model_unevaluated": "This model has not been evaluated for this task yet. Please confirm that you want to use it anyway.",
     "errors.not_client_callable": "This action is not available in the app.",
     "errors.not_found": "This item no longer exists.",
+    "errors.person_merged": "This person was merged into another. Undo the merge to bring them back with their links and names.",
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",
     "errors.recurrence": "This repeating item cannot be changed this way. Please reload it and try again.",
     "errors.reminder_no_due": "This item has no due date or time, so a reminder cannot be set before it. Please pick a time for the reminder.",

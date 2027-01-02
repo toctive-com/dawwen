@@ -244,12 +244,13 @@ describe('the request', () => {
     expect(await asked(17)).toEqual([FLASH, TERRA]);
     expect(await asked(17, { ...EXTRACT, models: [HAIKU] })).toEqual([]);
 
-    // Anthropic counts the strict tools too.
+    // Anthropic counts the strict tools too. A task that reads untrusted input gets no tools, so an agent task here.
     const parameters = strictSchema(schema(17));
     const modelsWith = async (strict: boolean) => {
       const { chat, bodies } = setUp(fails(400), fails(400), fails(400));
       const tool = { name: 'x', description: 'x', parameters, strict };
-      await expect(chat({ tools: [{ type: 'function', function: tool }] })).rejects.toThrow();
+      const tools = [{ type: 'function' as const, function: tool }];
+      await expect(chat({ task: taskOf('agent.chat'), tools })).rejects.toThrow();
       return bodies.flatMap((body) => body['models']);
     };
     expect(await modelsWith(true)).not.toContain(HAIKU);

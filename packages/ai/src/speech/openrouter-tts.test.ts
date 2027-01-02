@@ -253,10 +253,10 @@ describe('third-party text (D-027, F3.3 Behavior 7a)', () => {
     const { tts, request, bodies, rows } = setUp();
     await expect(
       tts.synthesize(request({}, { models: [GEMINI], thirdParty: true })),
-    ).rejects.toMatchObject({ code: 'E_AI_NO_PROVIDER' });
+    ).rejects.toMatchObject({ code: 'E_AI_NO_ZDR' });
     await expect(
       tts.synthesize(request({}, { models: [GEMINI], strictPrivacy: true })),
-    ).rejects.toMatchObject({ code: 'E_AI_NO_PROVIDER' });
+    ).rejects.toMatchObject({ code: 'E_AI_NO_ZDR' });
     expect(bodies).toEqual([]);
     expect(rows).toEqual([]);
   });

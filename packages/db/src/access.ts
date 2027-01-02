@@ -50,6 +50,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // `person.erase` locks the person's row while it erases their memory (SELECT … FOR UPDATE needs UPDATE).
   people: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
   person_workspaces: { dawwen_app: WRITE },
+  // The server part of a merge of people and its undo (T4.4-07); the retention purges it after the undo window.
+  person_merges: { dawwen_app: WRITE, dawwen_ops: PURGE },
   project_groups: { dawwen_app: WRITE },
   projects: { dawwen_app: WRITE },
   tags: { dawwen_app: WRITE },
@@ -75,6 +77,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.
   notifications: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   notification_deliveries: { dawwen_app: WRITE, dawwen_ops: PURGE },
+  // The worker writes briefs, and `brief.markPlayed` what was heard (F5.2). The sweep moves `in_window`, and
+  // `retention.apply` empties the script at 90 days (§9.4.1).
+  briefs: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
   // Cancelling a run clears `next_run_at`; the row goes when its rule goes.
   scheduled_runs: { dawwen_app: WRITE, dawwen_ops: PURGE },
   // Insert-only (§3.4 rule 7): the commands add them and the server moves `status`; the sweep moves `in_window`, and

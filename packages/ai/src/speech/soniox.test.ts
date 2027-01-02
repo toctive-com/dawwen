@@ -344,7 +344,7 @@ describe('batch: the async API', () => {
 
   test('[D-027] third-party audio never goes to the async API, which keeps it until deleted', async () => {
     const { transcribe, sent } = setUp();
-    await rejected(transcribe({ call: { thirdParty: true } }), 'E_AI_NO_PROVIDER');
+    await rejected(transcribe({ call: { thirdParty: true } }), 'E_AI_NO_ZDR');
     expect(sent).toHaveLength(0);
   });
 
