@@ -111,6 +111,14 @@ export {
   type PersonErasureScope,
   type PersonMemoryCounts,
 } from './erasure.js';
+export {
+  entityKeyOf,
+  type HandleEntityKey,
+  type HandleScope,
+  issueHandles,
+  type IssuedHandle,
+  lookupHandles,
+} from './handles.js';
 export { advanceRun, type DueRun, dueRunTenants, takeDueRuns } from './scheduled-runs.js';
 export { seed } from './seed.js';
 export { type SweepOptions, sweepWindows } from './sweep.js';

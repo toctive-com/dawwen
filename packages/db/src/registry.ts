@@ -243,6 +243,16 @@ export const TABLES = {
     content: { role_title: 'row' },
     structural: ['created_by'],
   },
+  // The handles of an agent conversation (F3.2 Behavior 3a, §2.9): ids and handle strings, no text anybody wrote. Only
+  // the executor reads them, so they never leave the server, and an archive has no use for them. Kept with their
+  // conversation (`agent_message_days`, D-047); a hard-purged entity keeps its handle with `entity_id` emptied.
+  agent_handles: {
+    ...onServer,
+    export: 'excluded',
+    subject: 'mixed',
+    retention: { after: 'created_at', days: 365 },
+    structural: ['handle'],
+  },
   // The server part of a merge of people (T4.4-07), kept for its undo: the aliases before, by whole rows. It names the
   // people of the merge, so it goes with an erase of any of them (D-053).
   person_merges: {
@@ -874,6 +884,15 @@ export const PENDING_FOREIGN_KEYS: readonly PendingForeignKey[] = [
     task: 'T3.5-02',
     onDelete: 'set null',
   },
+  // The handles of a conversation go with it (§9.4.1), and the turn that issued them is kept with it too.
+  {
+    table: 'agent_handles',
+    column: 'conversation_id',
+    parent: 'agent_conversations',
+    task: 'T3.1-01',
+    onDelete: 'cascade',
+  },
+  { table: 'agent_handles', column: 'issued_turn_id', parent: 'agent_turns', task: 'T3.1-17' },
   // A brief names the plan it read (§2.7). Plans are regenerated, not purged, while their brief exists; the key keeps
   // the brief when a plan goes all the same.
   { table: 'briefs', column: 'plan_id', parent: 'plans', task: 'T5.1-01', onDelete: 'set null' },

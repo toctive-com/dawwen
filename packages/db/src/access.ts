@@ -91,6 +91,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   briefs: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
   // Cancelling a run clears `next_run_at`; the row goes when its rule goes.
   scheduled_runs: { dawwen_app: WRITE, dawwen_ops: PURGE },
+  // The executor adds the handles of a conversation and never changes one (F3.2 Behavior 3a). `person.erase` and the
+  // hard purge of an entity empty `entity_id` (§9.4.1 rule (a)); the purge of the conversation deletes the rows.
+  agent_handles: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Insert-only (§3.4 rule 7): the commands add them and the server moves `status`; the sweep moves `in_window`, and
   // the purge of a capture deletes them. A trigger keeps every other column (migration 0028).
   extraction_reviews: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },

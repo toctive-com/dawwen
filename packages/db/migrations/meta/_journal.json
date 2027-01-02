@@ -288,6 +288,13 @@
       "when": 1798863894782,
       "tag": "0040_calendar-sync",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798874554614,
+      "tag": "0041_agent-handles",
+      "breakpoints": true
     }
   ]
 }

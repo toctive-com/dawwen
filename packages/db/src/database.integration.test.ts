@@ -20,6 +20,7 @@ import { syncedTables } from './replication.js';
 import {
   action_groups,
   action_log,
+  agent_handles,
   ai_model_catalog,
   ai_task_config,
   ai_usage,
@@ -370,6 +371,14 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     zdr: false,
     third_party: false,
     status: 'done',
+  });
+  await db.insert(agent_handles).values({
+    conversation_id: id,
+    tenant_id,
+    handle: 'I1',
+    entity_kind: 'item',
+    entity_id: id,
+    issued_turn_id: id,
   });
 }
 

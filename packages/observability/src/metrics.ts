@@ -66,6 +66,7 @@ interface Instruments {
   rejections: Counter;
   probeUses: Counter;
   windowFlips: Counter;
+  entityArgs: Counter;
   defaultModelsMissing: ObservableGauge;
   budgetSpent: ObservableGauge;
   costDrift: ObservableGauge;
@@ -166,6 +167,11 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
     windowFlips: meter.createCounter('dawwen.sync.window_flips', {
       unit: '{row}',
       description: 'Rows that entered or left the window of the devices by their age',
+    }),
+    entityArgs: meter.createCounter('dawwen.agent.entity_args', {
+      unit: '{call}',
+      description:
+        'Agent tool calls that name entities, by how their handles fared (E3 F3.2 Behavior 3a): resolved, malformed_id, hallucinated_ref',
     }),
     defaultModelsMissing: gauge(
       'dawwen.ai.default_models_missing',
@@ -309,6 +315,12 @@ export const measure = {
     instruments?.probeUses.add(1, labels({ route, outcome })),
   windowFlips: ({ rows, table }: { table: string; rows: number }) =>
     instruments?.windowFlips.add(rows, labels({ table })),
+  /**
+   * One agent tool call with entity arguments (E3 F3.2 Behavior 3a): `resolved`, or why it was refused. The
+   * malformed-id failure rate is the refused ones ÷ all of them.
+   */
+  agentEntityArgs: (code: 'resolved' | 'malformed_id' | 'hallucinated_ref') =>
+    instruments?.entityArgs.add(1, labels({ code })),
   /** After each check of the catalog: every default model that is gone now (`code`: why, as `whyNot` says). */
   defaultModelsMissing: (missing: readonly { model_id: string; code: string }[]) => {
     for (const entry of missingDefaults.values()) entry.value = 0;
