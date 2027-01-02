@@ -16,6 +16,7 @@ import type { JobQueue } from '../jobs.js';
 import { deriveAliases } from './aliases.js';
 import { applyEffects } from './effects.js';
 import { sendInteractions } from './interactions.js';
+import { sendNudgeMaterialize } from './nudge-clock.js';
 import { refreshPostponedCounts } from './postponements.js';
 import { createRepo } from './repo.js';
 
@@ -39,7 +40,7 @@ export interface RunOptions {
   newId: () => string;
   /**
    * For commands whose effects send jobs in the transaction, such as `capture.create` (effects.ts), and for those that
-   * add an interaction with a person (interactions.ts).
+   * add an interaction with a person (interactions.ts) or move the owner's nudge runs (nudge-clock.ts).
    */
   jobs?: JobQueue | undefined;
 }
@@ -115,6 +116,8 @@ async function runAndRecord(
     await applyEffects(command.name, changes, { tx, session, origin, now, newId, jobs, args });
     // Any command that puts a person on an item or completes one: the worker moves `last_interaction_at` (F3.6).
     await sendInteractions(changes, { tx, tenantId: session.tenantId, jobs });
+    // A change of the owner's zone, city, work days or prayer settings: the worker moves the nudge runs (F3.7).
+    await sendNudgeMaterialize(changes, { tx, tenantId: session.tenantId, jobs });
     // Derived rows that no device writes: they are no change of the command, and its undo derives them again.
     await deriveAliases(tx, changes, (table, id) => repo.get(table, id), {
       tenantId: session.tenantId,

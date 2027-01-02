@@ -317,8 +317,17 @@ test("[F4.3] another user's notification is not found, also in the same tenant, 
 });
 
 test('parallel edits of one row both survive, and their history is in order', async () => {
+  // A zone change moves the nudge runs: it sends `nudge.materialize`, which goes nowhere here.
+  const jobs = { send: () => Promise.resolve() };
   const edit = (patch: object) =>
-    db.withTenant(session, (tx) => run(tx, updateSettings, { group: 'general', patch }));
+    db.withTenant(session, (tx) =>
+      runCommand(
+        tx,
+        updateSettings,
+        { group: 'general', patch },
+        { session, origin, now, newId, jobs },
+      ),
+    );
   const groups = await Promise.all(
     ['Asia/Dubai', 'Asia/Riyadh', 'Europe/Paris'].map((timezone) => edit({ timezone })),
   );

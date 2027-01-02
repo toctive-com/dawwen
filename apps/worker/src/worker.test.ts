@@ -26,6 +26,7 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
     work: vi.fn(),
     schedule: vi.fn(),
     unschedule: vi.fn(),
+    send: vi.fn(),
   };
   const module = await Test.createTestingModule({
     imports: [WorkerModule.forRoot({ DATABASE_URL, OPS_DATABASE_URL }, log, onStopped)],
@@ -50,6 +51,12 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
   expect(boss.schedule).toHaveBeenCalledWith('ai.usage.rollup', '5 * * * *', null, {
     tz: 'Africa/Cairo',
   });
+  // Nudge runs (T3.7-02): per user after a settings change, and for everyone every hour and once on boot.
+  expect(boss.createQueue).toHaveBeenCalledWith('nudge.materialize', { policy: 'stately' });
+  expect(boss.schedule).toHaveBeenCalledWith('nudge.materialize_sweep', '17 * * * *', null, {
+    tz: 'Africa/Cairo',
+  });
+  expect(boss.send).toHaveBeenCalledWith('nudge.materialize_sweep', {}, { singletonKey: 'boot' });
   // Moves `people.last_interaction_at` (T3.6-04), with the policy that the senders create the queue with.
   expect(boss.createQueue).toHaveBeenCalledWith('people.interaction', { policy: 'standard' });
   expect(boss.work).toHaveBeenCalledWith(

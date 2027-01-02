@@ -846,9 +846,17 @@
       "status": "done",
       "updated": "2027-01-01"
     },
+    "T3.3-04": {
+      "status": "done",
+      "updated": "2027-01-02"
+    },
     "T3.3-06": {
       "status": "done",
       "updated": "2027-01-01"
+    },
+    "T3.3-11": {
+      "status": "done",
+      "updated": "2027-01-02"
     },
     "T3.4-90": {
       "status": "doing",
@@ -885,6 +893,11 @@
     "T3.7-01": {
       "status": "done",
       "updated": "2027-01-01"
+    },
+    "T3.7-02": {
+      "status": "doing",
+      "updated": "2027-01-02",
+      "note": "Built: scheduled_runs materialization of nudge runs (core/notifications/nudge-schedule.ts: user zone, work_days, prayer and Jumu'ah holds gated on the religious switch, DST; worker nudge.materialize per user and an hourly + boot sweep; settings.update sends nudge.materialize when the clock moves). Open: there is no nudge_rules table yet (02 §2.8), so each kind runs on its trigger's default schedule and cannot be turned off or rescheduled per user; rule rows, their enabled/schedule columns and reading them here come with the nudge settings (T3.7-07)."
     },
     "T3.7-04": {
       "status": "done",
