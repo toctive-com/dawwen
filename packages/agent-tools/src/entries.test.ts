@@ -61,11 +61,15 @@ describe('[F3.2] client and server entries', () => {
       'TOOLS',
       'argsHashOf',
       'defineTool',
+      'entityRef',
       'executeToolCall',
       'idempotencyKeyOf',
+      'memoryHandleMap',
       'modelResultOf',
+      'resolveHandles',
       'toolCallIdOf',
       'toolRegistry',
+      'withHandles',
     ]);
   });
 });

@@ -25,14 +25,24 @@ export const HANDLE = /^[A-Z]\d{1,6}$/;
 export const handlePatternOf = (kind: HandleKind): RegExp =>
   new RegExp(`^${HANDLE_KINDS[kind]}\\d{1,6}$`);
 
+/** The kind of each type that `handleOf` made, so the executor finds the handles of an input (T3.2-20 resolves them). */
+const KIND_OF_TYPE = new WeakMap<z.ZodType, HandleKind>();
+
+/** The kind of a type that `handleOf` made, or undefined. A copy (`.describe()` again) is no handle type. */
+export const handleKindOfType = (type: z.ZodType): HandleKind | undefined => KIND_OF_TYPE.get(type);
+
 /**
  * The zod type of an argument that names an entity of this kind (`HandleOf(kind)` of Behavior 3a). Its description
- * tells the model where the handle comes from.
+ * tells the model where the handle comes from. Use it as it is: wrapped (`nullable()`, `array()`) is fine, a copy made
+ * by `.describe()` or `.regex()` is a plain string to the executor.
  */
-export const handleOf = (kind: HandleKind) =>
-  z
+export const handleOf = (kind: HandleKind) => {
+  const type = z
     .string()
     .regex(handlePatternOf(kind))
     .describe(
       `${kind.replaceAll('_', ' ')} handle from an earlier result, like ${HANDLE_KINDS[kind]}12`,
     );
+  KIND_OF_TYPE.set(type, kind);
+  return type;
+};
