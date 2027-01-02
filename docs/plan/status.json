@@ -838,6 +838,11 @@
       "status": "done",
       "updated": "2027-01-02"
     },
+    "T3.2-03": {
+      "status": "done",
+      "updated": "2027-01-02",
+      "note": "executeToolCall in agent-tools. No agent_tool_calls table yet (T3.1 migration): a replay is found by action_groups.source_ref.tool_call_id (with tool_name and args_hash) under a per-user advisory lock and re-projected from action_log; the runner persists the outcome. Calls that changed nothing, failed or were held leave no trace and run again when retried, until agent_tool_calls lands (T3.1-17, T3.2-17). Handle resolution waits for T3.2-20, the unique execution row for T3.2-17"
+    },
     "T3.2-19": {
       "status": "done",
       "updated": "2027-01-01"
