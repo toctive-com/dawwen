@@ -19,6 +19,7 @@ import {
   items,
   memory_facts,
   people,
+  person_merges,
   person_workspaces,
   tenants,
   users,
@@ -251,7 +252,12 @@ async function onDevice(user: string): Promise<string[]> {
 
 test('the preview counts what the erasure deletes, soft-deleted rows included', async () => {
   const preview = await ops.withTenant({ tenantId: A }, (tx) => countPersonMemory(tx, FULL));
-  expect(preview).toEqual({ memory_facts: 8, entity_aliases: 3, item_people: 2 });
+  expect(preview).toEqual({
+    memory_facts: 8,
+    entity_aliases: 3,
+    item_people: 2,
+    person_merges: 0,
+  });
   expect(await eraseHassan(FULL)).toEqual(preview);
 });
 
@@ -472,4 +478,59 @@ test('refuses ids that are not UUIDs', async () => {
   await expect(
     ops.withTenant({ tenantId: A }, (tx) => erasePersonMemory(tx, { personId: "x' OR true" })),
   ).rejects.toThrow('not a UUID');
+});
+
+test('the records of merges the person took part in go too, and the preview counts them (T4.4-07)', async () => {
+  const other = fresh();
+  await db.insert(people).values({
+    id: other,
+    tenant_id: A,
+    display_name: 'حسن المخزن',
+    created_by: owner(USER_A),
+  });
+  const record = (into_id: string, person_ids: string[]) => ({
+    id: fresh(),
+    tenant_id: A,
+    into_id,
+    person_ids,
+    aliases: [],
+  });
+  // Hassan stayed in one merge and went in another; a merge of Salwa and another person stays.
+  const [kept, went, unrelated] = [
+    record(HASSAN, [other]),
+    record(SALWA, [HASSAN]),
+    record(SALWA, [other]),
+  ];
+  await db.insert(person_merges).values([kept, went, unrelated]);
+  const preview = await ops.withTenant({ tenantId: A }, (tx) => countPersonMemory(tx, FULL));
+  expect(preview.person_merges).toBe(2);
+  expect((await eraseHassan(FULL)).person_merges).toBe(2);
+  expect(
+    (await db.select({ id: person_merges.id }).from(person_merges)).map(({ id }) => id),
+  ).toEqual([unrelated.id]);
+});
+
+test('an alias learned for a deleted person, such as one merged into another, is not written', async () => {
+  await db.update(people).set({ deleted_at: new Date() }).where(eq(people.id, SALWA));
+  const learned = await app.withTenant({ tenantId: A }, (tx) =>
+    learnAlias(
+      tx,
+      {
+        entityType: 'person',
+        entityId: SALWA,
+        workspaceId: null,
+        alias: 'مدام سلوى',
+        weight: 0.6,
+        provenance: 'owner',
+      },
+      { tenantId: A, now: new Date(), newId: fresh },
+    ),
+  );
+  expect(learned).toBe(false);
+  expect(
+    await db
+      .select()
+      .from(entity_aliases)
+      .where(and(eq(entity_aliases.entity_id, SALWA), eq(entity_aliases.alias, 'مدام سلوى'))),
+  ).toEqual([]);
 });

@@ -16,6 +16,16 @@ export interface InteractionContext {
   jobs?: JobQueue | undefined;
 }
 
+/**
+ * Commands whose new links are no interaction: a merge of people moves the links of the people that go to the person
+ * that stays (F4.4 Behavior 6), and its server part gives that person the latest `last_interaction_at` of them all.
+ */
+const MOVES_LINKS: ReadonlySet<string> = new Set([
+  'people.merge',
+  'people.unmerge',
+  'people.remerge',
+]);
+
 /** A link that is live after the change and was not before: new, or restored. */
 const linked = ({ before, after }: Change) =>
   (after['deleted_at'] ?? null) === null &&
@@ -54,9 +64,11 @@ async function peopleOf(tx: Transaction, changes: readonly Change[]): Promise<st
  * command's transaction: the job commits with the change, or neither does.
  */
 export async function sendInteractions(
+  command: string,
   changes: readonly Change[],
   { tx, tenantId, jobs }: InteractionContext,
 ): Promise<void> {
+  if (MOVES_LINKS.has(command)) return;
   const people = await peopleOf(tx, changes);
   if (people.length === 0) return;
   if (!jobs) throw new Error('An interaction with a person needs a job queue');
