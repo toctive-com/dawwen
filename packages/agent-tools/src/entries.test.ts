@@ -53,18 +53,24 @@ describe('[F3.2] client and server entries', () => {
     ]);
   });
 
-  test('the server entry holds defineTool, the registry and the executor', () => {
+  test('the server entry holds defineTool, the registry, the executor and the confirmations', () => {
     expect(Object.keys(serverEntry).sort()).toEqual([
       'AGENT_WRITE_LIMITS',
       'ESCALATIONS',
       'MODEL_ERROR_CODES',
       'TOOLS',
       'argsHashOf',
+      'confirmToolCall',
       'defineTool',
+      'entityRefsOf',
       'executeToolCall',
+      'executeToolCallIn',
       'idempotencyKeyOf',
       'modelResultOf',
+      'recordToolCallOutcome',
+      'snapshotOf',
       'toolCallIdOf',
+      'toolCallRowOf',
       'toolRegistry',
     ]);
   });

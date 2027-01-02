@@ -12,17 +12,21 @@
 // The tenant and the user come from the session only: a row of another tenant is invisible under row-level security,
 // so a call that names one fails as not found and writes nothing (F3.2-AC5).
 //
-// Not here yet: handle resolution (`I12` → uuid, T3.2-20) runs before step 2 once it lands; the `agent_tool_calls` row
-// and the stored result are the runner's (T3.1-17, T3.4-02), which persists this outcome; the unique
+// An approved call (F3.4, `turn.approval`) is checked against its card before it writes: the rows the card showed are
+// read again, and if their content changed, or the run changes a row or finds a reason the card did not show, nothing
+// is written and a new card is returned (`stale`). `confirmToolCall` (../confirmation) runs it in the transaction that
+// moved the call to `approved`; `recordToolCallOutcome` persists a model call's outcome as its `agent_tool_calls` row.
+//
+// Not here yet: handle resolution (`I12` → uuid, T3.2-20) runs before step 2 once it lands; the unique
 // `agent_tool_call_executions` row that makes concurrent confirmations exactly-once is T3.2-17. Until then a replay is
 // found by the action group's `source_ref.tool_call_id`, under a per-user advisory lock, and must have the same
 // `tool_name` and `args_hash`.
 //
-// Known limit until `agent_tool_calls` exists (T3.1-17, T3.2-17): only a call that changed something leaves a trace (its
-// group). A call that changed nothing, failed, or was held runs again when its position is retried: completing a done
-// item changes nothing, and if the owner reopens it before the retry, the retry completes it again. An empty action
-// group would be an undo step that undoes nothing in the owner's activity log, so no marker is written; the
-// `agent_tool_calls` row of the runner, with its stored result, closes the gap.
+// Known limit until the runner looks a call up by its `agent_tool_calls` row before running it (T3.1-17): only a call
+// that changed something leaves a trace here (its group). A call that changed nothing, failed, or was held runs again
+// when its position is retried: completing a done item changes nothing, and if the owner reopens it before the retry,
+// the retry completes it again. An empty action group would be an undo step that undoes nothing in the owner's activity
+// log, so no marker is written.
 import {
   CommandError,
   type Change,
@@ -62,6 +66,7 @@ import {
   type WriteLimits,
 } from './gates.js';
 import { argsHashOf, type CallPosition, idempotencyKeyOf, toolCallIdOf } from './keys.js';
+import { entityRefsOf, snapshotOf } from './snapshot.js';
 import type { Escalation, ModelError, ToolCallOutcome } from './outcome.js';
 
 /** One tool call as the model made it. */
@@ -100,6 +105,41 @@ export async function executeToolCall(
   turn: TurnContext,
   deps: ExecutorDependencies,
 ): Promise<ToolCallOutcome> {
+  const prepared = prepare(call, turn, deps);
+  if (!prepared.ok) return prepared.outcome;
+  return deps.db.withTenant(turn.session, (tx) => runPrepared(tx, prepared.call, turn, deps));
+}
+
+/**
+ * The same, in a transaction of the session's tenant that the caller holds. The confirm path (F3.4) runs an approved
+ * call in the transaction that moved it to `approved`, so the decision and the run commit together or not at all.
+ */
+export async function executeToolCallIn(
+  tx: Transaction,
+  call: ToolCallRequest,
+  turn: TurnContext,
+  deps: ExecutorDependencies,
+): Promise<ToolCallOutcome> {
+  const prepared = prepare(call, turn, deps);
+  if (!prepared.ok) return prepared.outcome;
+  return runPrepared(tx, prepared.call, turn, deps);
+}
+
+interface PreparedCall {
+  tool: AnyTool;
+  input: Input;
+  risk: Risk;
+  id: Identity;
+  toolCallId: string;
+  conversationId: string;
+}
+
+/** The checks that need no data: the tool, the allow-list, the arguments, and the tier rules of their risk. */
+function prepare(
+  call: ToolCallRequest,
+  turn: TurnContext,
+  deps: ExecutorDependencies,
+): { ok: true; call: PreparedCall } | { ok: false; outcome: ToolCallOutcome } {
   const idempotencyKey = idempotencyKeyOf(call);
   const toolCallId = toolCallIdOf(turn.session.tenantId, idempotencyKey);
   const identity = (toolName: string | null): Identity => ({
@@ -107,53 +147,70 @@ export async function executeToolCall(
     idempotencyKey,
     toolCallId,
   });
+  const reject = (toolName: string | null, error: ModelError) =>
+    ({ ok: false, outcome: { ...identity(toolName), status: 'rejected', error } }) as const;
 
   const found = toolOfWireName(deps.tools, call.name);
-  if (!found.ok) return { ...identity(null), status: 'rejected', error: found.error };
+  if (!found.ok) return reject(null, found.error);
   const tool = found.value;
-  const id = identity(tool.name);
   const refused = checkAllowed(tool, turn);
-  if (refused) return { ...id, status: 'rejected', error: refused };
+  if (refused) return reject(tool.name, refused);
   const parsed = parseInput(tool, call.args);
-  if (!parsed.ok) return { ...id, status: 'rejected', error: parsed.error };
+  if (!parsed.ok) return reject(tool.name, parsed.error);
   const input = parsed.value as Input;
   const risk = riskOf(tool, input, { workspaceId: turn.workspaceId });
   const tierRefused = checkTier(tool, risk, turn);
-  if (tierRefused) return { ...id, status: 'rejected', error: tierRefused };
+  if (tierRefused) return reject(tool.name, tierRefused);
+  return {
+    ok: true,
+    call: {
+      tool,
+      input,
+      risk,
+      id: identity(tool.name),
+      toolCallId,
+      conversationId: call.conversationId,
+    },
+  };
+}
 
-  return deps.db.withTenant(turn.session, async (tx) => {
-    const repo = createRepo(tx, turn.session.tenantId, agentActor(turn), turn.session.userId);
-    if (turn.workspaceId !== null) {
-      const workspace = await repo.get('workspaces', turn.workspaceId);
-      if (!workspace || workspace['deleted_at'] !== null) {
-        return { ...id, status: 'rejected', error: notFound(['workspaces']) };
-      }
+async function runPrepared(
+  tx: Transaction,
+  { tool, input, risk, id, toolCallId, conversationId }: PreparedCall,
+  turn: TurnContext,
+  deps: ExecutorDependencies,
+): Promise<ToolCallOutcome> {
+  const repo = createRepo(tx, turn.session.tenantId, agentActor(turn), turn.session.userId);
+  if (turn.workspaceId !== null) {
+    const workspace = await repo.get('workspaces', turn.workspaceId);
+    if (!workspace || workspace['deleted_at'] !== null) {
+      return { ...id, status: 'rejected', error: notFound(['workspaces']) };
     }
-    if (tool.kind === 'query') {
-      const now = deps.now().toISOString();
-      const rows: unknown = await tool.query(
-        {
-          workspaceId: turn.workspaceId,
-          session: turn.session,
-          now,
-          get: (table, rowId) => repo.get(table, rowId),
-          find: (table, where) => repo.find(table, where),
-        },
-        input,
-      );
-      return {
-        ...id,
-        status: 'executed',
-        risk,
-        input,
-        result: tool.project(rows, input),
-        actionGroupId: undefined,
-        replayed: false,
-      };
-    }
-    const write = { tool, input, risk, id, toolCallId, conversationId: call.conversationId };
-    return runWrite(tx, write, turn, deps);
-  });
+  }
+  if (tool.kind === 'query') {
+    const now = deps.now().toISOString();
+    const rows: unknown = await tool.query(
+      {
+        workspaceId: turn.workspaceId,
+        session: turn.session,
+        now,
+        get: (table, rowId) => repo.get(table, rowId),
+        find: (table, where) => repo.find(table, where),
+      },
+      input,
+    );
+    return {
+      ...id,
+      status: 'executed',
+      risk,
+      input,
+      result: tool.project(rows, input),
+      actionGroupId: undefined,
+      replayed: false,
+    };
+  }
+  const write = { tool, input, risk, id, toolCallId, conversationId };
+  return runWrite(tx, write, turn, deps);
 }
 
 interface WriteCall {
@@ -170,6 +227,8 @@ class HoldForOwner extends Error {
   constructor(
     readonly escalations: readonly Escalation[],
     readonly lockedFields: readonly string[],
+    /** What the run would have changed: the rows the card shows. */
+    readonly changes: readonly Change[],
   ) {
     super('held for the owner');
   }
@@ -216,7 +275,10 @@ async function runWrite(
     ar: tool.describe(input, deps.preview('ar')),
     en: tool.describe(input, deps.preview('en')),
   };
-  const hold = (escalations: readonly Escalation[], lockedFields: readonly string[]) =>
+  const { approval } = turn;
+  const repo = createRepo(tx, session.tenantId, agentActor(turn), session.userId);
+  const read = (table: string, rowId: string) => repo.get(table, rowId);
+  const hold = async ({ escalations, lockedFields, changes }: HoldForOwner) =>
     ({
       ...id,
       status: 'awaiting_confirmation',
@@ -225,9 +287,15 @@ async function runWrite(
       input,
       lockedFields,
       preview,
+      // Read after the savepoint rolled back: the rows as they are now, which is what the card shows.
+      snapshot: await snapshotOf(entityRefsOf(changes), read),
+      stale: approval !== null,
     }) as const;
-
-  const { approval } = turn;
+  // The rows the owner saw on the card, read again before anything runs (F3.4 Behavior 2, AC2).
+  const changedSince =
+    approval !== null &&
+    (await snapshotOf(approval.snapshot.entityRefs, read)).fingerprint !==
+      approval.snapshot.fingerprint;
   const known = escalationsBefore(risk, turn);
   const now = deps.now();
   // A call that will be held is not stopped by the caps: the owner decides it, and an approved call is the owner's.
@@ -278,8 +346,12 @@ async function runWrite(
       const escalations = [
         ...new Set([...known, ...(approval?.escalations ?? []), ...found.escalations]),
       ];
-      if (mustHold(escalations, found.lockedFields, approval)) {
-        throw new HoldForOwner(escalations, found.lockedFields);
+      // An approved run that changes a row the card did not show is not what the owner approved either.
+      const unseen =
+        approval !== null &&
+        entityRefsOf(done.changes).some((ref) => !approval.snapshot.entityRefs.includes(ref));
+      if (mustHold(escalations, found.lockedFields, approval) || changedSince || unseen) {
+        throw new HoldForOwner(escalations, found.lockedFields, done.changes);
       }
       return done;
     });
@@ -293,7 +365,7 @@ async function runWrite(
       replayed: false,
     };
   } catch (error) {
-    if (error instanceof HoldForOwner) return hold(error.escalations, error.lockedFields);
+    if (error instanceof HoldForOwner) return hold(error);
     const refusal = refusalOf(error);
     if (refusal) return { ...id, status: 'failed', error: refusal };
     throw error;

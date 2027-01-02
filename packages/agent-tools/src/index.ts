@@ -13,3 +13,4 @@ export {
 } from './define.js';
 export { TOOLS, toolRegistry } from './registry.js';
 export * from './executor/index.js';
+export * from './confirmation/index.js';

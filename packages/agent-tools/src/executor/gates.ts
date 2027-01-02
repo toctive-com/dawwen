@@ -9,6 +9,7 @@ import type { z } from 'zod';
 import type { AnyTool } from '../define.js';
 import type { Catalog, Risk, ToolInput } from '../schema/index.js';
 import type { Escalation, ModelError } from './outcome.js';
+import type { PreviewSnapshot } from './snapshot.js';
 
 /** Where the turn runs (02 §2.9 `agent_conversations.channel`). `system`: a background run (`agent.tool_use`). */
 export type AgentChannel = 'app' | 'voice' | 'whatsapp' | 'system';
@@ -34,16 +35,22 @@ export interface TurnPolicy {
   /**
    * The owner approved this very call (the confirm route of F3.4, which checks `agent_tool_calls` first), with what its
    * held outcome showed them. It runs without asking again and is not held by the write caps, which stop a runaway
-   * model, not the owner; but a run that finds a reason the preview did not show is held again (a stale preview).
+   * model, not the owner; but a run that finds a reason the preview did not show, or a row it showed that changed
+   * since, is held again with a new card (a stale preview, F3.4 Behavior 2).
    * Null for a call of the model.
    */
   approval: Approval | null;
 }
 
-/** What the owner saw on the confirmation card they approved: the held outcome's escalations and locked fields. */
+/**
+ * What the owner saw on the confirmation card they approved: the held outcome's escalations and locked fields, and the
+ * rows it showed with the fingerprint of their content (F3.4 Behavior 2), which the executor checks again before it
+ * writes.
+ */
 export interface Approval {
   escalations: readonly Escalation[];
   lockedFields: readonly string[];
+  snapshot: PreviewSnapshot;
 }
 
 /** The most the agent writes without the owner (E3 F3.1 Behavior 2, 03-ai §7.2). A write is one action group. */

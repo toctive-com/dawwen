@@ -29,7 +29,7 @@ export const toolCallIdOf = (tenantId: string, idempotencyKey: string): string =
   deterministicId(tenantId, 'agent_tool_calls', idempotencyKey);
 
 /** JSON with the keys of every object in order, so the same arguments give the same text whatever their order. */
-function stableJson(value: unknown): string {
+export function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const entries = Object.entries(value)

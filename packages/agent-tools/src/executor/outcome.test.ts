@@ -27,6 +27,8 @@ describe('[F3.2] the tool result the model reads', () => {
       input: {},
       lockedFields: [],
       preview: { ar: 'خلّص ٦ مهام', en: 'Complete 6 tasks' },
+      snapshot: { entityRefs: [], fingerprint: 'f' },
+      stale: false,
     };
     const result = modelResultOf(outcome) as Record<string, unknown>;
     expect(result).toMatchObject({ ok: true, status: 'awaiting_confirmation' });

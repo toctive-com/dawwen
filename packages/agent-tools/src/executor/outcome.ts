@@ -4,6 +4,7 @@
 // stack traces: codes, field paths and one English hint, so a model can correct itself and nothing leaks.
 import type { Json } from '@dawwen/core';
 import type { Risk } from '../schema/index.js';
+import type { PreviewSnapshot } from './snapshot.js';
 
 export const MODEL_ERROR_CODES = Object.freeze([
   /** No tool of that wire name, or a dotted name instead of the wire name. */
@@ -77,6 +78,13 @@ export type ToolCallOutcome = Identified &
         /** The owner-locked fields the call would write, as `item_id:field`. */
         lockedFields: readonly string[];
         preview: { ar: string; en: string };
+        /** The rows the card shows and the fingerprint of their content, for the stale check on approve. */
+        snapshot: PreviewSnapshot;
+        /**
+         * An approved call held again: a row the card showed changed since, or the run found a reason the card did not
+         * show ("حصل تغيير من ساعتها — دي النسخة الجديدة").
+         */
+        stale: boolean;
       }
     | {
         status: 'executed';

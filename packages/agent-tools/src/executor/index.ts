@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export {
   executeToolCall,
+  executeToolCallIn,
   type ExecutorDependencies,
   type ToolCallRequest,
   type TurnContext,
@@ -22,3 +23,4 @@ export {
   modelResultOf,
   type ToolCallOutcome,
 } from './outcome.js';
+export { entityRefsOf, type PreviewSnapshot, snapshotOf } from './snapshot.js';

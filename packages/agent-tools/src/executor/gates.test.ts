@@ -193,7 +193,11 @@ describe('[F3.2] holding for the owner', () => {
   });
 
   test('an approved call runs for what its preview showed, and is held again for anything more', () => {
-    const approval = { escalations: ['bulk'] as const, lockedFields: ['i1:priority'] };
+    const approval = {
+      escalations: ['bulk'] as const,
+      lockedFields: ['i1:priority'],
+      snapshot: { entityRefs: [], fingerprint: 'f' },
+    };
     expect(mustHold(['bulk'], ['i1:priority'], approval)).toBe(false);
     expect(mustHold([], [], approval)).toBe(false);
     expect(mustHold(['bulk', 'cross_workspace'], [], approval)).toBe(true);

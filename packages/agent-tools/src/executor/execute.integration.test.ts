@@ -31,6 +31,7 @@ import { bulkAbove, defineToolSchema, type PreviewLocale } from '../schema/index
 import { type ExecutorDependencies, executeToolCall, type TurnContext } from './execute.js';
 import { argsHashOf } from './keys.js';
 import { modelResultOf, type ToolCallOutcome } from './outcome.js';
+import { snapshotOf } from './snapshot.js';
 
 const { action_groups, action_log, item_field_locks, items, tenants, users } = schema;
 
@@ -229,7 +230,11 @@ const groupsOf = (toolCallId: string, scope = session) =>
 /** What the owner saw on the card of a held call, as the confirm route passes it back. */
 const approvalOf = (outcome: ToolCallOutcome) => {
   if (outcome.status !== 'awaiting_confirmation') throw new Error(`not held: ${outcome.status}`);
-  return { escalations: outcome.escalations, lockedFields: outcome.lockedFields };
+  return {
+    escalations: outcome.escalations,
+    lockedFields: outcome.lockedFields,
+    snapshot: outcome.snapshot,
+  };
 };
 
 const executed = (outcome: ToolCallOutcome) => {
@@ -462,7 +467,9 @@ describe('[F3.2] write caps', () => {
       status: 'rejected',
       error: { code: 'write_cap_reached', message: expect.stringMatching(/in a day/) as unknown },
     });
-    executed(await create('وافقت عليه', turn({ approval: { escalations: [], lockedFields: [] } })));
+    const nothingShown = await snapshotOf([], () => Promise.resolve(undefined));
+    const approval = { escalations: [], lockedFields: [], snapshot: nothingShown };
+    executed(await create('وافقت عليه', turn({ approval })));
   });
 });
 
