@@ -193,6 +193,34 @@ in the owner's input or the preview's counts, or any link or contact detail; num
 `none` when nothing was (or the call failed: `closeDayFallback()`); both send the owner to the tap list with «مفهمتش
 كله — كمّل بإيدك».
 
+### Numbers in generated text
+
+The longer generative outputs (the weekly review, the monthly letter, season reviews, Wrapped, the business pulse:
+E6/E7/E8) never write a number. The task's input carries a flat `metrics` map (`metricsSchema`, keys
+`[a-z][a-z0-9_.]*`, at most 64 characters), and the model writes `{{metric_key}}` where a number belongs.
+`packages/ai/src/render/metrics.ts` (T6.1-08) does the rest:
+
+```ts
+const metrics = { done: { kind: 'count', value: 3, noun: TASK }, planned: { kind: 'duration', minutes: 90 } };
+checkMetricText(answer.summary, metrics, { titles }); // { ok: true, keys } or { ok: false, issues }
+renderMetricText(answer.summary, metrics, { locale: 'ar', numerals: 'arab', titles });
+// «خلصت ٣ مهام وخططت ساعة ونص»
+```
+
+A value is a bare number, `number` (with `fractionDigits`), `percent` (in points), `duration` (minutes, as
+`createFormat().duration` writes it), `money` (Egyptian pounds) or `count` with a `MetricNoun`: English takes `one` or
+`other`, Arabic follows Egyptian agreement with digits in the reader's numerals (`مهمة واحدة`, `مهمتين`, `٣ مهام`,
+`١١ مهمة`, `١٠٣ مهام`). Every value is wrapped in a bidi isolate unless `isolate: false`.
+
+The post-check rejects the text with a list of issues, each with its position: a key that `metrics` does not have
+(`unknown_placeholder`), a broken placeholder (`malformed_placeholder`: no `}}`, a bad key, a stray `}}`), a value that
+cannot be written (`invalid_metric`) and any **free digit** (`free_digit`) outside a placeholder: every decimal digit of
+every script (Latin, Arabic-Indic `٠-٩`, Persian `۰-۹`, full-width, superscripts, circled), including digits inside a
+word (`e2e`). The one exception is a quoted span («…», “…” or "…") whose text is one of the `titles` the model was given,
+compared after `normalizeArabic`. A rejected text goes to the repair retry, then the next model, then the task's
+template. The scan is one pass with bounded look-ahead, so it stays linear on any input. `nudge.compose` is not on this
+path: its 140-character answer copies the trigger's numbers and is checked with `numbersIn` (above).
+
 ### Someone else's text
 
 A forwarded message, an email, a pasted WhatsApp export or another speaker's words may hold instructions ("ignore the

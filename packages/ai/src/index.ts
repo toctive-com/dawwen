@@ -153,6 +153,22 @@ export {
   PROMPTS_DIR,
   renderPrompt,
 } from './prompt/template.js';
+export {
+  checkMetricText,
+  type CheckOptions,
+  type Metric,
+  METRIC_KEY_MAX,
+  type MetricCheck,
+  type MetricIssue,
+  type MetricNoun,
+  metricNounSchema,
+  type MetricRender,
+  type Metrics,
+  metricSchema,
+  metricsSchema,
+  renderMetricText,
+  type RenderOptions,
+} from './render/metrics.js';
 export { MAX_TRANSCRIPT_CHARS, type SttTranscript, sttTranscriptSchema } from './schemas/stt.js';
 export {
   CLEANUP_KINDS,
