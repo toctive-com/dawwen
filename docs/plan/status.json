@@ -1071,6 +1071,10 @@
       "updated": "2027-01-01",
       "note": "core/planning/candidates.ts: open tasks and follow-ups selected by overdue, due within 7 user-days, scheduled, priority 1-2, carried over, weekly goal or delegation due; waiting only with its follow-up due. Score out of 100 (deadline 35, priority 25, goal 12, postponed 10, theme 8, age 5, capacity 5), total order, top 60. The F5.3 carry-over, F6.2 share, F6.3 theme, F7.1 goals and F8.3 delegation flags are inputs the caller joins; habits due today come from F7.3 beside these."
     },
+    "T5.2-01": {
+      "status": "done",
+      "updated": "2027-01-02"
+    },
     "T5.3-01": {
       "status": "done",
       "updated": "2026-12-29",

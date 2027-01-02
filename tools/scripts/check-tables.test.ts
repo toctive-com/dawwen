@@ -50,6 +50,24 @@ test('a projection of the plan keeps the tenant_id that every stream filters by'
   expect(checkTables(projection, { action_log })).toEqual([]);
 });
 
+test('[T5.2-01] "all except" names the only columns on devices that a device may set', () => {
+  const { briefs } = TABLES;
+  const except = (columns: string) => `### 2.13 Sync scope
+| \`briefs\` | down (+ a command) | all except ${columns} | \`date\` within 30 days | user |
+### 2.14 Next
+`;
+  expect(checkTables(except('`played_at`, `listened_ms`'), { briefs })).toEqual([]);
+  expect(checkTables(except('`played_at`'), { briefs })).toEqual([
+    'briefs: server-owned columns "all except listened_ms,played_at", but the plan has "all except played_at"',
+  ]);
+  const sync = { ...briefs.sync, serverOwned: 'all' } as const;
+  expect(
+    checkTables(except('`played_at`, `listened_ms`'), { briefs: { ...briefs, sync } }),
+  ).toEqual([
+    'briefs: server-owned columns "all", but the plan has "all except listened_ms,played_at"',
+  ]);
+});
+
 test('does not pass when the plan has another form', () => {
   expect(checkTables('# 02', TABLES)).toEqual(['The table of §2.13 was not found']);
 });

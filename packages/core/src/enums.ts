@@ -422,3 +422,23 @@ export const capturePartRoleSchema = z.enum(['self', 'external']);
 export const captureFailureCodeSchema = z.enum(
   CAPTURE_FAILURE_CODES as [CaptureFailureCode, ...CaptureFailureCode[]],
 );
+/**
+ * Where a morning brief is on its way (02-architecture §2.7, E5 F5.2 Behavior 1): `scheduled` at T−30, `scripting` and
+ * `synthesizing` at T−15, then `ready` with audio, `text_only` when TTS failed or the AI budget is `capped`, or `failed`.
+ * Server-owned: only the worker moves it.
+ */
+export const briefStatusSchema = z.enum([
+  'scheduled',
+  'scripting',
+  'synthesizing',
+  'ready',
+  'text_only',
+  'failed',
+]);
+export type BriefStatus = z.infer<typeof briefStatusSchema>;
+/**
+ * Whose content a generated row (a brief, a plan, a review) was made from (02-architecture §9.3 rule 2a): `external`
+ * when any of its inputs came from someone else's text. Server-owned.
+ */
+export const contentProvenanceSchema = z.enum(['self', 'external']);
+export type ContentProvenance = z.infer<typeof contentProvenanceSchema>;

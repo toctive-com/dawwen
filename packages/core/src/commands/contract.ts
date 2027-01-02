@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What every Repo must do, so that a command gives the same result on a device and on the server (ADR-02). It needs no
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
+import { briefCases, briefRuns } from '../briefs/contract.js';
 import { CONTRACT_COMMAND_ID, captureRuns } from '../capture/contract.js';
 import { itemCases, itemRuns } from '../items/contract.js';
 import { itemCreateRuns } from '../items/create-contract.js';
@@ -482,6 +483,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   ...personCases(),
   ...notificationCases(),
   ...reminderCases(),
+  ...briefCases(),
 ];
 
 /** Fixed ids, because the runs are recorded for old clients. One workspace per command, so the lists do not meet. */
@@ -1243,6 +1245,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ...captureRuns(moment),
   ...notificationRuns(moment),
   ...reminderRuns(),
+  ...briefRuns(moment),
   ...recurrenceRuns(moment),
 };
 

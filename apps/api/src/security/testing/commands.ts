@@ -42,6 +42,9 @@ export const VICTIM_CAPTURE = '01900000-0000-7000-8000-00000000f191';
 /** A notification of the attacker, and one of the victim (T4.3-09). */
 export const ATTACKER_NOTIFICATION = '01900000-0000-7000-8000-00000000f180';
 export const VICTIM_NOTIFICATION = '01900000-0000-7000-8000-00000000f181';
+/** A brief of the attacker, and one of the victim (T5.2-01). */
+export const ATTACKER_BRIEF = '01900000-0000-7000-8000-00000000f1c0';
+export const VICTIM_BRIEF = '01900000-0000-7000-8000-00000000f1c1';
 /** A reminder on the attacker's task, and one on the victim's (T4.3-03). */
 export const ATTACKER_REMINDER = '01900000-0000-7000-8000-00000000f190';
 export const VICTIM_REMINDER = '01900000-0000-7000-8000-00000000f191';
@@ -548,6 +551,10 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'notification.dismiss': {
     valid: () => ({ id: ATTACKER_NOTIFICATION }),
     attack: () => ({ id: VICTIM_NOTIFICATION }),
+  },
+  'brief.markPlayed': {
+    valid: () => ({ id: ATTACKER_BRIEF, listened_ms: 30_000 }),
+    attack: () => ({ id: VICTIM_BRIEF, listened_ms: 30_000 }),
   },
   'reminder.create': {
     valid: () => ({
