@@ -991,6 +991,10 @@
       "updated": "2027-01-01",
       "note": "Tag manager /w/tags (Workspaces -> Tags): tags by scope with live item counts; rename (a normalized name of another tag of the scope offers the merge instead), merge with its preview first (items that get the kept tag, those with both, total after; bulk above 5 names the count) and delete, each with an undo toast that runs the inverse commands. Group manager /w/:workspaceId/groups (from the project list): create, rename, move up/down, delete (ungroups, undo restores and regroups) and each project's group. Routes registered as M2 rows. The alias of a merged name is T4.2-10."
     },
+    "T4.2-11": {
+      "status": "done",
+      "updated": "2027-01-02"
+    },
     "T4.2-15": {
       "status": "doing",
       "updated": "2026-12-30",
@@ -1082,6 +1086,11 @@
       "status": "doing",
       "updated": "2026-12-30",
       "note": "docs/spikes/calendar-providers.md answers every question of the row from the public Google, Microsoft Graph and CalDAV/iCloud documentation and the RFCs. The decisions are in F4.6 Behavior 2/4/5: the scope sets, masters plus local expansion for Google and CalDAV, a new Graph calendarView/delta baseline when its range falls 7 days behind, the organizer_is_self markers, and notification control per provider. Pure helpers with tests are in packages/integrations/src/calendar: watch renewal, the testing-mode consent window, sync-failure classification and the server window. Left for the owner: the five live checks under 'Owner items'. They need a Google Cloud project, a Microsoft account and an iCloud app password, and no live calls were allowed here. They cover the scope sensitivity labels, the granted channel expiry, events.watch with only events.readonly, the 7-day token, Graph isOrganizer and extended properties, and iCloud sync-collection, X-DAWWEN and SCHEDULE-AGENT. Each ends as a recorded fixture."
+    },
+    "T4.6-02": {
+      "status": "done",
+      "updated": "2027-01-02",
+      "note": "Migration 0040: calendar_accounts (credentials in tenant_secrets by a tenant-matched secret_id), calendars (D-068 CHECK, one Dawwen calendar per account, push channel all-or-none), calendar_events (organizer_is_self NOT NULL without default, instance key CHECK, window -60 to +60 by start_at) and calendar_links (instance keys). Deleting an account cascades to its calendars, events and links. Open for the owner: F4.6 Behavior 3 lists a per-calendar 'include yes/no' that 02 section 2.10 does not have; no column was added. The routing function resolve_calendar_channel is T4.6-04. A writer must set in_window with isInWindow, since a row far ahead would otherwise sit on devices until the nightly sweep. Open for the F4.6 sync worker (T4.6-06): events that leave the server window (-60 to +180 days) must be hard-deleted (02 section 9.4.1); the registry keeps calendar_events as retention 'tombstone' for provider deletions, and has no window-end rule for a table with tombstones."
     },
     "T4.7-01": {
       "status": "doing",

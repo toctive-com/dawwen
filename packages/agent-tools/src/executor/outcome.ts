@@ -82,7 +82,7 @@ export type ToolCallOutcome = Identified &
         lockedFields: readonly string[];
         preview: { ar: string; en: string };
         /**
-         * What the card shows besides the preview, from the tool's `confirm.card` (the similar people of a new person,
+         * What the card shows besides the preview, from the tool's `card` (the similar people of a new person,
          * D-050), read when the call was held. For the owner, not the model: ids are ids. Null: the tool has none.
          */
         card: Json | null;

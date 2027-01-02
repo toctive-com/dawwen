@@ -41,7 +41,7 @@ test.each([
     'CREATE VIEW names AS SELECT name FROM tenants',
     ['public.names: not in TABLE_ACCESS'],
   ],
-  ['a removed table', 'DROP TABLE tenant_secrets', ['in TABLE_ACCESS but not in the database']],
+  ['a removed table', 'DROP TABLE idempotency_keys', ['in TABLE_ACCESS but not in the database']],
   [
     'row-level security off',
     'ALTER TABLE workspaces DISABLE ROW LEVEL SECURITY',

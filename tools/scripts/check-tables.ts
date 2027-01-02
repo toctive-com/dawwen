@@ -97,7 +97,8 @@ export function checkTables(
       return !sync === !row ? [] : [`${table}: is ${sync ? 'not ' : ''}in the plan for devices`];
     }
     const [direction = '', owned = '', window = '', bucket = ''] = row;
-    const except = EXCEPT.exec(owned)?.[1];
+    // The columns kept on the server are named apart, also after "all except".
+    const except = EXCEPT.exec(owned.replace(NOT_SYNCED, '').trim())?.[1];
     const columns =
       except !== undefined
         ? `all except ${names(except).sort().join()}`

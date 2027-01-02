@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type AnyCommand, completeTask, defineCommand } from '@dawwen/core';
+import { type AnyCommand, completeTask, defineCommand, reopenTask } from '@dawwen/core';
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
-import { type CallContext, defineTool } from './define.js';
+import {
+  type CallContext,
+  callOf,
+  type CommandCall,
+  commandCallsOf,
+  defineTool,
+  isCommandCall,
+} from './define.js';
 import { bulkAbove, defineToolSchema } from './schema/index.js';
 
 const completeSchema = defineToolSchema({
@@ -41,6 +48,8 @@ const context: CallContext = {
   workspaceId: 'w1',
   session: { tenantId: 't1', userId: 'u1' },
   now: '2027-01-01T00:00:00.000Z',
+  get: () => Promise.resolve(undefined),
+  find: () => Promise.resolve([]),
   newId: () => 'n1',
 };
 
@@ -68,7 +77,6 @@ describe('[F3.2] defineTool', () => {
     const rows = await list.query(
       {
         ...context,
-        get: () => Promise.resolve(undefined),
         find: (table, where) =>
           Promise.resolve([{ id: 'i1', table, title: String(where['title']) }]),
       },
@@ -162,15 +170,54 @@ describe('[F3.2] defineTool', () => {
         command: completeTask,
         args: () => [],
         project: () => null,
-        confirm: { escalation: 'new_person' } as never,
+        card: 'similar people' as never,
       }),
-    ).toThrow(/confirm.card is missing/);
+    ).toThrow(/card is not a function/);
+    expect(() =>
+      defineTool(completeSchema, {
+        command: completeTask,
+        also: [{ name: 'items.reopen' } as AnyCommand],
+        args: () => [],
+        project: () => null,
+      }),
+    ).toThrow(/not a core command/);
+    expect(() =>
+      defineTool(completeSchema, {
+        command: completeTask,
+        also: [completeTask],
+        args: () => [],
+        project: () => null,
+      }),
+    ).toThrow(/is the command, not one of also/);
+  });
+
+  test('a call runs the arguments of its command and, through callOf, the commands of also', async () => {
+    const both = defineTool(completeSchema, {
+      command: completeTask,
+      also: [reopenTask],
+      args: ({ item_ids }) =>
+        Promise.resolve([{ id: item_ids[0] ?? '' }, callOf(reopenTask, { id: item_ids[1] ?? '' })]),
+      project: () => null,
+    });
+    expect(await commandCallsOf(both, { item_ids: ['a', 'b'] }, context)).toEqual([
+      { command: completeTask, args: { id: 'a' } },
+      { command: reopenTask, args: { id: 'b' } },
+    ]);
+    // A plain object shaped like a call is still arguments of the command.
+    expect(isCommandCall({ command: reopenTask, args: {} })).toBe(false);
+    const stray = defineTool(completeSchema, {
+      command: completeTask,
+      args: () => [callOf(reopenTask, { id: 'a' })],
+      project: () => null,
+    });
+    await expect(commandCallsOf(stray, { item_ids: ['a'] }, context)).rejects.toThrow(
+      /items.reopen, which is not in also/,
+    );
   });
 
   test('the args of a tool are typed by its command', () => {
-    expectTypeOf(complete.args).returns.toEqualTypeOf<
-      readonly { id: string; subtasks?: boolean | undefined }[]
-    >();
+    type Args = { id: string; subtasks?: boolean | undefined } | CommandCall;
+    expectTypeOf(complete.args).returns.toEqualTypeOf<readonly Args[] | Promise<readonly Args[]>>();
   });
 
   test('a tool offers what the T4 check of the registry reads: its name and the command it runs', () => {

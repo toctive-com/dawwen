@@ -152,6 +152,18 @@ describe('[T4.1-09] the workspace tools in the catalog', () => {
       expect(tool.scope).toBe('tenant');
     }
     expect(unarchiveWorkspaceTool.command).toBe(unarchiveWorkspace);
+    // Of every tool (people, projects, tags, items…) only these two run in a deleted conversation workspace.
+    expect(
+      TOOLS.all
+        .filter((tool) => tool.kind === 'query' && tool.runsWithoutWorkspace === true)
+        .map(({ name }) => name),
+    ).toEqual(['workspaces.list', 'workspaces.switch']);
+    // No other tool gives the device a directive or chips yet.
+    expect(
+      TOOLS.all
+        .filter((tool) => tool.kind === 'query' && (tool.clientAction ?? tool.ui) !== undefined)
+        .map(({ name }) => name),
+    ).toEqual(['workspaces.switch']);
     // The switch never escalates: it changes what the device shows, no data (F3.2 row, F4.1 eval "no data writes").
     expect(switchWorkspaceTool.risk).toBeUndefined();
   });
@@ -433,15 +445,12 @@ describe('[T4.1-09] workspaces.switch', () => {
 });
 
 describe('[T4.1-09] workspaces.unarchive', () => {
-  const call: CallContext = {
-    workspaceId: null,
-    session: { tenantId: testId(1), userId: testId(2) },
-    now: NOW,
-    newId: () => testId(500),
-  };
+  const call: CallContext = { ...contextOf(tables), newId: () => testId(500) };
 
-  test('runs workspace.unarchive on the business and names it by ref', () => {
-    expect(unarchiveWorkspaceTool.args({ workspace_id: agency }, call)).toEqual([{ id: agency }]);
+  test('runs workspace.unarchive on the business and names it by ref', async () => {
+    expect(await unarchiveWorkspaceTool.args({ workspace_id: agency }, call)).toEqual([
+      { id: agency },
+    ]);
     expect(unarchiveWorkspaceTool.project({ changes: [] }, { workspace_id: agency })).toEqual({
       unarchived: ref(agency),
     });

@@ -561,6 +561,37 @@ describe('postponement (F5.4, T5.4-03)', () => {
       },
     );
 
+    test.each([
+      ['Arabic', ar({ gender: 'm' }), 'الحاجة دي اتأجلت تلات مرات'],
+      ['English', en, 'Postponed 3 times'],
+    ] as const)(
+      'someone else’s title with no route that keeps nothing: the %s template',
+      async (_, reader, title) => {
+        const chat = vi
+          .fn()
+          .mockRejectedValue(new AiError('E_AI_NO_ZDR', 'no model of nudge.compose keeps nothing'));
+        const external = postponed('ابعت العقد', 3, reader, { provenance: 'external' });
+        const nudge = await composeNudge(external, deps(chat));
+        expect(nudge).toEqual({
+          ...renderNudgeTemplate(external),
+          source: 'template',
+          fallback: 'no_zdr',
+        });
+        expect(stripBidiControls(nudge.title)).toBe(title);
+      },
+    );
+
+    test.each([
+      ['over budget', 'capped', null, 'budget'],
+      ['unavailable', 'ok', new AiError('E_AI_TIMEOUT', 'slow'), 'failed'],
+    ] as const)('%s in English: the English template', async (_, budget, error, fallback) => {
+      const english = postponed('Renew the license', 1, en);
+      const nudge = await composeNudge(english, deps(vi.fn().mockRejectedValue(error), budget));
+      expect(nudge).toEqual({ ...renderNudgeTemplate(english), source: 'template', fallback });
+      expect(stripBidiControls(nudge.title)).toBe('Postponed once');
+      expect(nudge.cta).toBe('See options');
+    });
+
     test('someone else’s title goes only to providers that keep nothing', async () => {
       const chat = vi.fn().mockRejectedValue(new AiError('E_AI_NETWORK', 'down'));
       await composeNudge(postponed('ابعت العقد', 3, ar(), { provenance: 'external' }), deps(chat));

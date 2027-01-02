@@ -1,9 +1,18 @@
 {
+  "items.set_status": "{count, plural, zero {تغيير الحالة إلى «{status}»} one {تغيير حالة حاجة إلى «{status}»} two {تغيير حالة حاجتين إلى «{status}»} few {تغيير حالة # حاجات إلى «{status}»} many {تغيير حالة # حاجة إلى «{status}»} other {تغيير حالة # حاجة إلى «{status}»}}",
   "people.create": "إضافة «{name}» للناس",
   "people.get": "قراءة بيانات شخص",
   "people.merge": "{count, plural, zero {دمج أشخاص} one {دمج شخص في شخص تاني} two {دمج شخصين في شخص واحد} few {دمج # أشخاص في شخص واحد} many {دمج # شخص في شخص واحد} other {دمج # شخص في شخص واحد}}",
   "people.search": "البحث عن «{query}» في الناس",
   "people.update": "{count, plural, zero {تعديل بيانات شخص} one {تعديل خانة في بيانات شخص} two {تعديل خانتين في بيانات شخص} few {تعديل # خانات في بيانات شخص} many {تعديل # خانة في بيانات شخص} other {تعديل # خانة في بيانات شخص}}",
+  "projects.create": "بدء مشروع «{name}»",
+  "projects.list": "عرض المشاريع",
+  "projects.move": "نقل مشروع بكل حاجاته لنشاط تاني",
+  "projects.set_status": "تغيير حالة مشروع إلى «{status}»",
+  "projects.update": "{count, plural, zero {تعديل بيانات مشروع} one {تعديل خانة في بيانات مشروع} two {تعديل خانتين في بيانات مشروع} few {تعديل # خانات في بيانات مشروع} many {تعديل # خانة في بيانات مشروع} other {تعديل # خانة في بيانات مشروع}}",
+  "projects.update_and_set_status": "{count, plural, zero {تعديل بيانات مشروع وتغيير حالته إلى «{status}»} one {تعديل خانة في بيانات مشروع وتغيير حالته إلى «{status}»} two {تعديل خانتين في بيانات مشروع وتغيير حالته إلى «{status}»} few {تعديل # خانات في بيانات مشروع وتغيير حالته إلى «{status}»} many {تعديل # خانة في بيانات مشروع وتغيير حالته إلى «{status}»} other {تعديل # خانة في بيانات مشروع وتغيير حالته إلى «{status}»}}",
+  "tags.apply": "{count, plural, zero {وضع وسم «{tag}»} one {وضع وسم «{tag}» على حاجة} two {وضع وسم «{tag}» على حاجتين} few {وضع وسم «{tag}» على # حاجات} many {وضع وسم «{tag}» على # حاجة} other {وضع وسم «{tag}» على # حاجة}}",
+  "tags.remove": "{count, plural, zero {شيل وسم «{tag}»} one {شيل وسم «{tag}» من حاجة} two {شيل وسم «{tag}» من حاجتين} few {شيل وسم «{tag}» من # حاجات} many {شيل وسم «{tag}» من # حاجة} other {شيل وسم «{tag}» من # حاجة}}",
   "workspaces.list": "عرض الشركات",
   "workspaces.switch": "{target, select, portfolio {عرض كل الشركات} named {التحويل على «{name}»} other {التحويل على الشركة اللي اخترتها}}",
   "workspaces.unarchive": "رجوع شركة من الأرشيف"

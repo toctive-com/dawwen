@@ -3,8 +3,11 @@
 // owner task adds its tool here and its schema to `TOOL_SCHEMAS` in the same change.
 import { type AnyCommand, COMMANDS } from '@dawwen/core';
 import type { AnyTool } from './define.js';
+import { ITEM_TOOLS } from './items.js';
 import { PEOPLE_TOOLS } from './people.js';
+import { PROJECT_TOOLS } from './projects.js';
 import { type Catalog, catalogOf } from './schema/index.js';
+import { TAG_TOOLS } from './tags.js';
 import { WORKSPACE_TOOLS } from './workspaces.js';
 
 /**
@@ -16,14 +19,23 @@ export function toolRegistry(
   commands: readonly AnyCommand[] = COMMANDS,
 ): Catalog<AnyTool> {
   for (const tool of tools) {
-    if (tool.kind === 'command' && !commands.includes(tool.command)) {
-      throw new TypeError(
-        `Tool ${tool.name} runs ${tool.command.name}, which is not a registered command`,
-      );
+    if (tool.kind !== 'command') continue;
+    for (const command of [tool.command, ...(tool.also ?? [])]) {
+      if (!commands.includes(command)) {
+        throw new TypeError(
+          `Tool ${tool.name} runs ${command.name}, which is not a registered command`,
+        );
+      }
     }
   }
   return catalogOf(tools);
 }
 
 /** Every tool; a test keeps it equal to `TOOL_SCHEMAS`. */
-export const TOOLS: Catalog<AnyTool> = toolRegistry([...PEOPLE_TOOLS, ...WORKSPACE_TOOLS]);
+export const TOOLS: Catalog<AnyTool> = toolRegistry([
+  ...PEOPLE_TOOLS,
+  ...WORKSPACE_TOOLS,
+  ...PROJECT_TOOLS,
+  ...TAG_TOOLS,
+  ...ITEM_TOOLS,
+]);

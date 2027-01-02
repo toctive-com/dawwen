@@ -2,23 +2,47 @@
 // The server half of a tool (E3 F3.2 Behavior 1, 02-architecture §5.2): what a call runs and what the model sees of
 // the result. A tool is a thin wrapper: a write runs a `core` command, the same one the screens run; a read runs a
 // query. The executor (T3.2-03) validates, authorizes, decides the risk and records the action group around it.
-import type { AnyCommand, Change, ClientAction, CommandContext, Json, Session } from '@dawwen/core';
+import type { AnyCommand, Change, ClientAction, CommandContext, Json } from '@dawwen/core';
 import type { z } from 'zod';
 import type { Escalation } from './executor/outcome.js';
 import type { RiskContext, ToolInput, ToolSchema } from './schema/index.js';
 
-/** What the executor knows when it turns a call into command arguments. */
-export interface CallContext extends RiskContext {
-  session: Session;
-  /** ISO 8601 text in UTC. */
-  now: string;
+/** What a read query may do: read any row of the tenant, write nothing. */
+export interface QueryContext
+  extends RiskContext, Pick<CommandContext, 'session' | 'now' | 'get' | 'find'> {}
+
+/**
+ * What the executor knows when it turns a call into command arguments: the rows as they are (a tag of that name, the
+ * last project of the list), read before the commands run and their locks, which still check everything they need.
+ */
+export interface CallContext extends QueryContext {
   /** A new row id. Every id of a new row is in the command's arguments (docs/commands.md). */
   newId: () => string;
 }
 
-/** What a read query may do: read any row of the tenant, write nothing. */
-export interface QueryContext
-  extends RiskContext, Pick<CommandContext, 'session' | 'now' | 'get' | 'find'> {}
+/** One call of a command other than the tool's own `command`: one of its `also`, made by `callOf`. */
+export interface CommandCall {
+  readonly command: AnyCommand;
+  readonly args: unknown;
+}
+
+const CALLS = new WeakSet<CommandCall>();
+
+/**
+ * A call of another command of the tool (`also`): `projects.update` sets the status besides the fields, `tags.apply`
+ * makes a tag that is not there yet. Marked, so that arguments of `command` are never taken for one.
+ */
+export function callOf<Command extends AnyCommand>(
+  command: Command,
+  args: z.input<Command['args']>,
+): CommandCall {
+  const call = Object.freeze({ command, args });
+  CALLS.add(call);
+  return call;
+}
+
+export const isCommandCall = (value: unknown): value is CommandCall =>
+  typeof value === 'object' && value !== null && CALLS.has(value as CommandCall);
 
 /**
  * What a write tool's `project` sees: the changes of its command calls, in order, in the one action group of the call.
@@ -32,11 +56,19 @@ export interface CommandToolResult {
 /** The server half of a write tool. */
 export interface CommandImplementation<Input extends ToolInput, Command extends AnyCommand> {
   command: Command;
+  /** The other commands the call may run, each through `callOf`. The registry checks them like `command`. */
+  also?: readonly AnyCommand[];
   /**
-   * The arguments of each command call, all run in the one action group of the call (02 §5.4): `items.complete` with
-   * six items is six calls of the command. Handles in the input are already resolved to ids (F3.2 Behavior 3a).
+   * The command calls, in order, all run in the one action group of the call (02 §5.4): the arguments of `command`
+   * (`items.complete` with six items is six calls of it), or `callOf` one of `also`. Handles in the input are already
+   * resolved to ids (F3.2 Behavior 3a).
    */
-  args: (input: z.output<Input>, context: CallContext) => readonly z.input<Command['args']>[];
+  args: (
+    input: z.output<Input>,
+    context: CallContext,
+  ) =>
+    | readonly (z.input<Command['args']> | CommandCall)[]
+    | Promise<readonly (z.input<Command['args']> | CommandCall)[]>;
   /**
    * The compact result the model reads (F3.2 Behavior 6). It names entities with `entityRef(kind, id)`, which the
    * executor shows the model as handles (Behavior 3a): no raw id.
@@ -44,13 +76,14 @@ export interface CommandImplementation<Input extends ToolInput, Command extends 
   project: (result: CommandToolResult, input: z.output<Input>) => Json;
   /**
    * Asks the owner before every run, whatever the risk and the arguments: `people.create` is always a create-or-merge
-   * card (D-050). The escalation names why; `card` reads what the card shows besides the preview, when the call is
-   * held. An approved call runs like any other.
+   * card (D-050). The escalation names why. An approved call runs like any other.
    */
-  confirm?: {
-    escalation: Extract<Escalation, 'new_person'>;
-    card: (context: QueryContext, input: z.output<Input>) => Promise<Json>;
-  };
+  confirm?: { escalation: Extract<Escalation, 'new_person'> };
+  /**
+   * What the card of a held call shows besides the preview, read when the call is held: the similar people of a new
+   * person (D-050), the items a project takes to another workspace (F4.2-AC3). For the owner: ids, not handles.
+   */
+  card?: (context: QueryContext, input: z.output<Input>) => Promise<Json>;
 }
 
 /** The server half of a read tool. */
@@ -123,13 +156,14 @@ export function defineTool(
   if (runs === 'query' in implementation) fail('give either a command or a query');
   if (typeof implementation.project !== 'function') fail('project is missing');
   if ('command' in implementation) {
-    const { command, args } = implementation;
-    if (typeof command?.name !== 'string' || typeof command.run !== 'function')
-      fail('the command is not a core command');
+    const { command, also = [], args, card } = implementation;
+    for (const each of [command, ...also]) {
+      if (typeof each?.name !== 'string' || typeof each.run !== 'function')
+        fail('the command is not a core command');
+    }
+    if (also.includes(command)) fail(`${command.name} is the command, not one of also`);
     if (typeof args !== 'function') fail('args is missing');
-    const { confirm } = implementation;
-    if (confirm !== undefined && typeof confirm.card !== 'function')
-      fail('confirm.card is missing');
+    if (card !== undefined && typeof card !== 'function') fail('card is not a function');
     // A change of data is at least a write (02 §5.3), whatever its arguments.
     if (schema.tier === 'read') fail(`it runs ${command.name}, so its tier is not read`);
     return Object.freeze({ ...schema, kind: 'command' as const, ...implementation });
@@ -147,4 +181,24 @@ export function defineTool(
   if (schema.tier !== 'read') fail('a query is a read');
   if (schema.risk) fail('a read does not escalate');
   return Object.freeze({ ...schema, kind: 'query' as const, ...implementation });
+}
+
+/**
+ * The command calls of a write tool for these (validated, resolved) arguments, each with its command. Throws for a
+ * `callOf` of a command the tool does not name in `also`: the registry checked only those.
+ */
+export async function commandCallsOf(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- inputs differ per tool
+  tool: CommandTool<string, any>,
+  input: unknown,
+  context: CallContext,
+): Promise<{ command: AnyCommand; args: unknown }[]> {
+  const entries: readonly unknown[] = await tool.args(input, context);
+  return entries.map((entry) => {
+    if (!isCommandCall(entry)) return { command: tool.command, args: entry };
+    if (!(tool.also ?? []).includes(entry.command)) {
+      throw new TypeError(`Tool ${tool.name} runs ${entry.command.name}, which is not in also`);
+    }
+    return { command: entry.command, args: entry.args };
+  });
 }
