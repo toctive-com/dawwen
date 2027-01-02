@@ -377,6 +377,22 @@ export async function tagsOnServer(email: string): Promise<string[]> {
   return rows === '' ? [] : rows.split('\n');
 }
 
+/**
+ * The live people of the owner of `email` as the server has them, by name: "name items alias" with their live links to
+ * items and whether the nickname «7assan» of e2e/people-merge.spec.ts routes to them (`yes` or `no`).
+ */
+export async function peopleOnServer(email: string): Promise<string[]> {
+  const rows = await psql(
+    "SELECT p.display_name || ' ' || " +
+      '(SELECT count(*) FROM item_people l WHERE l.person_id = p.id AND l.deleted_at IS NULL) || ' +
+      "CASE WHEN EXISTS (SELECT 1 FROM entity_aliases a WHERE a.entity_id = p.id AND a.alias = '7assan') " +
+      "THEN ' yes' ELSE ' no' END " +
+      'FROM people p WHERE p.deleted_at IS NULL AND p.tenant_id = ' +
+      `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) ORDER BY p.display_name`,
+  );
+  return rows === '' ? [] : rows.split('\n');
+}
+
 export interface NewNotification {
   kind: 'reminder' | 'capture_result';
   title: string;
