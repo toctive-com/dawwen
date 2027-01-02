@@ -32,6 +32,7 @@ import {
   ATTACKER_MERGED_TAG,
   ATTACKER_OCCURRENCE,
   ATTACKER_OVERRIDE,
+  ATTACKER_BRIEF,
   ATTACKER_CAPTURE,
   ATTACKER_NOTIFICATION,
   ATTACKER_PERSON,
@@ -50,6 +51,7 @@ import {
   VICTIM_GROUP,
   VICTIM_ITEM,
   VICTIM_LOCK,
+  VICTIM_BRIEF,
   VICTIM_CAPTURE,
   VICTIM_NOTIFICATION,
   VICTIM_OCCURRENCE,
@@ -74,6 +76,7 @@ import {
 
 const {
   action_groups,
+  briefs,
   captures,
   entity_aliases,
   item_field_locks,
@@ -235,6 +238,19 @@ async function insertSeries(
   });
 }
 
+/** A ready brief of the user, as `brief.markPlayed` needs it. */
+async function insertBrief(tenant: string, user: string, id: string): Promise<void> {
+  await stack.owner.insert(briefs).values({
+    id,
+    tenant_id: tenant,
+    user_id: user,
+    date: '2026-12-29',
+    locale: 'ar',
+    audio_object_key: `t/${tenant}/tts/${id}.mp3`,
+    status: 'ready',
+  });
+}
+
 /** A sent notification of the user, as the notification commands need it. */
 async function insertNotification(tenant: string, user: string, id: string): Promise<void> {
   await stack.owner.insert(notifications).values({
@@ -332,6 +348,8 @@ beforeAll(async () => {
   ]);
   await insertNotification(A.tenant, A.user, VICTIM_NOTIFICATION);
   await insertNotification(B.tenant, B.user, ATTACKER_NOTIFICATION);
+  await insertBrief(A.tenant, A.user, VICTIM_BRIEF);
+  await insertBrief(B.tenant, B.user, ATTACKER_BRIEF);
   await insertReminder(A.tenant, VICTIM_ITEM, VICTIM_REMINDER);
   await insertReminder(B.tenant, ATTACKER_ITEM, ATTACKER_REMINDER);
   // In another role than on the task it merges into, so that items.merge inserts a link of its own.

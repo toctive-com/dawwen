@@ -190,6 +190,11 @@ Rules for `run`:
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
   `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as
   read. "Mark all read" sends every unread id, at most `NOTIFICATIONS_READ_MAX` per command. Neither has an undo.
+- `brief.markPlayed {id, listened_ms}` (`packages/core/src/briefs/commands.ts`, F5.2 Behavior 6) is the only write of a
+  device to `briefs`, offline because the audio is prefetched and often heard without a network. It keeps the earliest
+  `played_at` (the `issuedAt` of the device that played it) and the furthest `listened_ms` (at most
+  `BRIEF_LISTENED_MAX`, an hour), so two devices that play the same brief agree in whatever order their uploads arrive.
+  Another user's brief is `E_NOT_FOUND`, also in the same tenant. It has no undo.
 - This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
   on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
   entities only for groups whose changes each have their own inverse, such as the items filed from one capture.

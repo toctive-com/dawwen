@@ -260,6 +260,13 @@
       "when": 1798839724278,
       "tag": "0036_memory-facts",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798847865697,
+      "tag": "0038_briefs",
+      "breakpoints": true
     }
   ]
 }

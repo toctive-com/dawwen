@@ -97,6 +97,8 @@ export * from './tags/commands.js';
 export * from './tags/hashtags.js';
 export * from './people.js';
 export * from './people/commands.js';
+export * from './briefs/commands.js';
+export * from './briefs/row.js';
 export * from './notifications/commands.js';
 export * from './notifications/inbox.js';
 export * from './notifications/nudges.js';

@@ -75,6 +75,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.
   notifications: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   notification_deliveries: { dawwen_app: WRITE, dawwen_ops: PURGE },
+  // The worker writes briefs, and `brief.markPlayed` what was heard (F5.2). The sweep moves `in_window`, and
+  // `retention.apply` empties the script at 90 days (§9.4.1).
+  briefs: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
   // Cancelling a run clears `next_run_at`; the row goes when its rule goes.
   scheduled_runs: { dawwen_app: WRITE, dawwen_ops: PURGE },
   // Insert-only (§3.4 rule 7): the commands add them and the server moves `status`; the sweep moves `in_window`, and
