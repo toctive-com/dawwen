@@ -3,6 +3,8 @@
 export {
   type AnyTool,
   type CallContext,
+  callOf,
+  type CommandCall,
   type CommandImplementation,
   type CommandTool,
   type CommandToolResult,
