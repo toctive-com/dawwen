@@ -303,8 +303,15 @@ function Chooser({
         ...(steps && { undo: (writer: Client) => runSteps(writer, steps) }),
       };
     });
-    // To the page of the person that stays, past this screen and, when they went, the page of the other one.
-    if (isDone) router.dismissTo(`/people/${kept.id}`);
+    if (!isDone) return;
+    // Back to the page this screen came from when its person stays. When they went, their page is gone: to the list,
+    // and from there to the page of the person that stays, so Back never shows a person that is no longer there.
+    if (kept.id === personId) {
+      router.dismissTo(`/people/${personId}`);
+    } else {
+      router.dismissTo('/people');
+      router.push(`/people/${kept.id}`);
+    }
   };
 
   return (

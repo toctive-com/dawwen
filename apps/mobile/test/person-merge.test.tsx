@@ -125,6 +125,7 @@ const WORDS = {
     undone: 'الدمج اترجع',
     failed: 'الدمج ماتمّش، ومفيش حاجة اتغيرت.',
     cancel: 'إلغاء',
+    back: 'رجوع',
   },
   'en-US': {
     direction: 'ltr',
@@ -150,6 +151,7 @@ const WORDS = {
     undone: 'Merge undone',
     failed: 'The merge did not go through, and nothing changed.',
     cancel: 'Cancel',
+    back: 'Back',
   },
 } as const;
 const LANGUAGES = Object.keys(WORDS) as Language[];
@@ -295,6 +297,9 @@ describe.each(LANGUAGES)('in %s', (language) => {
       expect(writes()).toEqual([['people.merge', { into: HASSAN_2, ids: [HASSAN] }]]),
     );
     await waitFor(() => expect(screen).toHavePathname(`/people/${HASSAN_2}`));
+    // The page of the one that went is no longer under it: Back goes to People.
+    await fireEvent.press(screen.getByRole('button', { name: words.back }));
+    expect(screen).toHavePathname('/people');
   });
 
   test('cancel writes nothing, and a refusal says so and stays', async () => {
