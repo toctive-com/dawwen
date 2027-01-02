@@ -140,6 +140,14 @@ describe('[F3.2] defineTool', () => {
         project: () => null,
       }),
     ).toThrow(/not a core command/);
+    expect(() =>
+      defineTool(completeSchema, {
+        command: completeTask,
+        args: () => [],
+        project: () => null,
+        confirm: { escalation: 'new_person' } as never,
+      }),
+    ).toThrow(/confirm.card is missing/);
   });
 
   test('the args of a tool are typed by its command', () => {

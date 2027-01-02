@@ -12,6 +12,8 @@ export const MODEL_ERROR_CODES = Object.freeze([
   'tool_not_allowed',
   /** The arguments do not match the tool's schema. */
   'invalid_args',
+  /** A handle of the arguments was never given in this conversation, or names another kind (Behavior 3a). */
+  'unknown_handle',
   /** A row the call names does not exist for this owner (another tenant's row is not found either, F3.2-AC5). */
   'not_found',
   /** The command refused the change on the current state (a status the item cannot go to…). */
@@ -49,6 +51,8 @@ export const ESCALATIONS = Object.freeze([
   'locked_field',
   /** The call writes in another workspace than the conversation's, or in several (F3.2 Behavior 4). */
   'cross_workspace',
+  /** The call makes a new person: always one tap, create or merge (D-050), even when the owner asked for it. */
+  'new_person',
 ] as const);
 
 export type Escalation = (typeof ESCALATIONS)[number];
@@ -77,6 +81,11 @@ export type ToolCallOutcome = Identified &
         /** The owner-locked fields the call would write, as `item_id:field`. */
         lockedFields: readonly string[];
         preview: { ar: string; en: string };
+        /**
+         * What the card shows besides the preview, from the tool's `confirm.card` (the similar people of a new person,
+         * D-050), read when the call was held. For the owner, not the model: ids are ids. Null: the tool has none.
+         */
+        card: Json | null;
       }
     | {
         status: 'executed';

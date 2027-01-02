@@ -1123,6 +1123,11 @@ export interface Messages {
   "time_settings.saved": undefined;
   "time_settings.today_in": { "city": string };
   "time_settings.waiting": undefined;
+  "tools.people.create": { "name": string };
+  "tools.people.get": undefined;
+  "tools.people.merge": { "count": number };
+  "tools.people.search": { "query": string };
+  "tools.people.update": { "count": number };
   "vocabulary_kinds.brand": undefined;
   "vocabulary_kinds.jargon": undefined;
   "vocabulary_kinds.place": undefined;
@@ -2381,6 +2386,11 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "time_settings.saved": "اتحفظ",
     "time_settings.today_in": "النهارده في {city}",
     "time_settings.waiting": "المدينة وأيام الإجازة ومواعيد اليوم هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
+    "tools.people.create": "إضافة «{name}» للناس",
+    "tools.people.get": "قراءة بيانات شخص",
+    "tools.people.merge": "{count, plural, zero {دمج أشخاص} one {دمج شخص في شخص تاني} two {دمج شخصين في شخص واحد} few {دمج # أشخاص في شخص واحد} many {دمج # شخص في شخص واحد} other {دمج # شخص في شخص واحد}}",
+    "tools.people.search": "البحث عن «{query}» في الناس",
+    "tools.people.update": "{count, plural, zero {تعديل بيانات شخص} one {تعديل خانة في بيانات شخص} two {تعديل خانتين في بيانات شخص} few {تعديل # خانات في بيانات شخص} many {تعديل # خانة في بيانات شخص} other {تعديل # خانة في بيانات شخص}}",
     "vocabulary_kinds.brand": "علامة تجارية",
     "vocabulary_kinds.jargon": "مصطلح",
     "vocabulary_kinds.place": "مكان",
@@ -3637,6 +3647,11 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "time_settings.saved": "Saved",
     "time_settings.today_in": "Today in {city}",
     "time_settings.waiting": "Your city, days off and ritual times can be changed once your settings have synced to this device.",
+    "tools.people.create": "Add “{name}” to people",
+    "tools.people.get": "Read a person’s details",
+    "tools.people.merge": "{count, plural, one {Merge a person into another} other {Merge # people into one}}",
+    "tools.people.search": "Search people for “{query}”",
+    "tools.people.update": "{count, plural, one {Edit a field of a person} other {Edit # fields of a person}}",
     "vocabulary_kinds.brand": "Brand",
     "vocabulary_kinds.jargon": "Jargon",
     "vocabulary_kinds.place": "Place",

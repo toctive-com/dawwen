@@ -12,6 +12,14 @@ export {
   type TurnPolicy,
   type WriteLimits,
 } from './gates.js';
+export {
+  type EntityRef,
+  entityRef,
+  type HandleMap,
+  memoryHandleMap,
+  resolveHandles,
+  withHandles,
+} from './handles.js';
 export { argsHashOf, type CallPosition, idempotencyKeyOf, toolCallIdOf } from './keys.js';
 export {
   type Escalation,

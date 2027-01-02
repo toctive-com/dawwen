@@ -4,6 +4,7 @@
 // query. The executor (T3.2-03) validates, authorizes, decides the risk and records the action group around it.
 import type { AnyCommand, Change, CommandContext, Json, Session } from '@dawwen/core';
 import type { z } from 'zod';
+import type { Escalation } from './executor/outcome.js';
 import type { RiskContext, ToolInput, ToolSchema } from './schema/index.js';
 
 /** What the executor knows when it turns a call into command arguments. */
@@ -36,13 +37,26 @@ export interface CommandImplementation<Input extends ToolInput, Command extends 
    * six items is six calls of the command. Handles in the input are already resolved to ids (F3.2 Behavior 3a).
    */
   args: (input: z.output<Input>, context: CallContext) => readonly z.input<Command['args']>[];
-  /** The compact result the model reads (F3.2 Behavior 6). Entity ids become handles after it (T3.2-20). */
+  /**
+   * The compact result the model reads (F3.2 Behavior 6). It names entities with `entityRef(kind, id)`, which the
+   * executor shows the model as handles (Behavior 3a): no raw id.
+   */
   project: (result: CommandToolResult, input: z.output<Input>) => Json;
+  /**
+   * Asks the owner before every run, whatever the risk and the arguments: `people.create` is always a create-or-merge
+   * card (D-050). The escalation names why; `card` reads what the card shows besides the preview, when the call is
+   * held. An approved call runs like any other.
+   */
+  confirm?: {
+    escalation: Extract<Escalation, 'new_person'>;
+    card: (context: QueryContext, input: z.output<Input>) => Promise<Json>;
+  };
 }
 
 /** The server half of a read tool. */
 export interface QueryImplementation<Input extends ToolInput, Result> {
   query: (context: QueryContext, input: z.output<Input>) => Promise<Result>;
+  /** The compact result the model reads, entities as `entityRef(kind, id)` (see `CommandImplementation.project`). */
   project: (result: Result, input: z.output<Input>) => Json;
 }
 
@@ -96,6 +110,9 @@ export function defineTool(
     if (typeof command?.name !== 'string' || typeof command.run !== 'function')
       fail('the command is not a core command');
     if (typeof args !== 'function') fail('args is missing');
+    const { confirm } = implementation;
+    if (confirm !== undefined && typeof confirm.card !== 'function')
+      fail('confirm.card is missing');
     // A change of data is at least a write (02 §5.3), whatever its arguments.
     if (schema.tier === 'read') fail(`it runs ${command.name}, so its tier is not read`);
     return Object.freeze({ ...schema, kind: 'command' as const, ...implementation });
