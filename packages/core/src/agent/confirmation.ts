@@ -91,25 +91,40 @@ export const isConfirmationExpired = (expiresAt: Date, now: Date): boolean =>
 export type Decision = 'approve' | 'reject';
 
 /** The owner's decision on a card, as the server sees the call now. */
+/** The owner's decision, on the card they saw: its `card_version`, which a re-issued card moves on. */
+export interface DecisionRequest {
+  decision: Decision;
+  cardVersion: number;
+}
+
 export type DecisionResult =
   | { ok: true; to: 'approved' | 'rejected' }
   /** The card's window closed before the decision: the call is `expired` now, nothing runs. */
   | { ok: false; reason: 'expired' }
   /** The call is not waiting for the owner any more (decided already, executed, expired…): nothing changes. */
-  | { ok: false; reason: 'not_awaiting'; status: ToolCallStatus };
+  | { ok: false; reason: 'not_awaiting'; status: ToolCallStatus }
+  /**
+   * The call waits, but with a newer card than the one decided on (it was re-issued because a row changed): the
+   * decision was about data that is no longer there, so nothing changes and the owner sees the new card.
+   */
+  | { ok: false; reason: 'card_changed'; cardVersion: number };
 
 /**
- * What a decision does to a call in `status` whose card closes at `expiresAt` (E3 F3.4 Behavior 4 step 2). An approve
- * that arrives after the window is never an approve: the call expires instead ("الطلب ده خلص وقته — أعيده؟"), even if
- * the expiry job has not reached it yet.
+ * What a decision does to a call in `status` whose card closes at `expiresAt` (E3 F3.4 Behavior 4 step 2). A decision
+ * binds to the card it was made on: two approvals of an old card race, the first re-issues it, and the second must not
+ * approve the new card it never saw. An approve that arrives after the window is never an approve: the call expires
+ * instead ("الطلب ده خلص وقته — أعيده؟"), even if the expiry job has not reached it yet.
  */
 export function decideToolCall(
-  call: { status: ToolCallStatus; expiresAt: Date | null },
-  decision: Decision,
+  call: { status: ToolCallStatus; expiresAt: Date | null; cardVersion: number },
+  { decision, cardVersion }: DecisionRequest,
   now: Date,
 ): DecisionResult {
   if (call.status !== 'awaiting_confirmation') {
     return { ok: false, reason: 'not_awaiting', status: call.status };
+  }
+  if (call.cardVersion !== cardVersion) {
+    return { ok: false, reason: 'card_changed', cardVersion: call.cardVersion };
   }
   if (call.expiresAt === null || isConfirmationExpired(call.expiresAt, now)) {
     return { ok: false, reason: 'expired' };

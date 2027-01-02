@@ -1,5 +1,5 @@
 {
-  "id": "003a9aad-a513-45b8-9825-d69364cf1e6c",
+  "id": "d4c58d7a-197e-4ea4-a40c-ab33203f9f7f",
   "prevId": "90b5cfee-c046-4f18-98b8-0da486ed61cc",
   "version": "7",
   "dialect": "postgresql",
@@ -140,6 +140,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "card_version": {
+          "name": "card_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "expires_at": {
           "name": "expires_at",
@@ -303,6 +310,10 @@
         "agent_tool_calls_call_index_check": {
           "name": "agent_tool_calls_call_index_check",
           "value": "\"agent_tool_calls\".\"call_index\" >= 0"
+        },
+        "agent_tool_calls_card_version_check": {
+          "name": "agent_tool_calls_card_version_check",
+          "value": "\"agent_tool_calls\".\"card_version\" >= 1"
         },
         "agent_tool_calls_risk_check": {
           "name": "agent_tool_calls_risk_check",

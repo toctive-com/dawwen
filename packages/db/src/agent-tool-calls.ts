@@ -75,6 +75,7 @@ export type ToolCallPatch = Partial<
     | 'entity_refs'
     | 'preview_fingerprint'
     | 'repreviewed_at'
+    | 'card_version'
     | 'expires_at'
     | 'decided_at'
   >

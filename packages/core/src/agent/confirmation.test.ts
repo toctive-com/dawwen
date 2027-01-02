@@ -102,33 +102,51 @@ describe('[F3.4] the 24 h window', () => {
 
 describe('[F3.4] the owner decides a card', () => {
   const expiresAt = new Date('2027-01-03T09:00:00.000Z');
-  const waiting = { status: 'awaiting_confirmation' as const, expiresAt };
+  const waiting = { status: 'awaiting_confirmation' as const, expiresAt, cardVersion: 1 };
+  const approve = { decision: 'approve' as const, cardVersion: 1 };
+  const reject = { decision: 'reject' as const, cardVersion: 1 };
   const before = new Date(expiresAt.getTime() - 1);
 
   test('approve and reject inside the window', () => {
-    expect(decideToolCall(waiting, 'approve', before)).toEqual({ ok: true, to: 'approved' });
-    expect(decideToolCall(waiting, 'reject', before)).toEqual({ ok: true, to: 'rejected' });
+    expect(decideToolCall(waiting, approve, before)).toEqual({ ok: true, to: 'approved' });
+    expect(decideToolCall(waiting, reject, before)).toEqual({ ok: true, to: 'rejected' });
   });
 
   test('[F3.4 edge] an approve at the end of the window or later expires the call instead', () => {
-    expect(decideToolCall(waiting, 'approve', expiresAt)).toEqual({ ok: false, reason: 'expired' });
-    expect(decideToolCall(waiting, 'reject', new Date(expiresAt.getTime() + 60_000))).toEqual({
+    expect(decideToolCall(waiting, approve, expiresAt)).toEqual({ ok: false, reason: 'expired' });
+    expect(decideToolCall(waiting, reject, new Date(expiresAt.getTime() + 60_000))).toEqual({
       ok: false,
       reason: 'expired',
     });
   });
 
   test('a waiting call without a window is treated as closed, never as open for ever', () => {
-    expect(decideToolCall({ ...waiting, expiresAt: null }, 'approve', before)).toEqual({
+    expect(decideToolCall({ ...waiting, expiresAt: null }, approve, before)).toEqual({
       ok: false,
       reason: 'expired',
     });
   });
 
+  test('[F3.4 edge] a decision on an older card than the one waiting changes nothing', () => {
+    const reissued = { ...waiting, cardVersion: 2 };
+    expect(decideToolCall(reissued, approve, before)).toEqual({
+      ok: false,
+      reason: 'card_changed',
+      cardVersion: 2,
+    });
+    expect(decideToolCall(reissued, reject, before)).toMatchObject({ reason: 'card_changed' });
+    expect(decideToolCall(reissued, { ...approve, cardVersion: 2 }, before)).toEqual({
+      ok: true,
+      to: 'approved',
+    });
+    // Even after the window: the old card is not expired by a decision that was not about the current one.
+    expect(decideToolCall(reissued, approve, expiresAt)).toMatchObject({ reason: 'card_changed' });
+  });
+
   test.each(TOOL_CALL_STATUSES.filter((status) => status !== 'awaiting_confirmation'))(
     'a call that is %s is not waiting: the decision changes nothing and says its status',
     (status) => {
-      expect(decideToolCall({ status, expiresAt }, 'approve', before)).toEqual({
+      expect(decideToolCall({ status, expiresAt, cardVersion: 1 }, approve, before)).toEqual({
         ok: false,
         reason: 'not_awaiting',
         status,

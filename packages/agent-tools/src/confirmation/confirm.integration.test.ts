@@ -45,6 +45,8 @@ const { action_groups, agent_tool_calls, items, tenants, users } = schema;
 const [A, B] = [testId(1), testId(2)];
 const session: Session = { tenantId: A, userId: testId(11) };
 const other: Session = { tenantId: B, userId: testId(12) };
+/** A second user of the owner's tenant. */
+const colleague: Session = { tenantId: A, userId: testId(13) };
 const now = new Date('2027-01-02T09:00:00.000Z');
 const conversationId = testId(21);
 
@@ -103,17 +105,17 @@ beforeAll(async () => {
   await migrate(ownerUrl);
   owner = new pg.Client({ connectionString: ownerUrl });
   await owner.connect();
-  for (const { tenantId, userId } of [session, other]) {
+  for (const { tenantId, userId } of [session, other, colleague]) {
     const all = drizzle(owner);
-    await all.insert(tenants).values({ id: tenantId, name: 'x' });
+    if (userId !== colleague.userId) await all.insert(tenants).values({ id: tenantId, name: 'x' });
     await all.insert(users).values({
       id: userId,
       tenant_id: tenantId,
       locale: 'ar',
       timezone: 'Africa/Cairo',
-      email: 'a@example.com',
+      email: `${userId}@example.com`,
       display_name: 'x',
-      role: 'owner',
+      role: userId === colleague.userId ? 'member' : 'owner',
     });
   }
   // Enough connections for two confirmations and the expiry job at once.
@@ -214,7 +216,10 @@ const decide = (
   decision: 'approve' | 'reject',
   moment = now,
   turn = policy(),
-): Promise<ConfirmResult> => confirmToolCall({ toolCallId, decision, turn }, at(moment));
+  /** The card decided on: the first one unless a test says otherwise. */
+  cardVersion = 1,
+): Promise<ConfirmResult> =>
+  confirmToolCall({ toolCallId, decision, cardVersion, turn }, at(moment));
 
 describe('[F3.4-AC1] nothing changes until approve', () => {
   test('a bulk call waits with its card, its rows and a 24 h window, and writes nothing', async () => {
@@ -289,6 +294,18 @@ describe('[F3.4-AC1] nothing changes until approve', () => {
     expect(await decide(call.id, 'approve', now, theirs)).toEqual({ status: 'not_found' });
     expect((await callRow(call.id)).status).toBe('awaiting_confirmation');
   });
+
+  test('another user of the same tenant cannot decide the call: it does not exist for them', async () => {
+    const call = await propose(await notes());
+    const theirs = { ...policy(), session: colleague };
+    expect(await decide(call.id, 'approve', now, theirs)).toEqual({ status: 'not_found' });
+    expect(await decide(call.id, 'reject', now, theirs)).toEqual({ status: 'not_found' });
+    expect(await callRow(call.id)).toMatchObject({
+      status: 'awaiting_confirmation',
+      decided_at: null,
+    });
+    expect(await agentGroupsOf(call.id)).toEqual([]);
+  });
 });
 
 describe('[F3.4-AC2] approve after a row of the card changed', () => {
@@ -317,8 +334,13 @@ describe('[F3.4-AC2] approve after a row of the card changed', () => {
     expect((await titlesOf([changed])).get(changed)).toBe('غيّرتها أنا');
     expect(await agentGroupsOf(call.id)).toEqual([]);
 
-    // The owner approves the new card: it runs on the rows as they are now.
-    expect((await decide(call.id, 'approve', later)).status).toBe('executed');
+    expect(result.status === 'repreviewed' && result.call.card_version).toBe(2);
+    // An approve of the old card changes nothing; the owner approves the new one: it runs on the rows as they are now.
+    expect(await decide(call.id, 'approve', later)).toMatchObject({
+      status: 'conflict',
+      call: { status: 'awaiting_confirmation', card_version: 2 },
+    });
+    expect((await decide(call.id, 'approve', later, policy(), 2)).status).toBe('executed');
     expect((await titlesOf([changed])).get(changed)).toBe('اتنقلت للأرشيف');
     expect(await agentGroupsOf(call.id)).toHaveLength(1);
   });
@@ -436,6 +458,22 @@ describe('[F3.4 edge] races', () => {
     const conflict = results.find(({ status }) => status === 'conflict');
     expect(conflict).toMatchObject({ call: { status: 'executed' } });
     expect(await agentGroupsOf(call.id)).toHaveLength(1);
+  });
+
+  test('[F3.4-AC2] two approvals of a card a row of which the owner changed: one re-issues it, the other changes nothing', async () => {
+    const ids = await notes();
+    const call = await propose(ids);
+    const [changed = ''] = ids;
+    await db.withTenant(session, (tx) =>
+      asOwner(tx, updateItem, { id: changed, patch: { title: 'غيّرتها قبل ما أأكد' } }),
+    );
+    const results = await Promise.all([decide(call.id, 'approve'), decide(call.id, 'approve')]);
+    expect(results.map(({ status }) => status).sort()).toEqual(['conflict', 'repreviewed']);
+    expect(results.find(({ status }) => status === 'conflict')).toMatchObject({
+      call: { status: 'awaiting_confirmation', card_version: 2 },
+    });
+    expect((await titlesOf([changed])).get(changed)).toBe('غيّرتها قبل ما أأكد');
+    expect(await agentGroupsOf(call.id)).toEqual([]);
   });
 
   test('approve and reject at once: exactly one decision wins', async () => {

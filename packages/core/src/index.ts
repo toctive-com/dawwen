@@ -146,6 +146,7 @@ export {
   CONFIRMATION_TTL_MS,
   confirmationExpiresAt,
   type Decision,
+  type DecisionRequest,
   type DecisionResult,
   decideToolCall,
   entityRefOf,

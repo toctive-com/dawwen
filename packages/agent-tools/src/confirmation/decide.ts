@@ -4,7 +4,8 @@
 //
 //   1. the agent's write lock of the owner, then the call's row lock: every path takes them in this order, so a decision
 //      never deadlocks with a model call, and two decisions on the same call serialize;
-//   2. the state machine on what the lock shows: not waiting any more → nothing changes (`conflict`, or `expired`);
+//   2. the state machine on what the lock shows: not waiting any more, or waiting with a newer card than the one decided
+//      on → nothing changes (`conflict`, or `expired`);
 //      waiting past its window → `expired` ("الطلب ده خلص وقته — أعيده؟");
 //   3. reject → `rejected`, data untouched (AC1);
 //   4. approve → `approved`, and the executor runs the call in the same transaction with what the card showed. It reads
@@ -33,6 +34,12 @@ export interface ConfirmRequest {
   toolCallId: string;
   decision: Decision;
   /**
+   * The `card_version` of the card the owner decided on (synced with the call). A decision on an older card than the
+   * one waiting changes nothing (`conflict`): a second approve of a card that the first one re-issued must not approve
+   * the new card, which the owner never saw.
+   */
+  cardVersion: number;
+  /**
    * The paused turn's policy as the server rebuilt it (channel, taint, this step's allow-list, the conversation's
    * workspace). The turn's id comes from the call's row, and the owner from the session.
    */
@@ -42,7 +49,7 @@ export interface ConfirmRequest {
 /** What the decision did. `call` is the row as it is after it, for the card and for a `409` with the current state. */
 export type ConfirmResult =
   | { status: 'not_found' }
-  /** The call is not waiting for the owner (decided already, executed…): nothing changed. */
+  /** The call is not waiting for the owner (decided already, executed…), or waits with a newer card: nothing changed. */
   | { status: 'conflict'; call: ToolCallRow }
   /** The window had closed: the call is `expired`, nothing ran. */
   | { status: 'expired'; call: ToolCallRow }
@@ -63,8 +70,8 @@ export async function confirmToolCall(
     if (!call || call.user_id !== session.userId) return { status: 'not_found' };
     const now = deps.now();
     const decided = decideToolCall(
-      { status: call.status, expiresAt: call.expires_at },
-      request.decision,
+      { status: call.status, expiresAt: call.expires_at, cardVersion: call.card_version },
+      { decision: request.decision, cardVersion: request.cardVersion },
       now,
     );
     if (!decided.ok) {
@@ -114,6 +121,7 @@ export async function confirmToolCall(
             entity_refs: [...outcome.snapshot.entityRefs],
             preview_fingerprint: outcome.snapshot.fingerprint,
             repreviewed_at: now,
+            card_version: approved.card_version + 1,
             expires_at: confirmationExpiresAt(now),
             decided_at: null,
           }),

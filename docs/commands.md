@@ -372,7 +372,9 @@ milestone after the feature is done.
   transaction it takes the agent write lock, then the call's row lock, applies the state machine of core
   (`TOOL_CALL_TRANSITIONS`, `decideToolCall`; an approve at `expires_at` or later expires the call), and runs an
   approved call through `executeToolCallIn()` in the same transaction: `executed`, `failed`, or back to
-  `awaiting_confirmation` with a new card and window when the preview was stale. A call moves only by these rules;
+  `awaiting_confirmation` with a new card, window and `card_version` when the preview was stale. A decision names the
+  `card_version` it was made on: one on an older card changes nothing (`conflict`), so a second approve of a card the
+  first one re-issued never approves the new card. A call moves only by these rules;
   a trigger of migration 0042 refuses any other move of `status`, whoever writes. The worker job
   `agent.confirmations_expire` moves waiting calls past their window to `expired` every five minutes. The confirm
   route with its Idempotency-Key, partial approval and SSE is T3.4-03.

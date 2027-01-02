@@ -196,6 +196,19 @@ describe('[F3.4] the constraints of a call', () => {
     ).rejects.toMatchObject({ constraint: 'agent_tool_calls_decided_check' });
   });
 
+  test('a card version starts at 1 and is never below it', async () => {
+    const call = callOf();
+    await insert(call);
+    const [row] = await owner
+      .select({ card_version: agent_tool_calls.card_version })
+      .from(agent_tool_calls)
+      .where(eq(agent_tool_calls.id, call.id));
+    expect(row?.card_version).toBe(1);
+    await expect(insert(callOf({ card_version: 0 }))).rejects.toMatchObject({
+      constraint: 'agent_tool_calls_card_version_check',
+    });
+  });
+
   test('the owner of a call never changes', async () => {
     const id = await callIn('awaiting_confirmation');
     await expect(

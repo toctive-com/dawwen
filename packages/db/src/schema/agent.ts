@@ -85,6 +85,11 @@ export const agent_tool_calls = pgTable(
     preview_fingerprint: text(),
     /** When the card was last shown again because a row it shows had changed (stale preview). */
     repreviewed_at: instant(),
+    /**
+     * The card the owner sees, from 1; a re-issued card (stale preview) moves it on. A decision names it, so a decision
+     * made on an older card never approves a newer one (F3.4 Behavior 2).
+     */
+    card_version: integer().notNull().default(1),
     /** The end of the owner's window (24 h from the card); set while the call waits. */
     expires_at: instant(),
     /** When the owner approved or rejected, or the window closed. */
@@ -118,6 +123,7 @@ export const agent_tool_calls = pgTable(
       .on(table.tenant_id, table.conversation_id)
       .where(sql`${table.status} = 'awaiting_confirmation'`),
     check('agent_tool_calls_call_index_check', sql`${table.call_index} >= 0`),
+    check('agent_tool_calls_card_version_check', sql`${table.card_version} >= 1`),
     check(
       'agent_tool_calls_risk_check',
       sql`${table.risk} IS NOT NULL OR ${table.status} = 'failed'`,

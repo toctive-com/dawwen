@@ -84,7 +84,7 @@ streams:
         FROM "action_log"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
-        SELECT "id", "tenant_id", "user_id", "conversation_id", "turn_id", "message_id", "call_index", "tool_name", "args", "risk", "status", "result", "action_group_id", "tainted", "escalations", "locked_fields", "preview", "entity_refs", "repreviewed_at", "expires_at", "decided_at", "in_window", "created_at", "updated_at"
+        SELECT "id", "tenant_id", "user_id", "conversation_id", "turn_id", "message_id", "call_index", "tool_name", "args", "risk", "status", "result", "action_group_id", "tainted", "escalations", "locked_fields", "preview", "entity_refs", "repreviewed_at", "card_version", "expires_at", "decided_at", "in_window", "created_at", "updated_at"
         FROM "agent_tool_calls"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-

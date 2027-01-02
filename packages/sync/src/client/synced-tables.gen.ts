@@ -49,6 +49,7 @@ export const SYNCED_TABLES = {
     preview: 'text',
     entity_refs: 'text',
     repreviewed_at: 'text',
+    card_version: 'integer',
     expires_at: 'text',
     decided_at: 'text',
     in_window: 'integer',
