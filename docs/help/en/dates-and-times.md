@@ -82,6 +82,8 @@ Hours from 7 to 11 can be morning or evening. With "By waking hours", Dawwen tak
 only when both are within the next 18 hours. With "Always ask", it always asks for 7 to 11. Saying «الصبح» or «بالليل»
 with the hour settles it.
 
+A number followed by days, weeks or months is a count, not an hour: «بعد 3 أيام الصبح» is 9:00 a.m. three days from now.
+
 ## In a while
 
 | You say | Dawwen understands |
@@ -101,6 +103,11 @@ with the hour settles it.
 | قبل الخميس | By the end of Wednesday. |
 | لحد الخميس · الخميس بالكتير | By the end of Thursday. |
 | من الحد للخميس | Sunday to Thursday. |
+
+**A weekday with an hour, said on that day.** «الخميس الساعة 11» means 11 in the morning, as it would on any other
+Thursday. Said on Thursday after 11 a.m., that time has passed, so Dawwen asks: next Thursday at 11:00 (its first
+choice) or tonight at 11:00 p.m.? «الخميس ده الساعة 11» points at today, so tonight comes first. Once tonight has
+passed too, it is simply next Thursday.
 
 ## Weeks and months
 
@@ -138,6 +145,7 @@ a workday.
 | --- | --- |
 | في رمضان | All of Ramadan. |
 | أول يوم رمضان | The first day of the next Ramadan. |
+| أول يوم رمضان الساعة 5 · أول يوم رمضان بعد الفطار | That day at 5:00 p.m. · that day, 45 minutes after Maghrib. If that time has already passed on the day itself, it asks you. |
 | قبل رمضان بأسبوع | A week before it starts. |
 | في العشر الأواخر | The last ten days of Ramadan. |
 | عيد الفطر · العيد الصغير · عيد الأضحى · العيد الكبير | The first day of that Eid. |

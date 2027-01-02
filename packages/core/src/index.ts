@@ -99,6 +99,8 @@ export * from './tags/commands.js';
 export * from './tags/hashtags.js';
 export * from './people.js';
 export * from './people/commands.js';
+export * from './memory/commands.js';
+export * from './memory/sensitivity.js';
 export * from './people/merge.js';
 export * from './briefs/commands.js';
 export * from './briefs/row.js';

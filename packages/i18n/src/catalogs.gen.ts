@@ -502,6 +502,12 @@ export interface Messages {
   "nudges.deadline_risk.cta": undefined;
   "nudges.deadline_risk.title": undefined;
   "nudges.deadline_risk.title_overdue": undefined;
+  "nudges.postponement.body": { "title": string };
+  "nudges.postponement.body_carried": { "times": string; "title": string };
+  "nudges.postponement.cta": undefined;
+  "nudges.postponement.times": { "count": number };
+  "nudges.postponement.title": { "times": string };
+  "nudges.postponement.title_carried": undefined;
   "nudges.review_inbox.body": { "count": number };
   "nudges.review_inbox.cta": undefined;
   "nudges.review_inbox.title": { "count": number };
@@ -552,6 +558,38 @@ export interface Messages {
   "people.error_email": undefined;
   "people.error_required": undefined;
   "people.error_too_long": { "max": number };
+  "people.facts_accept": undefined;
+  "people.facts_accepted": undefined;
+  "people.facts_add_sensitive": undefined;
+  "people.facts_cancel": undefined;
+  "people.facts_confirm_message": undefined;
+  "people.facts_confirm_save": undefined;
+  "people.facts_confirm_title": undefined;
+  "people.facts_delete": { "fact": string };
+  "people.facts_delete_confirm": undefined;
+  "people.facts_delete_title": undefined;
+  "people.facts_deleted": undefined;
+  "people.facts_dismiss": undefined;
+  "people.facts_dismissed": undefined;
+  "people.facts_edit": { "fact": string };
+  "people.facts_error_required": undefined;
+  "people.facts_failed": undefined;
+  "people.facts_field": undefined;
+  "people.facts_offline": undefined;
+  "people.facts_save": undefined;
+  "people.facts_saved": undefined;
+  "people.facts_saved_sensitive": undefined;
+  "people.facts_sensitive": undefined;
+  "people.facts_sensitive_field": undefined;
+  "people.facts_sensitive_hint": undefined;
+  "people.facts_sensitive_marker": undefined;
+  "people.facts_soon": undefined;
+  "people.facts_suggested": undefined;
+  "people.facts_unmark": undefined;
+  "people.facts_unmark_confirm": undefined;
+  "people.facts_unmark_message": undefined;
+  "people.facts_unmark_title": undefined;
+  "people.facts_unmarked": undefined;
   "people.field_email": undefined;
   "people.field_name": undefined;
   "people.field_name_alt": undefined;
@@ -619,6 +657,7 @@ export interface Messages {
   "people.section_assigned": undefined;
   "people.section_count": { "count": number };
   "people.section_empty": undefined;
+  "people.section_facts": undefined;
   "people.section_mentioned": undefined;
   "people.section_notes": undefined;
   "people.section_owed": undefined;
@@ -1750,6 +1789,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "nudges.deadline_risk.cta": "فتح المهمة",
     "nudges.deadline_risk.title": "آخر موعد قرّب",
     "nudges.deadline_risk.title_overdue": "آخر موعد فات",
+    "nudges.postponement.body": "«{title}». {gender, select, m {تحب تبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} f {تحبي تبدئي بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} other {نبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟}}",
+    "nudges.postponement.body_carried": "«{title}» اتأجلت {times}. {gender, select, m {تحب تبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} f {تحبي تبدئي بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} other {نبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟}}",
+    "nudges.postponement.cta": "الاختيارات",
+    "nudges.postponement.times": "{count, plural, zero {ولا مرة} one {مرة واحدة} two {مرتين} few {# مرات} many {# مرة} other {# مرة}}",
+    "nudges.postponement.title": "الحاجة دي اتأجلت {times}",
+    "nudges.postponement.title_carried": "الحاجة دي بتترحّل من يوم ليوم",
     "nudges.review_inbox.body": "{count, plural, zero {كل حاجة في مكانها.} one {دوّن مش متأكد من ملاحظة واحدة. نظرة سريعة وتتحط في مكانها.} two {دوّن مش متأكد من ملاحظتين. نظرة سريعة ويتحطوا في مكانهم.} few {دوّن مش متأكد من # ملاحظات. نظرة سريعة ويتحطوا في مكانهم.} many {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.} other {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.}}",
     "nudges.review_inbox.cta": "فتح المراجعة",
     "nudges.review_inbox.title": "{count, plural, zero {مفيش حاجات للمراجعة} one {حاجة واحدة للمراجعة} two {حاجتين للمراجعة} few {# حاجات للمراجعة} many {# حاجة للمراجعة} other {# حاجة للمراجعة}}",
@@ -1800,6 +1845,38 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.error_email": "البريد ده مش مكتوب صح، زي name@example.com.",
     "people.error_required": "الاسم مطلوب.",
     "people.error_too_long": "أطول من اللازم: {max, number} حرف بالكتير.",
+    "people.facts_accept": "احفظ",
+    "people.facts_accepted": "اتحفظت ✓",
+    "people.facts_add_sensitive": "ضيف معلومة حساسة",
+    "people.facts_cancel": "إلغاء",
+    "people.facts_confirm_message": "هتتحفظ كمعلومة حساسة: بتظهر هنا بس، مخفية عن الـAI، وبتتمسح مع بيانات الشخص.",
+    "people.facts_confirm_save": "أيوه، احفظها",
+    "people.facts_confirm_title": "أحفظ المعلومة دي؟ دي معلومة حساسة",
+    "people.facts_delete": "مسح «{fact}»",
+    "people.facts_delete_confirm": "امسحها",
+    "people.facts_delete_title": "أمسح المعلومة دي؟",
+    "people.facts_deleted": "اتمسحت.",
+    "people.facts_dismiss": "لأ",
+    "people.facts_dismissed": "مش هتتحفظ.",
+    "people.facts_edit": "تعديل «{fact}»",
+    "people.facts_error_required": "المعلومة فاضية.",
+    "people.facts_failed": "ماتحفظتش، ومفيش حاجة اتغيرت.",
+    "people.facts_field": "المعلومة",
+    "people.facts_offline": "حفظ المعلومات وتعديلها بيشتغل بالإنترنت بس.",
+    "people.facts_save": "حفظ",
+    "people.facts_saved": "اتحفظت ✓",
+    "people.facts_saved_sensitive": "اتحفظت كمعلومة حساسة، مخفية عن الـAI ✓",
+    "people.facts_sensitive": "معلومات حساسة",
+    "people.facts_sensitive_field": "المعلومة الحساسة",
+    "people.facts_sensitive_hint": "عن الصحة أو الدين أو السياسة. بتتحفظ على السيرفر بس، ودوّن مش بيستخدمها.",
+    "people.facts_sensitive_marker": "حساسة",
+    "people.facts_soon": "قبول الاقتراحات وتعديل المعلومات جاي قريب.",
+    "people.facts_suggested": "اقتراحات: أحفظها؟",
+    "people.facts_unmark": "مش حساسة",
+    "people.facts_unmark_confirm": "أيوه، مش حساسة",
+    "people.facts_unmark_message": "هتبقى معلومة عادية: هتظهر على أجهزتك ودوّن هيقدر يستخدمها.",
+    "people.facts_unmark_title": "المعلومة دي مش حساسة؟",
+    "people.facts_unmarked": "بقت معلومة عادية.",
     "people.field_email": "البريد الإلكتروني",
     "people.field_name": "الاسم",
     "people.field_name_alt": "اسم تاني (بالإنجليزي مثلًا)",
@@ -1867,6 +1944,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_assigned": "المهام اللي عنده",
     "people.section_count": "{count, number}",
     "people.section_empty": "مفيش حاجة هنا.",
+    "people.section_facts": "معلومات عنه",
     "people.section_mentioned": "اتذكر مؤخرًا",
     "people.section_notes": "ملاحظات",
     "people.section_owed": "عليّا ليه",
@@ -2996,6 +3074,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "nudges.deadline_risk.cta": "Open task",
     "nudges.deadline_risk.title": "Deadline coming up",
     "nudges.deadline_risk.title_overdue": "Deadline passed",
+    "nudges.postponement.body": "“{title}”. Start with a small step now, split it, or leave it for later?",
+    "nudges.postponement.body_carried": "“{title}” moved {times}. Start with a small step now, split it, or leave it for later?",
+    "nudges.postponement.cta": "See options",
+    "nudges.postponement.times": "{count, plural, one {once} other {# times}}",
+    "nudges.postponement.title": "Postponed {times}",
+    "nudges.postponement.title_carried": "This one keeps moving day to day",
     "nudges.review_inbox.body": "{count, plural, one {Dawwen isn’t sure about one note. A quick look puts it in place.} other {Dawwen isn’t sure about # notes. A quick look puts them in place.}}",
     "nudges.review_inbox.cta": "Open review",
     "nudges.review_inbox.title": "{count, plural, one {# item to review} other {# items to review}}",
@@ -3046,6 +3130,38 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.error_email": "This email does not look right, such as name@example.com.",
     "people.error_required": "A name is needed.",
     "people.error_too_long": "Too long: at most {max, number} characters.",
+    "people.facts_accept": "Keep",
+    "people.facts_accepted": "Kept ✓",
+    "people.facts_add_sensitive": "Add a sensitive fact",
+    "people.facts_cancel": "Cancel",
+    "people.facts_confirm_message": "It is saved as a sensitive fact: shown only here, hidden from the AI, and erased with the person’s data.",
+    "people.facts_confirm_save": "Yes, save it",
+    "people.facts_confirm_title": "Save this? It is a sensitive fact",
+    "people.facts_delete": "Delete “{fact}”",
+    "people.facts_delete_confirm": "Delete",
+    "people.facts_delete_title": "Delete this fact?",
+    "people.facts_deleted": "Deleted.",
+    "people.facts_dismiss": "No",
+    "people.facts_dismissed": "Not kept.",
+    "people.facts_edit": "Edit “{fact}”",
+    "people.facts_error_required": "Type the fact.",
+    "people.facts_failed": "It was not saved, and nothing changed.",
+    "people.facts_field": "Fact",
+    "people.facts_offline": "Saving and editing facts needs the internet.",
+    "people.facts_save": "Save",
+    "people.facts_saved": "Saved ✓",
+    "people.facts_saved_sensitive": "Saved as a sensitive fact, hidden from the AI ✓",
+    "people.facts_sensitive": "Sensitive facts",
+    "people.facts_sensitive_field": "Sensitive fact",
+    "people.facts_sensitive_hint": "About health, religion or politics. It is kept on the server only, and Dawwen does not use it.",
+    "people.facts_sensitive_marker": "Sensitive",
+    "people.facts_soon": "Keeping suggestions and editing facts is coming soon.",
+    "people.facts_suggested": "Suggestions: keep them?",
+    "people.facts_unmark": "Not sensitive",
+    "people.facts_unmark_confirm": "Yes, not sensitive",
+    "people.facts_unmark_message": "It becomes an ordinary fact: it shows on your devices and Dawwen can use it.",
+    "people.facts_unmark_title": "Is this fact not sensitive?",
+    "people.facts_unmarked": "It is an ordinary fact now.",
     "people.field_email": "Email",
     "people.field_name": "Name",
     "people.field_name_alt": "Other spelling (in English, for example)",
@@ -3113,6 +3229,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_assigned": "Assigned to them",
     "people.section_count": "{count, number}",
     "people.section_empty": "Nothing here.",
+    "people.section_facts": "Facts",
     "people.section_mentioned": "Mentioned recently",
     "people.section_notes": "Notes",
     "people.section_owed": "I owe them",

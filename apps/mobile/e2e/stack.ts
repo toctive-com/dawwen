@@ -303,6 +303,39 @@ export async function addPeople(email: string): Promise<void> {
 }
 
 /**
+ * The made-up facts about Hassan of e2e/person-facts.spec.ts (after `addPeople`), as the server would have written them
+ * (F3.6, T4.4-15): from a note item, an accepted fact, a suggestion, and the kinds that must never reach the page — a
+ * suggestion about health that the writer should have dropped (marked normal, so it syncs and the page's filter must drop
+ * it), a rejected suggestion, and a sensitive fact the owner typed, which stays on the server (02 §2.13).
+ */
+export async function addFacts(email: string): Promise<void> {
+  const system = `'{"kind":"system"}'`;
+  const result = await psql(
+    'WITH owner AS (' +
+      'SELECT u.id AS user_id, u.tenant_id, w.id AS personal FROM users u JOIN workspaces w ' +
+      `ON w.tenant_id = u.tenant_id AND w.kind = 'personal' WHERE u.email = ${addressOfTests(email)}), ` +
+      'p AS (SELECT people.id, people.tenant_id FROM people JOIN owner USING (tenant_id) ' +
+      "WHERE display_name = 'حسن المخزن'), " +
+      'n AS (INSERT INTO items (id, tenant_id, workspace_id, type, title, sort_key, created_by) ' +
+      "SELECT gen_random_uuid(), owner.tenant_id, owner.personal, 'note'::item_type, 'كلام عن حسن', 'c1', " +
+      `${system} FROM owner RETURNING id), ` +
+      'f AS (INSERT INTO memory_facts (id, tenant_id, user_id, subject_type, subject_id, fact, source_item_id, ' +
+      'sensitivity, status, decided_at, created_by) ' +
+      "SELECT gen_random_uuid(), owner.tenant_id, owner.user_id, 'person'::memory_subject_type, p.id, v.fact, n.id, " +
+      'v.sensitivity::fact_sensitivity, v.status::memory_fact_status, ' +
+      "CASE WHEN v.status <> 'suggested' THEN now() END, v.created_by::jsonb FROM owner, p, n, (VALUES " +
+      `('بيفضّل التواصل على الإيميل', 'normal', 'accepted', '{"kind":"pipeline"}'), ` +
+      `('ابنه عنده امتحانات الأسبوع ده', 'normal', 'suggested', '{"kind":"pipeline"}'), ` +
+      `('عنده سكر ومش بياكل حلويات', 'normal', 'suggested', '{"kind":"pipeline"}'), ` +
+      `('بيحب يتكلم بالليل', 'normal', 'rejected', '{"kind":"pipeline"}'), ` +
+      `('عنده ضغط', 'sensitive', 'accepted', '{"kind":"user","ref":{"via":"ui","confirmed":"ui"}}')) ` +
+      'AS v (fact, sensitivity, status, created_by) RETURNING 1) ' +
+      'SELECT count(*) FROM f',
+  );
+  if (result !== '5') throw new Error(`No facts for ${email}: ${result}`);
+}
+
+/**
  * The made-up projects of e2e/projects.spec.ts in the Personal workspace, as another device would have written them: the
  * group "الفروع" holds "افتتاح فرع التجمع" with two tasks (one done) and a subtask of the open one; "تجديد المنيو" has
  * no group and nothing in it.

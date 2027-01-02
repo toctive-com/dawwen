@@ -37,6 +37,8 @@ import {
 } from './directory';
 import { RELATIONSHIP_LABELS } from './people-list';
 import { personSections } from './sections';
+// Registers the Facts section (T4.4-15) in its slot.
+import './facts-section';
 
 export function PersonPage({ personId }: { personId: string }) {
   // While the database of the user opens, nothing can be read yet.

@@ -8,7 +8,7 @@
 // Join point (T3.7-01, PR #261): a trigger's candidate carries ids and numbers in `data`; the worker's send step reads
 // the item and the reader's settings, pre-renders the due label (`createDueFormat`) and builds `NudgeComposeInput`.
 // `NudgeComposeTrigger['kind']` is a subset of core's `NudgeKind`; later kinds add a variant, a template and a section
-// of the prompt (T5.4-03 `postponement`, T6.2-10 `capacity_drift`, T7.4-05, T8.3-03).
+// of the prompt (T6.2-10 `capacity_drift`, T7.4-05, T8.3-03). `postponement` is F5.4's (T5.4-03).
 import {
   type AiClient,
   budgetRoute,
@@ -24,7 +24,14 @@ import {
   renderPrompt,
   type UsageSubject,
 } from '@dawwen/ai';
-import { type BudgetState, untrustedSpans, trustedDetails } from '@dawwen/core';
+import {
+  type BudgetState,
+  counted,
+  type CountedNoun,
+  numbersIn,
+  untrustedSpans,
+  trustedDetails,
+} from '@dawwen/core';
 import {
   createI18n,
   isolate,
@@ -37,7 +44,7 @@ import {
 import { delimit, type DelimitOptions, isThirdParty, type Provenance } from '../context/delimit.js';
 import { type AddressForm, renderPersona } from '../context/persona.js';
 
-export const NUDGE_PROMPT_VERSION = '1';
+export const NUDGE_PROMPT_VERSION = '2';
 /** Recent nudges the model sees, newest first (the caller orders them). */
 export const MAX_NUDGE_HISTORY = 10;
 /** An item title longer than this is cut with «…» in the template; the model gets it whole. */
@@ -51,8 +58,15 @@ export type NudgeComposeTrigger =
   /** An open task whose deadline is near or passed; `due` is the label the app shows (`formatDue`). */
   | { kind: 'deadline_risk'; due: string; overdue: boolean }
   /** Captures waiting in the review inbox (F2.9). */
-  | { kind: 'review_inbox'; count: number };
-// TODO(T3.7-01, #261): once core exports `NudgeKind`, assert `NudgeComposeKind extends NudgeKind` at compile time.
+  | { kind: 'review_inbox'; count: number }
+  /**
+   * A commitment that keeps slipping (F5.4 Behavior 2, the offender rule of T5.4-02). `count` is how often it was moved
+   * later: its `item_postponements` rows (the server's `postponed_count`), at least 1. `carried` says the moves were
+   * auto-close carries of a plan the owner committed but never closed (F5.4 "Edge cases"), not moves by hand: the
+   * text then says so neutrally, «الحاجة دي بتترحّل من يوم ليوم».
+   */
+  | { kind: 'postponement'; count: number; carried: boolean };
+/** A subset of core's `NudgeKind` (the type test of compose.test.ts holds it to that). */
 export type NudgeComposeKind = NudgeComposeTrigger['kind'];
 
 export interface NudgeComposeItem {
@@ -78,7 +92,7 @@ export interface NudgeReader {
 /** The `{trigger, item, history}` of 03-ai §1.2, and who reads it. */
 export interface NudgeComposeInput {
   trigger: NudgeComposeTrigger;
-  /** Required by `deadline_risk`; `review_inbox` is about the inbox, not one item. */
+  /** Required by `deadline_risk` and `postponement`; `review_inbox` is about the inbox, not one item. */
   item: NudgeComposeItem | null;
   history: readonly NudgeHistoryEntry[];
   reader: NudgeReader;
@@ -121,8 +135,17 @@ export const visibleLength = (text: string) => [...stripBidiControls(text)].leng
 const oneLine = (value: string) => stripBidiControls(value).replace(/\s+/g, ' ').trim();
 
 function itemOf(input: NudgeComposeInput): NudgeComposeItem | null {
-  if (input.trigger.kind === 'deadline_risk' && input.item === null) {
-    throw new TypeError('nudge.compose: deadline_risk needs its item');
+  const { trigger } = input;
+  if (trigger.kind !== 'review_inbox' && input.item === null) {
+    throw new TypeError(`nudge.compose: ${trigger.kind} needs its item`);
+  }
+  if (
+    trigger.kind === 'postponement' &&
+    !(Number.isSafeInteger(trigger.count) && trigger.count >= 1)
+  ) {
+    throw new RangeError(
+      `nudge.compose: a postponement count is a whole number ≥ 1, not ${String(trigger.count)}`,
+    );
   }
   return input.item;
 }
@@ -134,6 +157,8 @@ function factsOf(trigger: NudgeComposeTrigger): Record<string, string | number |
       return { due: oneLine(trigger.due), overdue: trigger.overdue };
     case 'review_inbox':
       return { count: trigger.count };
+    case 'postponement':
+      return { count: trigger.count, carried: trigger.carried };
   }
 }
 
@@ -176,30 +201,6 @@ export function renderNudgeRequest(
     // Someone else's title is not trusted for details (§7.3 rule 6); its digits still ground a number.
     trusted: [facts, ...(item?.provenance === 'self' && title !== null ? [title] : [])],
   };
-}
-
-const DIGIT = /\p{Nd}/u;
-
-/**
- * The value of a decimal digit of any script. Unicode encodes every such digit in a run of ten from 0 to 9, and runs
- * that touch each other are whole runs too, so the distance to the start of the contiguous block, modulo ten, is it.
- */
-function digitValue(char: string): number {
-  const code = char.codePointAt(0) ?? 0;
-  let back = 0;
-  while (DIGIT.test(String.fromCodePoint(code - back - 1))) back += 1;
-  return back % 10;
-}
-
-/**
- * The numbers of a text, in Western digits: NFKC first (full-width «９», mathematical digits), then every other decimal
- * digit (Arabic-Indic, Persian, Bengali, Devanagari…) by its value, so no script slips past the grounding check.
- */
-export function numbersIn(text: string): string[] {
-  const western = text
-    .normalize('NFKC')
-    .replace(/\p{Nd}/gu, (digit) => (/[0-9]/.test(digit) ? digit : String(digitValue(digit))));
-  return western.match(/[0-9]+/g) ?? [];
 }
 
 /**
@@ -247,6 +248,9 @@ function cut(text: string, max: number): string {
         .trimEnd()}…`;
 }
 
+/** «مرة» as `counted` agrees it with a number: «مرة واحدة», «مرتين», «تلات مرات», «حداشر مرة». */
+const TIMES: CountedNoun = { singular: 'مرة', dual: 'مرتين', plural: 'مرات', feminine: true };
+
 /** The deterministic text of a nudge (03-ai §1.2 budget fallback `template`), in the reader's language. */
 export function renderNudgeTemplate(input: NudgeComposeInput): NudgeText {
   const item = itemOf(input);
@@ -274,6 +278,25 @@ export function renderNudgeTemplate(input: NudgeComposeInput): NudgeText {
           body: t('nudges.review_inbox.body', { count: trigger.count }),
           cta: t('nudges.review_inbox.cta'),
         };
+      case 'postponement': {
+        // Arabic says the count in words with Egyptian agreement («تلات مرات», not «3 مرات»), as it is spoken.
+        const times =
+          locale === 'ar'
+            ? counted(trigger.count, TIMES)
+            : t('nudges.postponement.times', { count: trigger.count });
+        const title = isolate(cut(oneLine(item?.title ?? ''), titleMax));
+        return trigger.carried
+          ? {
+              title: t('nudges.postponement.title_carried'),
+              body: t('nudges.postponement.body_carried', { title, times }),
+              cta: t('nudges.postponement.cta'),
+            }
+          : {
+              title: t('nudges.postponement.title', { times }),
+              body: t('nudges.postponement.body', { title }),
+              cta: t('nudges.postponement.cta'),
+            };
+      }
     }
   };
 

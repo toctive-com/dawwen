@@ -9,5 +9,28 @@
   "deadline_risk.cta": "فتح المهمة",
   "review_inbox.title": "{count, plural, zero {مفيش حاجات للمراجعة} one {حاجة واحدة للمراجعة} two {حاجتين للمراجعة} few {# حاجات للمراجعة} many {# حاجة للمراجعة} other {# حاجة للمراجعة}}",
   "review_inbox.body": "{count, plural, zero {كل حاجة في مكانها.} one {دوّن مش متأكد من ملاحظة واحدة. نظرة سريعة وتتحط في مكانها.} two {دوّن مش متأكد من ملاحظتين. نظرة سريعة ويتحطوا في مكانهم.} few {دوّن مش متأكد من # ملاحظات. نظرة سريعة ويتحطوا في مكانهم.} many {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.} other {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.}}",
-  "review_inbox.cta": "فتح المراجعة"
+  "review_inbox.cta": "فتح المراجعة",
+  "postponement.times": {
+    "message": "{count, plural, zero {ولا مرة} one {مرة واحدة} two {مرتين} few {# مرات} many {# مرة} other {# مرة}}",
+    "note": "How often an item was postponed, in digits, for the intervention sheet (F5.4). The Arabic push says it in words with core counted()."
+  },
+  "postponement.title": {
+    "message": "الحاجة دي اتأجلت {times}",
+    "note": "Postponement nudge push (F5.4). times: the count in words, «تلات مرات». Neutral, never «تاني»."
+  },
+  "postponement.title_carried": {
+    "message": "الحاجة دي بتترحّل من يوم ليوم",
+    "note": "Postponement nudge when the item was carried by auto-close from a plan the owner never closed (F5.4 edge case)."
+  },
+  "postponement.body": {
+    "message": "«{title}». {gender, select, m {تحب تبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} f {تحبي تبدئي بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} other {نبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟}}",
+    "second_person": true,
+    "note": "Postponement nudge body. title: the task title. Offers a way forward, no blame."
+  },
+  "postponement.body_carried": {
+    "message": "«{title}» اتأجلت {times}. {gender, select, m {تحب تبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} f {تحبي تبدئي بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} other {نبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟}}",
+    "second_person": true,
+    "note": "Postponement nudge body after auto-close carries. title: the task title; times: the count in words."
+  },
+  "postponement.cta": "الاختيارات"
 }

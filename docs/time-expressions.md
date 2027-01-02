@@ -156,10 +156,29 @@ Rules (`PART_RULES` and `partOfDayOn` in `parts-of-day.ts`, applied by `resolveT
 | 21:00، 08:30 | noon, midday, midnight | as written | A leading zero or an hour past 12 is the 24-hour clock, with no second reading. |
 
 A number counts as an hour only with evidence: «الساعة»/«sa3a»/«at» before it, minutes or a part of the day after
-it, «5:30», «بالظبط», or nothing else in `raw`. So «5 مارس», «يوم 5» and «كمان 5 دقايق» are not times.
-Functions: `parseSpokenTime`, `clockReadings`, `spokenTimeOf` (`spoken-time.ts`), then `fromClock` (no day word) or
-`resolveTimed` (with a day). A clock time on a day word is that day's; on «النهارده» once passed it rolls to tomorrow;
-on a plain weekday once passed (both readings) it is next week's.
+it, «5:30», «بالظبط», or nothing else in `raw`. So «5 مارس», «يوم 5» and «كمان 5 دقايق» are not times. A number
+followed by a unit of days, weeks, months, years or hours (أيام، اسبوع، شهر، سنة، ساعات · ayam, esbo3, shahr · days,
+weeks, months, hours) is a count, never an hour, even with a part of the day after it: «بعد 3 ايام الصبح» and «بعد
+العيد بـ 3 أيام الصبح» are 09:00 on that day, not 03:00.
+Functions: `parseSpokenTime`, `clockReadings`, `spokenTimeOf` (`spoken-time.ts`), then `fromClock` (no day word),
+`resolveTimed` (with a day) or `hijriDayWithClock` (on a Hijri event). A clock time on a day word is that day's; on
+«النهارده» once passed it rolls to tomorrow.
+
+**A named day with a bare hour, said on that day (R06, R16).** The day word fixes the day, so a bare 7–11 keeps the
+reading it has on any other such day: the earlier one («الخميس الساعة 11» = 11:00). Said on that Thursday:
+
+| Said on Thursday at | «الخميس الساعة 11» | «الخميس ده الساعة 11» |
+| --- | --- | --- |
+| 10:00 (11:00 still ahead) | today 11:00; asks about 23:00 (both within 18 h) | same |
+| 11:30 or 12:00 (11:00 over, 23:00 ahead) | asks: next Thursday 11:00 (default) or tonight 23:00, confidence 0.6 | asks: tonight 23:00 (default) or next Thursday 11:00 |
+| 23:30 (both over) | next Thursday 11:00, no question | same |
+
+Tonight is offered when it is within 18 h of `now`, and always under `bare_hour_policy: 'ask'`. A single reading (a
+1–6 hour, 12, a qualifier such as «بالليل», a 24-hour time) has nothing to ask: it is today's until it passes, then
+next week's. Timed ranges follow the same rule («الخميس من 8 لـ10» at noon: next Thursday 08:00–10:00 or tonight
+20:00–22:00). A Hijri event has no next occurrence to default to: «أول يوم رمضان الساعة 8» said on that day after
+08:00 is refused (`hijri_event_time_passed`) and F2.9 asks, rather than taking 20:00 silently. Functions:
+`firstReadingOver` and `sameDayOrNextWeek` (`relative.ts`), `hijriDayWithClock` (`calendar-events.ts`).
 
 ### Weekdays (R06, R07)
 
@@ -170,7 +189,7 @@ the lexicon counts them only next to «يوم», «كل» or a qualifier.
 
 | Rule | Arabic | Franco / English | Qualifier | Resolves to | Rules and edge cases |
 | --- | --- | --- | --- | --- | --- |
-| R06 | الخميس، يوم الخميس، الخميس ده | el khamis · thursday, this thursday | `plain` / `this` | the next Thursday, **today included** | A time that has passed on that day moves it a week on. |
+| R06 | الخميس، يوم الخميس، الخميس ده | el khamis · thursday, this thursday | `plain` / `this` | the next Thursday, **today included** | A time that has passed on that day moves it a week on. With a bare 7–11 whose morning reading has passed but whose evening one has not, the user is asked ([above](#clock-times-r03)); «ده» defaults to tonight. |
 | R07 | الخميس الجاي، الخميس اللي جاي | el khamis el gai · next thursday, Thursday الجاي | `next` | that Thursday when it is 3 or more days ahead | Never today: said on a Thursday it is a week away. Within 2 days (said Tue or Wed) the user is asked `[nearer, later]`, the later (+7) being the default, confidence 0.5 (F2.4 AC3). |
 | R07 | الخميس اللي بعد الجاي | elly ba3d el gay · thursday after next | `after_next` | R07's day + 7 | Near case asks the same way, a week later. |
 | R06 | الخميس اللي فات | elly fat · last thursday | `last` | the previous Thursday, never today | |
@@ -268,11 +287,12 @@ computed Umm al-Qura rows, with an owner-shifted row winning; never from `season
 | بعد العيد | ba3d el 3eed | `eid` + `relation: 'after'` | the day after the Eid ends, precision `week` (a loose week) | «بعد العيد بيومين» = 2 days after its last day, precision `day`. A running Eid counts. |
 | قبل العيد، قبل رمضان | | `relation: 'before'` | the day before it starts | |
 | قبل رمضان بأسبوع | | `ramadan_start` + `offset.weeks: -1` | first day − 7 | Offsets in days, weeks or months only. |
-| أول يوم رمضان بعد الفطار | | + `part_of_day` | that day's Maghrib + 45 | Only when the event is exactly one day with nothing to ask; a part already past on it is refused. |
+| أول يوم رمضان بعد الفطار | | + `part_of_day` | that day's Maghrib + 45 | Only when the event is exactly one day with nothing to ask; a part already past on it is refused (`hijri_event_part_passed`). |
+| أول يوم رمضان الساعة 5 | awel yom ramadan el sa3a 5 · first day of ramadan at 5 | + a clock time (in `time` or only in `raw`) | that day at 17:00 (R03), precision `exact`, rule `R16` | Only when the event is exactly one day with nothing to ask. A bare 7–11 is the earlier reading, asked as R03 when both are within 18 h (or under `ask`). Said on the event day once the earlier reading is over, refused (`hijri_event_time_passed`). A time log, a range or «بعد العيد» with a time: `hijri_event_with_time`. |
 
 Every result from a row not yet confirmed carries `calendar_unconfirmed: 'computed'`, so the explanation says
 «حسب التقويم — أكّد بداية رمضان». Functions: `resolveHijriEvent`, `eventSpans`, `upcoming`, `valueOf`,
-`hijriDayWithPart`, `hijriRangeEnd` (`calendar-events.ts`).
+`hijriDayWithPart`, `hijriDayWithClock`, `hijriRangeEnd` (`calendar-events.ts`).
 
 ### Fuzzy (R20)
 
@@ -322,6 +342,10 @@ From the fixtures (`f2_4_rows.json`, T2.4-90) and the code, default settings, Ca
 | 1/1 | Sun 10 Jan | 1 Jan 2028 |
 | ١٠ رمضان | Sun 10 Jan | 17 Feb 2027 |
 | أول يوم رمضان / قبل رمضان بأسبوع | Sun 10 Jan | 8 Feb / 1 Feb 2027 |
+| أول يوم رمضان الساعة 5 | Sun 10 Jan | 8 Feb 2027 17:00 |
+| الخميس الساعة 11 | Thu 14 Jan 12:00 | asks: Thu 21 Jan 11:00 (default) or Thu 14 Jan 23:00 |
+| الخميس ده الساعة 11 | Thu 14 Jan 12:00 | asks: Thu 14 Jan 23:00 (default) or Thu 21 Jan 11:00 |
+| بعد العيد بـ 3 أيام الصبح | Sun 10 Jan | 14 Mar 2027 09:00 |
 | بعد العيد | Sun 10 Jan | 12 Mar 2027, precision `week` |
 
 ## Not supported yet
@@ -333,7 +357,8 @@ is what the result carries.
 | --- | --- | --- |
 | بكرة بعد ساعتين، الخميس بعد ساعة | `hours_on_day` | An offset in hours on a named day. |
 | الأسبوع الجاي الساعة 5، في رمضان بعد الفطار (one-off) | `time_on_span` / `hijri_event_with_time` | A time on a span of days. |
-| أول يوم رمضان الساعة 5 | `hijri_event_with_time` when the model fills `time` | A clock time on a Hijri event (a part of the day works). |
+| فطرت أول يوم رمضان الساعة 5، من أول يوم رمضان الساعة 5 للعيد، بعد العيد الساعة 5 | `hijri_event_with_time` | A time on a Hijri event in a time log, a range or the loose week of «بعد العيد». |
+| أول يوم رمضان الساعة 8 (said that day at 09:00) | `hijri_event_time_passed` / `hijri_event_part_passed` | The time or part is over on the event day; no later occurrence to offer. |
 | كل رمضان، كل عيد | `hijri_event_recurrence` | Hijri recurrences. |
 | كل سنة ١٠ رمضان | `recurrence:hijri_yearly` | Yearly Hijri dates. |
 | كل يوم من 15/3 | `recurrence:anchor:date` | A series that starts on a date (a day word works: «من بكرة كل يوم»). |
@@ -355,10 +380,6 @@ is what the result carries.
 - **R12/R13 rule ids.** The result's `rule` is the day's rule (`R06`, `R08`, …), not `R12`/`R13`.
 - **Suhoor offset.** R17 «السحور» uses the fixed `DEFAULT_SUHOOR_OFFSET_MIN` (60), not the owner's
   `religious_prefs.ramadan_profile.suhoor_offset_min`.
-- **A weekday with an hour said on that day.** «الخميس الساعة 11» said on Thursday at 12:00 resolves to Thursday 23:00
-  (R03's PM reading is still ahead), not next Thursday 11:00 as the comment in `resolveTimed` describes.
-- **A Hijri event with a clock time in `raw` only.** When the model leaves `time` null, the resolver returns the day
-  and drops the hour; the lexicon coverage check (trigger 2) should send it to `extract.datetime`.
 
 ## Keeping this page in sync
 

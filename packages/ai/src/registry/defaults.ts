@@ -152,6 +152,7 @@ export const TASKS = {
   }),
   'nudge.compose': task({
     latency: 'L2',
+    promptVersion: '2',
     requires: ['structured'],
     limits: [3000, 400, 0.005],
     chain: chain(HAIKU, [LUNA, FLASH_LITE], 'template'),
