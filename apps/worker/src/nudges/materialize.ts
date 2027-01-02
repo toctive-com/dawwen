@@ -11,10 +11,12 @@
 // schedules arrive with the nudge settings (T3.7-07). Its ids are deterministic, so the rows written here already name
 // the rule they will have.
 //
-// Idempotent and safe beside the tick: a row whose time is unchanged is not written; a row that is due already is left
-// to the tick, which moves it with the new clock (so a recompute never drops or repeats a run); rows are locked in id
-// order and the tick never waits for a lock (`SKIP LOCKED`), so two materializers and a tick cannot deadlock; every
-// write raises `lock_version`, so a tick that read the row before does not move it back.
+// Idempotent and safe beside the tick: a row whose time is unchanged is not written; the time is read only once the
+// rows are locked, a row that is due already is left to the tick, and no time at or before `last_run_at` is written
+// (so a recompute never drops or repeats a run); the settings are read `FOR SHARE` first, then the rows locked in id
+// order, and the tick never waits for a lock (`SKIP LOCKED`), so two materializers and a tick cannot deadlock; every
+// write raises `lock_version`, so a tick that read the row before does not move it back. The sweep is one pass over
+// every user, not batched or checkpointed: enough for now, to revisit as tenants grow.
 import { deterministicId, nextNudgeRunAt, nudgeRuleId, SYSTEM_TENANT_ID } from '@dawwen/core';
 import {
   type Database,
@@ -54,24 +56,28 @@ export interface MaterializeResult {
 const runs = schema.scheduled_runs;
 
 /**
- * Writes the nudge runs of one user at `now`, in the transaction of the user's tenant. Returns what changed; a second
- * call with the same settings changes nothing.
+ * Writes the nudge runs of one user, in the transaction of the user's tenant. Returns what changed; a second call with
+ * the same settings changes nothing. `clock` is read once the rows are locked: a tick that held a row and fired it
+ * has moved it by then, and the time read before the wait would put the fired run back.
  */
 export async function materializeNudgeRuns(
   tx: Transaction,
   {
     tenantId,
     userId,
-    now,
+    clock: time,
     registry,
   }: {
     tenantId: string;
     userId: string;
-    now: Date;
+    clock: () => Date;
     registry: TriggerRegistry;
   },
 ): Promise<MaterializeResult> {
   const result: MaterializeResult = { created: 0, moved: 0, stopped: 0 };
+  // First, and held to the end: a settings change in progress is waited for (`userClock`). Lock order: settings, then
+  // runs; the tick reads settings without a lock and takes runs `SKIP LOCKED`, so nothing waits in a circle.
+  const clock = await userClock(tx, userId, { lock: true });
   const kinds = registry.kinds().sort();
   const created = new Set<string>();
   if (kinds.length > 0) {
@@ -94,13 +100,13 @@ export async function materializeNudgeRuns(
     for (const { id } of inserted) created.add(id);
   }
 
-  const clock = await userClock(tx, userId);
   const rows = await tx
     .select()
     .from(runs)
     .where(and(eq(runs.user_id, userId), eq(runs.kind, 'nudge')))
     .orderBy(asc(runs.id))
     .for('update');
+  const now = time();
   for (const row of rows) {
     const trigger = triggerOf(registry, {
       tenantId,
@@ -112,7 +118,8 @@ export async function materializeNudgeRuns(
     if (!trigger) next = null;
     // Due already: the tick takes it and computes its next time with this clock.
     else if (row.next_run_at && row.next_run_at <= now) continue;
-    else next = nextNudgeRunAt(trigger.schedule, now, clock);
+    // After the last run too: a time at or before it would fire that run again.
+    else next = nextNudgeRunAt(trigger.schedule, latest(now, row.last_run_at), clock);
     if ((row.next_run_at?.getTime() ?? null) === (next?.getTime() ?? null)) continue;
     await tx
       .update(runs)
@@ -124,6 +131,8 @@ export async function materializeNudgeRuns(
   }
   return result;
 }
+
+const latest = (now: Date, lastRun: Date | null) => (lastRun && lastRun > now ? lastRun : now);
 
 export class NudgeMaterializer implements OnApplicationBootstrap {
   constructor(
@@ -174,7 +183,7 @@ export class NudgeMaterializer implements OnApplicationBootstrap {
     const job: NudgeMaterializeJob = materializeJobSchema.parse(data);
     const scope = { tenantId: job.tenant_id, userId: job.user_id };
     const result = await this.app.withTenant(scope, (tx) =>
-      materializeNudgeRuns(tx, { ...scope, now: this.clock(), registry: this.registry }),
+      materializeNudgeRuns(tx, { ...scope, clock: this.clock, registry: this.registry }),
     );
     this.log.info('Nudge runs materialized', {
       tenant_id: job.tenant_id,
@@ -210,7 +219,7 @@ export class NudgeMaterializer implements OnApplicationBootstrap {
             materializeNudgeRuns(tx, {
               tenantId,
               userId,
-              now: this.clock(),
+              clock: this.clock,
               registry: this.registry,
             }),
           );

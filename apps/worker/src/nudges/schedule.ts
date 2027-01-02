@@ -5,10 +5,19 @@ import { type NudgeClock, nudgeClockOf } from '@dawwen/core';
 import { schema, type Transaction } from '@dawwen/db';
 import { eq } from 'drizzle-orm';
 
-/** The clock of a user: zone, work days and prayer holds; the defaults (Cairo, every day, none) without settings. */
-export async function userClock(tx: Transaction, userId: string): Promise<NudgeClock> {
+/**
+ * The clock of a user: zone, work days and prayer holds; the defaults (Cairo, every day, none) without settings.
+ * `lock`: read with `FOR SHARE`, so a `settings.update` that holds the row (`lockSettings`) is waited for and its change
+ * is read. The materializer needs it: that command's `nudge.materialize` may have been merged into a job that was
+ * already waiting (queue `stately`), and that job must then see the change.
+ */
+export async function userClock(
+  tx: Transaction,
+  userId: string,
+  { lock = false }: { lock?: boolean } = {},
+): Promise<NudgeClock> {
   const s = schema.user_settings;
-  const [row] = await tx
+  const query = tx
     .select({
       timezone: s.timezone,
       time_prefs: s.time_prefs,
@@ -21,6 +30,7 @@ export async function userClock(tx: Transaction, userId: string): Promise<NudgeC
     .from(s)
     .where(eq(s.user_id, userId))
     .limit(1);
+  const [row] = await (lock ? query.for('share') : query);
   return nudgeClockOf(row);
 }
 

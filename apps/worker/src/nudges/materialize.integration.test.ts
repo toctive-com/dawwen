@@ -49,6 +49,7 @@ const registry = new TriggerRegistry([hourly, afterDhuhr]);
 const log = createLogger({ service: 'worker', level: 'silent' });
 let postgres: TestPostgres;
 let owner: pg.Client;
+let ownerUrl: string;
 let app: Database;
 let ops: Database;
 let boss: PgBoss;
@@ -56,6 +57,7 @@ let boss: PgBoss;
 beforeAll(async () => {
   postgres = await startPostgres();
   const urls = await postgres.createDatabase();
+  ownerUrl = urls.ownerUrl;
   await migrate(urls.ownerUrl);
   owner = new pg.Client({ connectionString: urls.ownerUrl });
   await owner.connect();
@@ -106,9 +108,14 @@ beforeEach(async () => {
   }
 });
 
-const materialize = (tenantId: string, userId: string, now = NOW) =>
+const materialize = (tenantId: string, userId: string, clock: Date | (() => Date) = NOW) =>
   app.withTenant({ tenantId, userId }, (tx) =>
-    materializeNudgeRuns(tx, { tenantId, userId, now, registry }),
+    materializeNudgeRuns(tx, {
+      tenantId,
+      userId,
+      clock: typeof clock === 'function' ? clock : () => clock,
+      registry,
+    }),
   );
 
 interface RunRow {
@@ -226,11 +233,111 @@ describe('materializeNudgeRuns', () => {
     expect((await timesOf(USER_A))['review_inbox']).toEqual(at('2027-01-05T08:05:00Z'));
   });
 
+  describe('a tick that holds a run while it fires it', () => {
+    /** 09:00 UTC, the hourly run's time. */
+    const X = at('2027-01-05T09:00:00Z');
+    const ms = (count: number) => new Date(X.getTime() + count);
+
+    /**
+     * The tick's transaction on its own connection: locks the hourly run, lets the materializer start and wait for
+     * it, fires the run (moves it to the next hour with `last_run_at` = X) and commits. `moveClock` runs while the
+     * materializer waits.
+     */
+    async function fireWhileMaterializing(clock: () => Date, moveClock: () => void) {
+      const tick = new pg.Client({ connectionString: ownerUrl });
+      await tick.connect();
+      try {
+        await tick.query('BEGIN');
+        await tick.query(
+          `SELECT id FROM scheduled_runs WHERE user_id = $1 AND payload->>'kind' = 'deadline_risk' FOR UPDATE`,
+          [USER_A],
+        );
+        const materializing = materialize(A, USER_A, clock);
+        // Until the materializer waits for the row.
+        let waited = false;
+        for (let tries = 0; tries < 100 && !waited; tries++) {
+          const { rows } = await owner.query<{ waiting: string }>(
+            // pg_locks shows every session's waits, whatever role reads it.
+            `SELECT count(*) AS waiting FROM pg_locks WHERE NOT granted`,
+          );
+          waited = rows[0]?.waiting !== '0';
+          if (!waited) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        expect(waited).toBe(true);
+        moveClock();
+        await tick.query(
+          `UPDATE scheduled_runs SET next_run_at = $2, last_run_at = $3, lock_version = lock_version + 1
+            WHERE user_id = $1 AND payload->>'kind' = 'deadline_risk'`,
+          [USER_A, at('2027-01-05T10:00:00Z'), X],
+        );
+        await tick.query('COMMIT');
+        return await materializing;
+      } finally {
+        await tick.end();
+      }
+    }
+
+    beforeEach(async () => {
+      await materialize(A, USER_A, ms(-60_000));
+      expect((await timesOf(USER_A))['deadline_risk']).toEqual(X);
+    });
+
+    test('the materializer reads the time after the wait, so the fired run is not put back', async () => {
+      let now = ms(-500);
+      const result = await fireWhileMaterializing(
+        () => now,
+        () => (now = ms(500)),
+      );
+      expect(result.moved).toBe(0);
+      expect((await timesOf(USER_A))['deadline_risk']).toEqual(at('2027-01-05T10:00:00Z'));
+    });
+
+    test('a clock behind the tick’s still writes no time at or before the last run', async () => {
+      // Another worker's clock, half a second behind the one that fired the run.
+      const result = await fireWhileMaterializing(
+        () => ms(-500),
+        () => undefined,
+      );
+      expect(result.moved).toBe(0);
+      expect((await timesOf(USER_A))['deadline_risk']).toEqual(at('2027-01-05T10:00:00Z'));
+    });
+  });
+
+  test('a settings change still in its transaction is waited for and read', async () => {
+    // What makes a dropped `nudge.materialize` (queue `stately`, one already waiting) safe: the waiting job runs
+    // after the command that changed the settings, or waits for it.
+    await materialize(A, USER_A);
+    const command = new pg.Client({ connectionString: ownerUrl });
+    await command.connect();
+    try {
+      await command.query('BEGIN');
+      await command.query(`UPDATE user_settings SET timezone = 'Asia/Dubai' WHERE user_id = $1`, [
+        USER_A,
+      ]);
+      const materializing = materialize(A, USER_A);
+      let waited = false;
+      for (let tries = 0; tries < 100 && !waited; tries++) {
+        const { rows } = await owner.query<{ waiting: string }>(
+          'SELECT count(*) AS waiting FROM pg_locks WHERE NOT granted',
+        );
+        waited = rows[0]?.waiting !== '0';
+        if (!waited) await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(waited).toBe(true);
+      await command.query('COMMIT');
+      expect(await materializing).toEqual({ created: 0, moved: 1, stopped: 0 });
+      // 12:05 in Dubai today.
+      expect((await timesOf(USER_A))['review_inbox']).toEqual(at('2027-01-05T08:05:00Z'));
+    } finally {
+      await command.end();
+    }
+  });
+
   test('a run whose kind no trigger serves any more stops', async () => {
     await materialize(A, USER_A);
     const fewer = new TriggerRegistry([hourly]);
     const result = await app.withTenant({ tenantId: A, userId: USER_A }, (tx) =>
-      materializeNudgeRuns(tx, { tenantId: A, userId: USER_A, now: NOW, registry: fewer }),
+      materializeNudgeRuns(tx, { tenantId: A, userId: USER_A, clock: () => NOW, registry: fewer }),
     );
     expect(result).toEqual({ created: 0, moved: 0, stopped: 1 });
     expect((await timesOf(USER_A))['review_inbox']).toBeNull();

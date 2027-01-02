@@ -1725,12 +1725,17 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   The worker writes one row per registered trigger and user (id and `rule_id` deterministic; until the `nudge_rules`
   table exists every kind runs on its trigger's default) in three ways: `nudge.materialize {tenant_id, user_id}`
   (queue `stately`, key = user), sent by a command in its own transaction when a `user_settings` change moves the clock
-  (zone, city, religious switch, work days, prayer settings: `nudgeClockMoved`); `nudge.materialize_sweep` every hour
+  (zone, city, religious switch, work days, prayer settings: `nudgeClockMoved`). A send while a job for the user waits
+  is dropped by `stately`; that job still reads the change, because the materializer reads `user_settings` `FOR
+  SHARE` first and so waits for the command, which holds the row (`lockSettings`) from before its send until its
+  commit. Then `nudge.materialize_sweep` every hour
   and on boot, for every user (new accounts, new triggers, changed time-zone data); and the tick, which moves each run
   with the clock as it is when the run fires. The materializer writes only changed times (each write raises
-  `lock_version`), leaves a row that is already due to the tick (a recompute never drops or repeats a run), locks the
-  user's rows in id order, and inserts with `ON CONFLICT DO NOTHING`; the tick takes rows `SKIP LOCKED`, so the two
-  cannot deadlock.
+  `lock_version`), reads the current time only after it holds the user's rows (locked in id order), leaves a row that
+  is already due to the tick and never writes a time at or before the row's `last_run_at` (a recompute never drops or
+  repeats a run), and inserts with `ON CONFLICT DO NOTHING`; lock order is settings, then runs, and the tick takes rows
+  `SKIP LOCKED`, so nothing deadlocks. The sweep is one pass over all users, not batched or checkpointed (to revisit
+  when the tenant count grows).
 - Reminders use the same mechanism (`reminders.fire_at` → `notify.send`).
 
 ### 7.3 Prayer times & calendar specifics
