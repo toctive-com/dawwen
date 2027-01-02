@@ -1030,6 +1030,9 @@ importers:
       '@dawwen/db':
         specifier: workspace:*
         version: link:../db
+      '@dawwen/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@dawwen/observability':
         specifier: workspace:*
         version: link:../observability
