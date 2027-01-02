@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { z } from 'zod';
 import type { Change, Command, CommandContext, Session, Touches } from './define.js';
+import type { Layer2Result } from '../memory/sensitivity.js';
 import { CommandError } from './errors.js';
 import type { Json, Repo, Row } from './repo.js';
 
@@ -13,7 +14,16 @@ export interface Environment {
   issuedAt?: Date | undefined;
   /** The id of the command envelope (`CommandContext.commandId`). */
   commandId?: string | undefined;
+  /**
+   * Server only: layer 2 of the fact sensitivity check (`facts.sensitivity`) for the fact texts of this command, by the
+   * exact text the command parses (trimmed), run before the transaction (`CommandContext.factSensitivity`). Devices
+   * never have it, and a command's arguments can never carry it.
+   */
+  factChecks?: ReadonlyMap<string, Layer2Result> | undefined;
 }
+
+/** A text the server did not check: fail closed (E3 F3.6 Behavior 4a). */
+const UNCHECKED: Layer2Result = { status: 'failed', reason: 'no_chain' };
 
 /** Checks the arguments without running the command. The error names fields, not values. */
 export function parseArgs<Args extends z.ZodType>(
@@ -35,7 +45,7 @@ export function parseArgs<Args extends z.ZodType>(
 export async function executeCommand<Args extends z.ZodType, T extends Touches>(
   command: Command<string, Args, T>,
   args: z.input<Args>,
-  { repo, session, now, issuedAt, commandId }: Environment,
+  { repo, session, now, issuedAt, commandId, factChecks }: Environment,
 ): Promise<Change[]> {
   const parsed = parseArgs(command, args);
   const changes: Change[] = [];
@@ -61,6 +71,7 @@ export async function executeCommand<Args extends z.ZodType, T extends Touches>(
     // A device clock ahead of the server's never dates an action in the future.
     issuedAt: (issuedAt && issuedAt.getTime() < now.getTime() ? issuedAt : now).toISOString(),
     commandId,
+    factSensitivity: (text) => factChecks?.get(text) ?? UNCHECKED,
     get: (table, id) => repo.get(table, id),
     lock: (table, id) => repo.get(table, id, { lock: true }),
     find: (table, where) => repo.find(table, where),

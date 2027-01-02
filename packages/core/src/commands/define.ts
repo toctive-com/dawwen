@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { z } from 'zod';
+import type { Layer2Result } from '../memory/sensitivity.js';
 import { NORMALIZED_COLUMNS } from '../sync/rows.js';
 import type { Json, Row, Where } from './repo.js';
 
@@ -36,6 +37,12 @@ export interface CommandContext<T extends Touches = Touches> {
    * command wrote it (`capture_requests.command_id`) is the same on both. Undefined where no envelope exists (tests).
    */
   commandId: string | undefined;
+  /**
+   * What layer 2 of the fact sensitivity check (E3 F3.6 Behavior 4a, `facts.sensitivity`) said about exactly this text.
+   * Only the server supplies it, computed before the transaction (`Environment.factChecks`): never from the arguments
+   * of a command, so no client can claim a fact is harmless. A text the server did not check is `failed`, so sensitive.
+   */
+  factSensitivity: (text: string) => Layer2Result;
   get: (table: string, id: string) => Promise<Row | undefined>;
   /** Like `get`, for a row that the command changes or bases a decision on. */
   lock: (table: string, id: string) => Promise<Row | undefined>;

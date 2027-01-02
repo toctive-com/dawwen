@@ -8,6 +8,7 @@ import { executeCommand } from '../commands/execute.js';
 import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
 import { COMMANDS } from '../commands/registry.js';
 import type { Repo, Row } from '../commands/repo.js';
+import type { Layer2Result } from './sensitivity.js';
 import {
   acceptFact,
   editFact,
@@ -25,6 +26,11 @@ const session = {
 const OTHER_USER = '01900000-0000-7000-8000-000000000003';
 const FACT = (n: number) => `01900000-0000-7000-8000-0000000fac${n.toString(16).padStart(2, '0')}`;
 const now = new Date('2027-01-02T10:00:00.000Z');
+/** What `facts.sensitivity` answers for a harmless text. */
+const CLEAR: Layer2Result = { status: 'answered', sensitivity: 'none', categories: [] };
+/** The server's check of these texts, as the route passes it (`Environment.factChecks`). */
+const checked = (...texts: string[]) =>
+  new Map<string, Layer2Result>(texts.map((text) => [text, CLEAR]));
 
 function factsRepo(rows: Row[]): Repo {
   const find = (id: string) => rows.find((row) => row['id'] === id);
@@ -59,8 +65,13 @@ const fact = (n: number, more: Row = {}): Row => ({
   ...more,
 });
 
-async function run(rows: Row[], command: AnyCommand, args: Record<string, unknown>) {
-  return executeCommand(command, args, { repo: factsRepo(rows), session, now });
+async function run(
+  rows: Row[],
+  command: AnyCommand,
+  args: Record<string, unknown>,
+  factChecks?: ReadonlyMap<string, Layer2Result>,
+) {
+  return executeCommand(command, args, { repo: factsRepo(rows), session, now, factChecks });
 }
 
 const refusal = async (work: Promise<unknown>) => {
@@ -114,16 +125,77 @@ describe('the commands of facts about people (F3.6, D-052, D-090)', () => {
 
   test('edit changes an accepted fact; only accepted facts and real text are edited', async () => {
     const rows = [fact(1, { status: 'accepted' }), fact(2)];
-    await run(rows, editFact, { id: FACT(1), fact: '  بتفضّل الواتساب  ' });
+    // The command parses (trims) the text; the server checked that text.
+    await run(
+      rows,
+      editFact,
+      { id: FACT(1), fact: '  بتفضّل الواتساب  ' },
+      checked('بتفضّل الواتساب'),
+    );
     expect(rows[0]).toMatchObject({ fact: 'بتفضّل الواتساب', sensitivity: 'normal' });
-    expect(await refusal(run(rows, editFact, { id: FACT(2), fact: 'بيحب الشاي' }))).toEqual([
-      'E_STATUS_TRANSITION',
-      'status',
-    ]);
+    expect(
+      await refusal(
+        run(rows, editFact, { id: FACT(2), fact: 'بيحب الشاي' }, checked('بيحب الشاي')),
+      ),
+    ).toEqual(['E_STATUS_TRANSITION', 'status']);
     expect(await refusal(run(rows, editFact, { id: FACT(1), fact: '   ' }))).toEqual([
       'E_INVALID_ARGS',
       'fact',
     ]);
+  });
+
+  test.each([
+    [
+      'the model flags a text the lexicon misses',
+      { status: 'answered', sensitivity: 'sensitive', categories: ['health'] },
+    ],
+    ['the model is unsure', { status: 'answered', sensitivity: 'unsure', categories: [] }],
+    [
+      'the model names a category with none',
+      { status: 'answered', sensitivity: 'none', categories: ['politics'] },
+    ],
+    ['the check timed out', { status: 'failed', reason: 'timeout' }],
+    ['the answer broke the schema', { status: 'failed', reason: 'bad_answer' }],
+    ['the server did not check the text', undefined],
+  ] as const satisfies readonly (readonly [string, Layer2Result | undefined])[])(
+    '[F3.6-AC10] fail closed: an edit is auto-marked sensitive when %s',
+    async (_case, check) => {
+      const rows = [fact(1, { status: 'accepted' })];
+      const text = 'ركبته مش مساعداه ومستني يغيّر المفصل';
+      await run(
+        rows,
+        editFact,
+        { id: FACT(1), fact: text },
+        check === undefined ? undefined : new Map([[text, check]]),
+      );
+      expect(rows).toMatchObject([
+        { deleted_at: now.toISOString() },
+        { id: markedFactId(session.tenantId, FACT(1)), fact: text, sensitivity: 'sensitive' },
+      ]);
+    },
+  );
+
+  test('[F3.6-AC10] a lexicon hit stays sensitive when the model answers none', async () => {
+    const rows = [fact(1, { status: 'accepted' })];
+    await run(rows, editFact, { id: FACT(1), fact: 'عنده سكر' }, checked('عنده سكر'));
+    expect(rows[1]).toMatchObject({ fact: 'عنده سكر', sensitivity: 'sensitive' });
+  });
+
+  test('the check binds to its text: a check of another text does not clear this one', async () => {
+    const rows = [fact(1, { status: 'accepted' })];
+    const text = 'ركبته مش مساعداه ومستني يغيّر المفصل';
+    await run(rows, editFact, { id: FACT(1), fact: text }, checked('بيحب الشاي'));
+    expect(rows[1]).toMatchObject({ fact: text, sensitivity: 'sensitive' });
+  });
+
+  test('a client can never supply the check: it is no argument of the command', async () => {
+    const rows = [fact(1, { status: 'accepted' })];
+    expect(
+      await refusal(
+        run(rows, editFact, { id: FACT(1), fact: 'بيحب الشاي', sensitivity_check: CLEAR }),
+      ),
+    ).toEqual(['E_INVALID_ARGS', '(unknown field)']);
+    expect(rows).toHaveLength(1);
   });
 
   test('[D-090] an edit into health, religion or politics auto-marks the fact sensitive, as the owner’s', async () => {

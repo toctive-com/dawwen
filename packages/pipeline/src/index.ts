@@ -15,6 +15,20 @@ export {
   type RouteWorkspace,
 } from './context/route-workspace.js';
 export {
+  askFactSensitivity,
+  checkFactSensitivity,
+  FACT_SENSITIVITY_PROMPT_VERSION,
+  factCheckEntry,
+  FACT_SENSITIVITY_TIMEOUT_MS,
+  type FactSensitivityCheck,
+  type FactSensitivityDeps,
+  type FactSensitivityInput,
+  type FactSensitivityRequest,
+  PERSON_PLACEHOLDER,
+  redactFact,
+  renderFactSensitivityRequest,
+} from './context/fact-sensitivity.js';
+export {
   CLEANUP_PROMPT_VERSION,
   type CleanupInput,
   type CleanupRequest,

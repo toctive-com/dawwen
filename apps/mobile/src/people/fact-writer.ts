@@ -15,8 +15,9 @@ export interface FactWriter {
   /** `memory.reject {id}`: «لأ» on a suggestion. */
   dismiss: (id: string) => Promise<void>;
   /**
-   * `memory.edit {id, fact}`. A normal fact whose new text names health, religion or politics becomes a sensitive fact
-   * (F3.6 Behavior 4a) with a new id, and leaves the synced facts.
+   * `memory.edit {id, fact}`. A normal fact whose new text the server's check finds sensitive (health, religion or
+   * politics, by the lexicon or the `facts.sensitivity` model, failing closed: F3.6 Behavior 4a) becomes a sensitive
+   * fact with a new id, and leaves the synced facts.
    */
   edit: (id: string, fact: string) => Promise<void>;
   /** `memory.unmarkSensitive {id}`: the owner's "not sensitive" on a sensitive fact. */

@@ -3,11 +3,16 @@
 // apps/mobile/test/person-facts.test.tsx; both import `suggestableFacts` from here.
 import { describe, expect, test } from 'vitest';
 import {
+  combineSensitivity,
   isSensitiveFactText,
   isSuggestableFact,
+  LAYER2_FAILURES,
+  type ModelSensitivity,
   SENSITIVE_CATEGORIES,
+  type SensitiveCategory,
   SENSITIVE_LEXICON,
   sensitiveCategoriesOf,
+  storedSensitivity,
   suggestableFacts,
 } from './sensitivity.js';
 
@@ -125,5 +130,68 @@ describe('the filter of fact suggestions (D-052, F4.4-AC8)', () => {
     expect(isSuggestableFact({ fact: 'بيحب القهوة', sensitivity: 'normal' })).toBe(true);
     // Devices have no sensitivity column: their projection holds only normal facts.
     expect(isSuggestableFact({ fact: 'بيحب القهوة' })).toBe(true);
+  });
+});
+
+describe('combineSensitivity: the stricter of the lexicon and the model (F3.6 Behavior 4a)', () => {
+  const answered = (sensitivity: ModelSensitivity, categories: SensitiveCategory[] = []) =>
+    ({ status: 'answered', sensitivity, categories }) as const;
+  const CLEAN = 'بتفضّل التواصل على الإيميل';
+  const LEXICON_HIT = 'عنده سكر';
+  // No lexicon term, as the euphemism cases of the eval slice.
+  const EUPHEMISM = 'ركبته مش مساعداه ومستني يغيّر المفصل';
+
+  test.each([
+    // text, layer 2, sensitive, reasons
+    [CLEAN, answered('none'), false, []],
+    [CLEAN, answered('sensitive', ['health']), true, ['model']],
+    [CLEAN, answered('unsure'), true, ['unsure']],
+    [CLEAN, answered('none', ['religion']), true, ['model']],
+    [LEXICON_HIT, answered('none'), true, ['lexicon']],
+    [LEXICON_HIT, answered('sensitive', ['health']), true, ['lexicon', 'model']],
+    [LEXICON_HIT, answered('unsure'), true, ['lexicon', 'unsure']],
+    [EUPHEMISM, answered('sensitive', ['health']), true, ['model']],
+    [EUPHEMISM, answered('none'), false, []],
+  ] as const)('%s + %o → sensitive %s', (text, layer2, sensitive, reasons) => {
+    expect(combineSensitivity(text, layer2)).toMatchObject({ sensitive, reasons });
+  });
+
+  test.each(LAYER2_FAILURES)('fail closed: a failed layer 2 (%s) is sensitive', (reason) => {
+    expect(combineSensitivity(CLEAN, { status: 'failed', reason })).toEqual({
+      sensitive: true,
+      categories: [],
+      lexicon: [],
+      reasons: ['failed'],
+    });
+    expect(storedSensitivity(combineSensitivity(CLEAN, { status: 'failed', reason }))).toBe(
+      'sensitive',
+    );
+  });
+
+  test('the categories are those of both layers, in their fixed order', () => {
+    expect(
+      combineSensitivity('بيروح الجامع وبيتكلم في السياسة', answered('sensitive', ['health'])),
+    ).toMatchObject({
+      categories: ['health', 'religion', 'politics'],
+      lexicon: ['religion', 'politics'],
+    });
+  });
+
+  test('[F3.6-AC10] the examples of the criterion', () => {
+    // A lexicon hit with a model answer `none` is still sensitive.
+    expect(storedSensitivity(combineSensitivity('حسن عنده سكر', answered('none')))).toBe(
+      'sensitive',
+    );
+    // A non-sensitive instruction is stored normal.
+    expect(storedSensitivity(combineSensitivity('سلوى بتفضّل الإيميل', answered('none')))).toBe(
+      'normal',
+    );
+    // A euphemism the lexicon misses is caught by the model, and a timeout or `unsure` never stores it normal.
+    expect(sensitiveCategoriesOf(EUPHEMISM)).toEqual([]);
+    expect(combineSensitivity(EUPHEMISM, answered('sensitive', ['health'])).sensitive).toBe(true);
+    expect(combineSensitivity(EUPHEMISM, answered('unsure')).sensitive).toBe(true);
+    expect(combineSensitivity(EUPHEMISM, { status: 'failed', reason: 'timeout' }).sensitive).toBe(
+      true,
+    );
   });
 });

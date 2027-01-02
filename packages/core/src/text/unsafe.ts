@@ -150,7 +150,10 @@ export const untrustedSpans = (text: string, trusted: ReadonlySet<string>): Unsa
 const FORMAT = /\p{Cf}/u;
 
 /** `text` without the given spans, with the space around them tidied. Spans are original offsets. */
-export function removeSpans(text: string, spans: readonly UnsafeSpan[]): string {
+export function removeSpans(
+  text: string,
+  spans: readonly Pick<UnsafeSpan, 'start' | 'end'>[],
+): string {
   let out = '';
   let at = 0;
   for (const span of [...spans].sort((a, b) => a.start - b.start)) {

@@ -3,15 +3,15 @@
 // suggested fact is accepted or rejected, an accepted one is edited, unmarked or forgotten. Only the server writes
 // `memory_facts` (02 §2.6; devices hold a down-only projection, §2.13), so these commands are online-only, like
 // `alias.confirm`, and reach the person page through `POST /v1/commands` (02 §4.1). A new sensitive fact is added by
-// `memory.addSensitive` (T3.6-03); an edit on the person page makes one of a normal fact by its text (F3.6
-// Behavior 4a).
+// `memory.addSensitive` (T3.6-03); an edit on the person page makes one of a normal fact when the check of F3.6
+// Behavior 4a (lexicon and model, fail closed) finds its new text sensitive.
 import { z } from 'zod';
 import { type CommandContext, defineCommand } from '../commands/define.js';
 import { CommandError } from '../commands/errors.js';
 import type { Row } from '../commands/repo.js';
 import { MEMORY_FACT_MAX } from '../enums.js';
 import { deterministicId, idSchema } from '../ids.js';
-import { isSensitiveFactText } from './sensitivity.js';
+import { combineSensitivity, isSensitiveFactText } from './sensitivity.js';
 
 /** One sentence about a person, as the owner types it. */
 export const factTextSchema = z.string().trim().min(1).max(MEMORY_FACT_MAX);
@@ -78,9 +78,11 @@ export const markedFactId = (tenantId: string, factId: string): string =>
 
 /**
  * Changes the text of an accepted fact on the person page. The owner's typing is the explicit act of D-090: a normal
- * fact whose new text names health, religion or politics is saved without an extra tap and **auto-marked sensitive**
- * (F3.6 Behavior 4a). A sensitive fact must be the owner's own (`memory_facts_sensitivity_check`), and only the Repo
- * writes `created_by` (§3.4 rule 13), so the edit forgets the old row and inserts the new text as a sensitive fact that
+ * fact whose new text the check of F3.6 Behavior 4a finds sensitive (the lexicon, or the model's `sensitive`/`unsure`,
+ * or no model answer: `combineSensitivity`) is saved without an extra tap and **auto-marked sensitive**. Layer 2 is
+ * `context.factSensitivity(text)`: the server runs `facts.sensitivity` on the text before the transaction, and never
+ * takes it from the arguments. A sensitive fact must be the owner's own (`memory_facts_sensitivity_check`), and only
+ * the Repo writes `created_by` (§3.4 rule 13), so the edit forgets the old row and inserts the new text as a sensitive fact that
  * the Repo stamps with the caller, the owner: it leaves the devices and every AI context, and the owner can unmark it
  * (`memory.unmarkSensitive`). A sensitive fact stays sensitive in place. Either way "AI may use this" is off after an
  * edit, so a changed text must be allowed again (02 §2.6, D-102).
@@ -115,7 +117,9 @@ export const editFact = defineCommand({
       await context.update('memory_facts', id, { fact: text, ai_use_allowed: false });
       return;
     }
-    if (!isSensitiveFactText(text)) {
+    // Layer 2 comes from the server, for this exact text; an unchecked text is sensitive (fail closed).
+    const verdict = combineSensitivity(text, context.factSensitivity(text));
+    if (!verdict.sensitive) {
       await context.update('memory_facts', id, { fact: text });
       return;
     }

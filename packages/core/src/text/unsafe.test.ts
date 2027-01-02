@@ -4,6 +4,33 @@
 import { describe, expect, test } from 'vitest';
 import { findUnsafeSpans, removeSpans, trustedDetails, untrustedSpans } from './unsafe.js';
 
+/** The fastest of three runs, in ms: the best run is the least disturbed by other work on the machine. */
+function fastestMs(work: () => void): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (let run = 0; run < 3; run++) {
+    const started = Date.now();
+    work();
+    best = Math.min(best, Date.now() - started);
+  }
+  return best;
+}
+
+/**
+ * ReDoS guard that does not depend on the machine's speed: the work on 100k characters takes less than 3× the work
+ * on 50k (linear is 2×, quadratic 4×). A run that is fast anyway (under 100 ms at 100k) passes, because timer noise
+ * dominates there; a quadratic scan of 100k characters takes seconds. A hard ceiling stays for a catastrophic case.
+ */
+function expectLinear(work: (n: number) => void, n = 100_000): void {
+  const half = fastestMs(() => {
+    work(n / 2);
+  });
+  const full = fastestMs(() => {
+    work(n);
+  });
+  expect(full).toBeLessThan(10_000);
+  if (full >= 100) expect(full / Math.max(half, 1)).toBeLessThan(3);
+}
+
 describe('findUnsafeSpans', () => {
   test.each([
     ['https://example.com/pay', 'url', 'example.com/pay'],
@@ -78,28 +105,28 @@ describe('QA of #238', () => {
   });
 
   test.each([
-    ['"a." × 50k', 'a.'.repeat(50_000)],
-    ['"a-" × 50k + "!"', `${'a-'.repeat(50_000)}!`],
-    ['"a" + 100k spaces + "."', `a${' '.repeat(100_000)}.`],
-    ['"a at " × 25k', 'a at '.repeat(25_000)],
-    ['"a.co " × 25k', 'a.co '.repeat(25_000)],
-    ['"x@" × 50k', 'x@'.repeat(50_000)],
+    ['"a." × n', (n: number) => 'a.'.repeat(n / 2)],
+    ['"a-" × n + "!"', (n: number) => `${'a-'.repeat(n / 2)}!`],
+    ['"a" + n spaces + "."', (n: number) => `a${' '.repeat(n)}.`],
+    ['"a at " × n', (n: number) => 'a at '.repeat(n / 4)],
+    ['"a.co " × n', (n: number) => 'a.co '.repeat(n / 4)],
+    ['"x@" × n', (n: number) => 'x@'.repeat(n / 2)],
     // CodeQL js/polynomial-redos on #238: the URL key trimmed trailing punctuation with `[…]+$`.
-    ['100k "!"', '!'.repeat(100_000)],
-    ['a URL then 100k "!" and a letter', `https://example.com/${'!'.repeat(100_000)}x`],
-    ['a URL then 100k "!"', `https://example.com/${'!'.repeat(100_000)}`],
-  ])('%s is scanned in under 1.5 s', (_name, text) => {
-    const started = Date.now();
-    findUnsafeSpans(text);
-    expect(Date.now() - started).toBeLessThan(1500);
+    ['n "!"', (n: number) => '!'.repeat(n)],
+    ['a URL then n "!" and a letter', (n: number) => `https://example.com/${'!'.repeat(n)}x`],
+    ['a URL then n "!"', (n: number) => `https://example.com/${'!'.repeat(n)}`],
+  ])('%s is scanned in linear time', (_name, make) => {
+    expectLinear((n) => findUnsafeSpans(make(n)));
   });
 });
 
-test('removeSpans tidies a 100k run of spaces and punctuation in linear time', () => {
+test('removeSpans tidies a long run of spaces and punctuation in linear time', () => {
   const text = `010 1234 5678${' '.repeat(50_000)}${'-'.repeat(50_000)}x${' '.repeat(50_000)}`;
-  const started = Date.now();
   expect(removeSpans(text, findUnsafeSpans(text))).toBe('x');
-  expect(Date.now() - started).toBeLessThan(1500);
+  expectLinear((n) => {
+    const long = `010 1234 5678${' '.repeat(n)}${'-'.repeat(n)}x${' '.repeat(n)}`;
+    removeSpans(long, findUnsafeSpans(long));
+  });
 });
 
 test('a URL key drops the punctuation that ends the sentence', () => {
