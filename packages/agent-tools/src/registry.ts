@@ -3,6 +3,7 @@
 // owner task adds its tool here and its schema to `TOOL_SCHEMAS` in the same change.
 import { type AnyCommand, COMMANDS } from '@dawwen/core';
 import type { AnyTool } from './define.js';
+import { PEOPLE_TOOLS } from './people.js';
 import { type Catalog, catalogOf } from './schema/index.js';
 
 /**
@@ -23,5 +24,5 @@ export function toolRegistry(
   return catalogOf(tools);
 }
 
-/** Every tool. Empty until the first tools land (T3.2-04, T3.2-05…); a test keeps it equal to `TOOL_SCHEMAS`. */
-export const TOOLS: Catalog<AnyTool> = toolRegistry([]);
+/** Every tool; a test keeps it equal to `TOOL_SCHEMAS`. */
+export const TOOLS: Catalog<AnyTool> = toolRegistry([...PEOPLE_TOOLS]);

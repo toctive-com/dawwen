@@ -1,1 +1,219 @@
-[]
+[
+  {
+    "name": "people.create",
+    "wire_name": "people__create",
+    "description": "Add a new person. Search first: the owner always confirms with one tap, choosing to add them or to merge them into one of the similar people shown. e.g. «ضيف كريم بتاع الألوميتال، مورد في المصنع»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "display_name": {
+          "type": "string",
+          "description": "The name as the owner said it (length at least 1, length at most 100)"
+        },
+        "name_alt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at least 1, length at most 100)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Another spelling of the name, or null"
+        },
+        "relationship": {
+          "type": "string",
+          "enum": ["staff", "client", "supplier", "partner", "family", "other"],
+          "description": "staff, client, supplier, partner, family or other"
+        },
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workspace_id": {
+                "type": "string",
+                "pattern": "^W\\d{1,6}$",
+                "description": "workspace handle from an earlier result, like W12"
+              },
+              "role_title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "(length at least 1, length at most 60)"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Their role there, or null"
+              }
+            },
+            "required": ["workspace_id", "role_title"],
+            "additionalProperties": false
+          },
+          "description": "The businesses they work with; empty for a personal contact (length at most 5)"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at most 2000)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Notes the owner dictated, or null"
+        }
+      },
+      "required": ["display_name", "name_alt", "relationship", "workspaces", "notes"],
+      "additionalProperties": false
+    },
+    "unions": 3
+  },
+  {
+    "name": "people.get",
+    "wire_name": "people__get",
+    "description": "Read one person: names, relationship, businesses and roles, notes, and how many open items wait on them, are owed to them or are assigned to them. e.g. «إيه اللي مستنيه من كريم؟»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "person_id": {
+          "type": "string",
+          "pattern": "^P\\d{1,6}$",
+          "description": "person handle from an earlier result, like P12"
+        }
+      },
+      "required": ["person_id"],
+      "additionalProperties": false
+    },
+    "unions": 0
+  },
+  {
+    "name": "people.merge",
+    "wire_name": "people__merge",
+    "description": "Merge duplicate people into one: their items, businesses and names move to the person that stays, who keeps their own fields. The owner confirms it first. e.g. «حسن وأبو علي نفس الشخص»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "into_id": {
+          "type": "string",
+          "pattern": "^P\\d{1,6}$",
+          "description": "The person that stays"
+        },
+        "person_ids": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^P\\d{1,6}$",
+            "description": "person handle from an earlier result, like P12"
+          },
+          "description": "The duplicates that go into it (length at most 10)"
+        }
+      },
+      "required": ["into_id", "person_ids"],
+      "additionalProperties": false
+    },
+    "unions": 0
+  },
+  {
+    "name": "people.search",
+    "wire_name": "people__search",
+    "description": "Find people of the directory by any name they go by: Arabic, Latin or Franco spelling, nickname or alias. Returns up to 10 people with their handles and businesses. e.g. «مين حسن بتاع المخزن؟»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "A name as the owner said it (length at least 1, length at most 100)"
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^W\\d{1,6}$",
+              "description": "workspace handle from an earlier result, like W12"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only people of this business (and personal contacts), or null for everyone"
+        }
+      },
+      "required": ["query", "workspace_id"],
+      "additionalProperties": false
+    },
+    "unions": 1
+  },
+  {
+    "name": "people.update",
+    "wire_name": "people__update",
+    "description": "Edit a person: name, other spelling, relationship or notes. Null keeps a field as it is; an empty string clears the other spelling or the notes. e.g. «غيّر اسم حسن لحسن علي»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "person_id": {
+          "type": "string",
+          "pattern": "^P\\d{1,6}$",
+          "description": "person handle from an earlier result, like P12"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at least 1, length at most 100)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new name, or null to keep it"
+        },
+        "name_alt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at most 100)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new other spelling, \"\" to clear it, or null to keep it"
+        },
+        "relationship": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["staff", "client", "supplier", "partner", "family", "other"],
+              "description": "staff, client, supplier, partner, family or other"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new relationship, or null to keep it"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at most 2000)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new notes, \"\" to clear them, or null to keep them"
+        }
+      },
+      "required": ["person_id", "display_name", "name_alt", "relationship", "notes"],
+      "additionalProperties": false
+    },
+    "unions": 4
+  }
+]

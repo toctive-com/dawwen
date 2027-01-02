@@ -46,7 +46,8 @@ describe('[F3.2] handles of a conversation (Behavior 3a)', () => {
   });
 
   const input = z.strictObject({
-    into: handleOf('person'),
+    // Another description keeps it a handle.
+    into: handleOf('person').describe('The person that stays'),
     ids: z.array(handleOf('person')),
     workspace_id: handleOf('workspace').nullable(),
     links: z.array(z.strictObject({ workspace_id: handleOf('workspace'), role: z.string() })),

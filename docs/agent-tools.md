@@ -28,6 +28,23 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
 - **Strict schema.** Every field is required: use `nullable()`, a `none` enum value or `""` instead of `optional()`. No
   records, tuples or recursion ([03-ai](plan/03-ai.md) §5.3).
 
+## The server half
+
+`defineTool(schema, { command, args, project })` for a write, `defineTool(schema, { query, project })` for a read
+(`packages/agent-tools/src/people.ts` has both kinds).
+
+- **Args and queries get ids.** The executor resolves every `handleOf` argument through the conversation's `HandleMap`
+  (`TurnContext.handles`) before `args` or `query` runs; a handle the conversation never gave is refused as
+  `unknown_handle` with the argument's path, and nothing runs. The map of `agent_handles` is T3.2-20;
+  `memoryHandleMap()` stands in until then and in tests.
+- **Projections name entities with `entityRef(kind, id)`.** The executor shows the model each as its handle (`P3`),
+  issued on first sight, so a result holds no UUID. Leave out what never goes to a model: phones, emails and WhatsApp
+  ids (03-ai §7.4) are at most `has_phone`.
+- **Always asking.** A write that the owner confirms whatever its arguments (`people.create`, D-050) sets
+  `confirm: { escalation, card }`: the call is held with that escalation, and the held outcome carries `card(context,
+  input)`, read after the dry run, for the confirmation card (ids stay ids there: the card is the owner's, not the
+  model's). An approved call runs like any other.
+
 ## The export
 
 `exportTools` of `@dawwen/ai` turns every tool into what the model is offered: the wire name (`.` becomes `__`:

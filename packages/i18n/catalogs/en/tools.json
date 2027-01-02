@@ -1,0 +1,7 @@
+{
+  "people.create": "Add “{name}” to people",
+  "people.get": "Read a person’s details",
+  "people.merge": "{count, plural, one {Merge a person into another} other {Merge # people into one}}",
+  "people.search": "Search people for “{query}”",
+  "people.update": "{count, plural, one {Edit a field of a person} other {Edit # fields of a person}}"
+}
