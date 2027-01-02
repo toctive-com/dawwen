@@ -59,6 +59,7 @@ describe('[F3.2] client and server entries', () => {
       'ESCALATIONS',
       'MODEL_ERROR_CODES',
       'TOOLS',
+      'agentHandleMap',
       'argsHashOf',
       'defineTool',
       'entityRef',
@@ -68,6 +69,7 @@ describe('[F3.2] client and server entries', () => {
       'modelResultOf',
       'resolveHandles',
       'toolCallIdOf',
+      'toolEventsOf',
       'toolRegistry',
       'withHandles',
     ]);

@@ -1,41 +1,104 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Handles, not UUIDs (E3 F3.2 Behavior 3a): the executor turns the handles of a call's arguments into ids before the
-// tool runs, and the entity refs of its projection into handles before the model reads it. Where the handles live is a
-// `HandleMap` of the conversation: `agent_handles` on the server (T3.2-20), `memoryHandleMap` until then and in tests.
-import type { Json } from '@dawwen/core';
+// Handles, not UUIDs (E3 F3.2 Behavior 3a, T3.2-20): the executor turns the handles of a call's arguments into ids before
+// the tool runs, and the entity refs of its projection into handles before the model reads it. The map of a
+// conversation is `agent_handles` (`agentHandleMap`), so a handle resolves after a pause, on any replica and for the
+// whole history window; `memoryHandleMap` stands in for it in unit tests.
+//
+// Rejections are of two kinds, counted apart on the F0.8 dashboard: `malformed_id` (a raw UUID, a title, another
+// format, a handle of another kind: the tool's schema refuses it) and `hallucinated_ref` (a well-formed handle of the
+// right kind that this conversation never issued). Nothing runs after either.
+import {
+  HANDLE,
+  HANDLE_KINDS,
+  handleAt,
+  type HandleEntity,
+  type HandleKind,
+  type HandleRejection,
+  type Json,
+} from '@dawwen/core';
+import {
+  entityKeyOf,
+  type HandleEntityKey,
+  type HandleScope,
+  issueHandles,
+  type IssuedHandle,
+  lookupHandles,
+  type Transaction,
+} from '@dawwen/db';
 import type { z } from 'zod';
-import { HANDLE_KINDS, type HandleKind, handleKindOfType } from '../schema/handle.js';
+import { handleKindOfType } from '../schema/handle.js';
 import type { ToolInput } from '../schema/index.js';
 import type { ModelError } from './outcome.js';
 
 /** The handles of one conversation: issued once per entity, never reused, resolved only to what they were issued for. */
 export interface HandleMap {
-  /** The id of a handle issued in this conversation for an entity of this kind, or undefined. */
-  resolve: (kind: HandleKind, handle: string) => Promise<string | undefined>;
-  /** The handle of an entity: the one it has in this conversation, or the next of its kind. */
-  issue: (kind: HandleKind, id: string) => Promise<string>;
+  /** What these strings stand for, among the handles issued in this conversation; others are not in the map. */
+  lookup: (tx: Transaction, handles: readonly string[]) => Promise<Map<string, IssuedHandle>>;
+  /**
+   * The handle of each entity (keys are `entityKeyOf`): the one it has in this conversation, or the next of its kind,
+   * issued now with this taint.
+   */
+  issueAll: (
+    tx: Transaction,
+    entities: readonly HandleEntityKey[],
+    options: { tainted: boolean },
+  ) => Promise<Map<string, string>>;
 }
 
-/** A map held in memory: one conversation of one process. The server's map is `agent_handles` (T3.2-20). */
-export function memoryHandleMap(): HandleMap {
-  const ids = new Map<string, string>();
-  const handles = new Map<string, string>();
+/** The map of a conversation in `agent_handles` (02 §2.9): the one the server uses. */
+export const agentHandleMap = (scope: HandleScope): HandleMap => ({
+  lookup: (tx, handles) => lookupHandles(tx, scope.conversationId, handles),
+  issueAll: (tx, entities, options) => issueHandles(tx, scope, entities, options),
+});
+
+/** A map held in memory, for tests: one conversation of one process. One handle at a time is enough there. */
+export interface MemoryHandleMap extends HandleMap {
+  /** The id of a handle issued for an entity of this kind, or undefined. */
+  resolve: (kind: HandleKind, handle: string) => Promise<string | undefined>;
+  /** The handle of an entity, issued now if it has none. */
+  issue: (kind: HandleKind, id: string, options?: { tainted: boolean }) => Promise<string>;
+}
+
+export function memoryHandleMap(): MemoryHandleMap {
+  const byHandle = new Map<string, IssuedHandle>();
+  const byEntity = new Map<string, string>();
   const counts = new Map<HandleKind, number>();
+  const issueOne = (kind: HandleKind, id: string, tainted: boolean): string => {
+    const key = entityKeyOf({ kind, id });
+    let handle = byEntity.get(key);
+    if (handle === undefined) {
+      const next = (counts.get(kind) ?? 0) + 1;
+      counts.set(kind, next);
+      handle = handleAt(kind, next);
+      byEntity.set(key, handle);
+      byHandle.set(handle, { kind, id, tainted });
+    }
+    return handle;
+  };
   return {
-    resolve: (kind, handle) =>
-      Promise.resolve(handle.startsWith(HANDLE_KINDS[kind]) ? ids.get(handle) : undefined),
-    issue: (kind, id) => {
-      const key = `${kind}:${id}`;
-      let handle = handles.get(key);
-      if (handle === undefined) {
-        const next = (counts.get(kind) ?? 0) + 1;
-        counts.set(kind, next);
-        handle = `${HANDLE_KINDS[kind]}${next}`;
-        handles.set(key, handle);
-        ids.set(handle, id);
-      }
-      return Promise.resolve(handle);
+    lookup: (_tx, handles) =>
+      Promise.resolve(
+        new Map(
+          handles.flatMap((handle) => {
+            const issued = byHandle.get(handle);
+            return issued ? [[handle, issued] as const] : [];
+          }),
+        ),
+      ),
+    issueAll: (_tx, entities, { tainted }) =>
+      Promise.resolve(
+        new Map(
+          entities.map((entity) => [
+            entityKeyOf(entity),
+            issueOne(entity.kind, entity.id, tainted),
+          ]),
+        ),
+      ),
+    resolve: (kind, handle) => {
+      const issued = byHandle.get(handle);
+      return Promise.resolve(issued?.kind === kind ? (issued.id ?? undefined) : undefined);
     },
+    issue: (kind, id, options) => Promise.resolve(issueOne(kind, id, options?.tainted ?? false)),
   };
 }
 
@@ -62,21 +125,60 @@ const isEntityRef = (value: unknown): value is EntityRef => {
   );
 };
 
-/** The projection as the model reads it: every entity ref is its handle, issued now when it has none yet. */
-export async function withHandles(value: Json, handles: HandleMap): Promise<Json> {
-  if (isEntityRef(value)) return handles.issue(value.$handle, value.id);
-  if (Array.isArray(value)) {
-    const out: Json[] = [];
-    for (const element of value) out.push(await withHandles(element, handles));
-    return out;
+function collectRefs(value: Json, into: EntityRef[]): void {
+  if (isEntityRef(value)) into.push(value);
+  else if (Array.isArray(value)) for (const element of value) collectRefs(element, into);
+  else if (typeof value === 'object' && value !== null) {
+    for (const field of Object.values(value)) collectRefs(field, into);
   }
+}
+
+function replaceRefs(value: Json, handles: ReadonlyMap<string, string>): Json {
+  if (isEntityRef(value))
+    return handles.get(entityKeyOf({ kind: value.$handle, id: value.id })) ?? null;
+  if (Array.isArray(value)) return value.map((element) => replaceRefs(element, handles));
   if (typeof value === 'object' && value !== null) {
-    const out: Record<string, Json> = {};
-    for (const [key, field] of Object.entries(value)) out[key] = await withHandles(field, handles);
-    return out;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, field]) => [key, replaceRefs(field, handles)]),
+    );
   }
   return value;
 }
+
+/** A projection as the model reads it, and the entities behind its handles (the `ui` of the SSE event). */
+export interface WithHandles {
+  value: Json;
+  entities: HandleEntity[];
+}
+
+/**
+ * The projection as the model reads it: every entity ref is its handle, issued now when it has none yet, with the taint
+ * of the result it is shown in (the flag is kept from the first issue only).
+ */
+export async function withHandles(
+  value: Json,
+  handles: HandleMap,
+  tx: Transaction,
+  { tainted }: { tainted: boolean },
+): Promise<WithHandles> {
+  const refs: EntityRef[] = [];
+  collectRefs(value, refs);
+  const keys = refs.map(({ $handle, id }) => ({ kind: $handle, id }));
+  const issued = await handles.issueAll(tx, keys, { tainted });
+  return {
+    value: replaceRefs(value, issued),
+    entities: entitiesOf(
+      keys.map((key) => ({ ...key, handle: issued.get(entityKeyOf(key)) ?? '' })),
+    ),
+  };
+}
+
+/** Each entity once, in the order first shown. */
+const entitiesOf = (all: readonly HandleEntity[]): HandleEntity[] => [
+  ...new Map(
+    all.filter(({ handle }) => handle !== '').map((entity) => [entity.handle, entity]),
+  ).values(),
+];
 
 interface Def {
   type?: string;
@@ -86,84 +188,196 @@ interface Def {
 }
 const defOf = (type: z.ZodType): Def => (type as unknown as { def: Def }).def;
 
-type Resolved = { ok: true; value: unknown } | { ok: false; paths: string[] };
+/** The type at a path of a schema, through objects, arrays, nullables and optionals; undefined off the schema. */
+function typeAt(type: z.ZodType, path: readonly PropertyKey[]): z.ZodType | undefined {
+  const def = defOf(type);
+  if ((def.type === 'nullable' || def.type === 'optional') && def.innerType) {
+    return typeAt(def.innerType, path);
+  }
+  const [head, ...rest] = path;
+  if (head === undefined) return type;
+  if (def.type === 'array' && def.element && typeof head === 'number') {
+    return typeAt(def.element, rest);
+  }
+  if (def.type === 'object' && def.shape && typeof head === 'string') {
+    const field = def.shape[head];
+    return field ? typeAt(field, rest) : undefined;
+  }
+  return undefined;
+}
 
-/** The value with each handle of the type replaced by its id; the paths of the handles that were never issued. */
-async function resolveValue(
+/**
+ * The paths of a failed parse that are entity arguments: each is a `malformed_id` (the value is no handle of its kind).
+ * Empty when the arguments failed for other reasons only.
+ */
+export function malformedHandlePaths(
+  input: ToolInput,
+  issues: readonly { path: readonly PropertyKey[] }[],
+): string[] {
+  return issues.flatMap(({ path }) => {
+    const type = typeAt(input, path);
+    return type && handleKindOfType(type) !== undefined ? [path.map(String).join('.')] : [];
+  });
+}
+
+/** One handle argument: where it is, the kind it must be, and the string the model gave. */
+interface HandleArg {
+  path: string;
+  kind: HandleKind;
+  handle: string;
+}
+
+/** The handle arguments of a parsed value, by the schema. */
+function handleArgsOf(type: z.ZodType, value: unknown, path: string, into: HandleArg[]): void {
+  const kind = handleKindOfType(type);
+  if (kind !== undefined) {
+    if (typeof value === 'string') into.push({ path, kind, handle: value });
+    return;
+  }
+  const def = defOf(type);
+  const at = (key: string) => (path === '' ? key : `${path}.${key}`);
+  if ((def.type === 'nullable' || def.type === 'optional') && def.innerType) {
+    if (value !== null && value !== undefined) handleArgsOf(def.innerType, value, path, into);
+  } else if (def.type === 'array' && def.element && Array.isArray(value)) {
+    value.forEach((element, index) => {
+      handleArgsOf(def.element as z.ZodType, element, at(String(index)), into);
+    });
+  } else if (def.type === 'object' && def.shape && typeof value === 'object' && value !== null) {
+    for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
+      const fieldType = def.shape[key];
+      if (fieldType) handleArgsOf(fieldType, field, at(key), into);
+    }
+  }
+}
+
+/** The value with each handle argument replaced by its id (paths as `handleArgsOf` writes them). */
+function replaceArgs(
   type: z.ZodType,
   value: unknown,
   path: string,
-  handles: HandleMap,
-): Promise<Resolved> {
-  const kind = handleKindOfType(type);
-  if (kind !== undefined && typeof value === 'string') {
-    const id = await handles.resolve(kind, value);
-    return id === undefined ? { ok: false, paths: [path] } : { ok: true, value: id };
-  }
+  ids: ReadonlyMap<string, string>,
+): unknown {
+  if (handleKindOfType(type) !== undefined)
+    return typeof value === 'string' ? ids.get(path) : value;
   const def = defOf(type);
+  const at = (key: string) => (path === '' ? key : `${path}.${key}`);
   if ((def.type === 'nullable' || def.type === 'optional') && def.innerType) {
     return value === null || value === undefined
-      ? { ok: true, value }
-      : resolveValue(def.innerType, value, path, handles);
+      ? value
+      : replaceArgs(def.innerType, value, path, ids);
   }
   if (def.type === 'array' && def.element && Array.isArray(value)) {
-    return resolveAll(
-      value.map((element, at) => [String(at), def.element as z.ZodType, element] as const),
-      path,
-      handles,
-      (entries) => entries.map(([, resolved]) => resolved),
+    return value.map((element, index) =>
+      replaceArgs(def.element as z.ZodType, element, at(String(index)), ids),
     );
   }
   if (def.type === 'object' && def.shape && typeof value === 'object' && value !== null) {
     const shape = def.shape;
-    const fields = Object.entries(value as Record<string, unknown>);
-    return resolveAll(
-      fields.map(([key, field]) => [key, shape[key], field] as const),
-      path,
-      handles,
-      (entries) => Object.fromEntries(entries),
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, field]) => {
+        const fieldType = shape[key];
+        return [key, fieldType ? replaceArgs(fieldType, field, at(key), ids) : field];
+      }),
     );
   }
-  return { ok: true, value };
+  return value;
 }
 
-async function resolveAll(
-  entries: readonly (readonly [string, z.ZodType | undefined, unknown])[],
-  path: string,
-  handles: HandleMap,
-  build: (entries: [string, unknown][]) => unknown,
-): Promise<Resolved> {
-  const out: [string, unknown][] = [];
-  const missing: string[] = [];
-  for (const [key, type, value] of entries) {
-    const at = path === '' ? key : `${path}.${key}`;
-    const resolved: Resolved = type
-      ? await resolveValue(type, value, at, handles)
-      : { ok: true, value };
-    if (resolved.ok) out.push([key, resolved.value]);
-    else missing.push(...resolved.paths);
-  }
-  return missing.length > 0 ? { ok: false, paths: missing } : { ok: true, value: build(out) };
-}
+export type ResolvedHandles =
+  | {
+      ok: true;
+      value: Record<string, unknown>;
+      /** The entities the arguments name (the `ui` of the SSE `tool.call`). */
+      entities: HandleEntity[];
+      /** A handle of the arguments was first shown in a tainted result: a write must ask the owner (02 §9.3.1). */
+      tainted: boolean;
+    }
+  | { ok: false; error: ModelError; rejection: HandleRejection | null };
+
+const MAX_FIELDS = 10;
+
+/** The refusal of arguments whose entity fields hold no handle of their kind (`malformed_id`). */
+export const malformedHandleError = (
+  code: 'unknown_handle' | 'invalid_args',
+  fields: readonly string[],
+): ModelError => ({
+  code,
+  message:
+    code === 'unknown_handle'
+      ? 'An entity argument is not a handle: ids, titles and names are not accepted.'
+      : 'The arguments do not match the schema, and an entity argument is not a handle.',
+  hint: 'Pass the handle from an earlier result, like I12 from items.list or P3 from people.search; look the thing up first if you have none.',
+  fields: fields.slice(0, MAX_FIELDS),
+});
 
 /**
- * The validated input with its handles resolved to ids, or the `unknown_handle` error naming the paths of the handles
- * this conversation never issued (a made-up one, or one of another kind). Nothing runs then.
+ * The validated input with its handles resolved to ids. A well-formed handle this conversation never issued is the
+ * `unknown_handle` error naming its path (`hallucinated_ref`); one whose entity was purged since is `not_found`. Nothing
+ * runs then.
  */
 export async function resolveHandles(
   input: ToolInput,
   value: Record<string, unknown>,
   handles: HandleMap,
-): Promise<{ ok: true; value: Record<string, unknown> } | { ok: false; error: ModelError }> {
-  const resolved = await resolveValue(input, value, '', handles);
-  if (resolved.ok) return { ok: true, value: resolved.value as Record<string, unknown> };
+  tx: Transaction,
+): Promise<ResolvedHandles> {
+  const args: HandleArg[] = [];
+  handleArgsOf(input, value, '', args);
+  const issued = await handles.lookup(tx, [...new Set(args.map(({ handle }) => handle))]);
+  const ids = new Map<string, string>();
+  const unknown: string[] = [];
+  const wrongKind: string[] = [];
+  const gone: string[] = [];
+  const entities: HandleEntity[] = [];
+  let tainted = false;
+  for (const { path, kind, handle } of args) {
+    const found = issued.get(handle);
+    if (!found) {
+      // The schema checked the kind's pattern; a string that is not a handle at all cannot get here.
+      (HANDLE.test(handle) ? unknown : wrongKind).push(path);
+    } else if (found.kind !== kind) wrongKind.push(path);
+    else if (found.id === null) gone.push(path);
+    else {
+      ids.set(path, found.id);
+      entities.push({ handle, kind, id: found.id });
+      tainted ||= found.tainted;
+    }
+  }
+  if (wrongKind.length > 0) {
+    return {
+      ok: false,
+      error: malformedHandleError('unknown_handle', wrongKind),
+      rejection: 'malformed_id',
+    };
+  }
+  if (unknown.length > 0) {
+    return {
+      ok: false,
+      rejection: 'hallucinated_ref',
+      error: {
+        code: 'unknown_handle',
+        message: 'A handle of the call was not given in this conversation.',
+        hint: 'Use only handles from earlier results, or look the thing up first with a read tool.',
+        fields: unknown.slice(0, MAX_FIELDS),
+      },
+    };
+  }
+  if (gone.length > 0) {
+    return {
+      ok: false,
+      rejection: null,
+      error: {
+        code: 'not_found',
+        message: 'Something the call names no longer exists.',
+        hint: 'Look it up again with a read tool and use what it returns.',
+        fields: gone.slice(0, MAX_FIELDS),
+      },
+    };
+  }
   return {
-    ok: false,
-    error: {
-      code: 'unknown_handle',
-      message: 'A handle of the call was not given in this conversation.',
-      hint: 'Use only handles from earlier results, or look the thing up first with a read tool.',
-      fields: resolved.paths.slice(0, 10),
-    },
+    ok: true,
+    value: replaceArgs(input, value, '', ids) as Record<string, unknown>,
+    entities: entitiesOf(entities),
+    tainted,
   };
 }
