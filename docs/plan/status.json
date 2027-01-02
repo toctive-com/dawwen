@@ -790,6 +790,10 @@
       "updated": "2026-12-31",
       "note": "Built: core/time quickDates (the editor's quick chips through resolveEgyptianExpression), @dawwen/i18n dateChipText/dateFieldTexts with ar/en strings, @dawwen/ui DateField/DateChip/DateEditor (Sheet on phones, Popover at the chip on wider windows) with gallery pictures, unit tests and a browser spec. Open: wiring the chip into the item screen waits for #223 (item detail, not merged); the app passes week_start, numerals and zone from the Language & region settings of #228 (T0.9-02, not merged) and the Hijri line needs a display setting that no settings group has yet (owner question)."
     },
+    "T2.4-14": {
+      "status": "done",
+      "updated": "2027-01-02"
+    },
     "T2.4-90": {
       "status": "done",
       "updated": "2026-12-31"
