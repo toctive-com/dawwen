@@ -35,7 +35,7 @@ Grafana is reachable only through the authenticated Coolify route or an SSH tunn
 | Sync | upload rejections, conflicts, initial-sync duration, replication lag, PowerSync health |
 | Queues | ready jobs and oldest-job age per pg-boss queue, retries, missed schedules |
 | AI cost | month to date against the cap, cost per task, model and Cairo day, the separate **ops** line against its $10 cap |
-| AI quality | eval composites, canaries and drift monitors (03-ai §6.5) |
+| AI quality | eval composites, canaries and drift monitors (03-ai §6.5); agent tool calls refused for their entity arguments, `malformed_id` and `hallucinated_ref` ÷ all calls with entity arguments (`dawwen.agent.entity_args`, E3 F3.2 Behavior 3a) |
 | Infra | CPU, memory and disk per container, Postgres connections and WAL archiving, backup age, certificate expiry |
 | Product health | daily captures, plan accept/edit ratio, nudges, undo rate |
 

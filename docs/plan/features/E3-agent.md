@@ -62,8 +62,8 @@ conversation_id, user_message_id, channel, status` (`running`/`awaiting_confirma
 (encrypted at rest like `agent_messages`), `pending_tool_call_ids uuid[]`, `tainted bool`, `taint_sources jsonb`,
 `expires_at` (24 h after pausing), `lock_version int`, `created_at, updated_at`; `agent_tool_call_executions`
 (server-only) `id, tenant_id, tool_call_id UNIQUE, action_group_id NULL, result jsonb, executed_at`; `agent_handles`
-(server-only, 02 §2.9, F3.2 Behavior 3a) `conversation_id, tenant_id, handle text, entity_kind, entity_id uuid,
-issued_turn_id, tainted bool, created_at`, PK `(conversation_id, handle)`.
+(server-only, 02 §2.9, F3.2 Behavior 3a) `conversation_id, tenant_id, handle text, entity_kind, entity_id uuid NULL
+(emptied on a hard purge), issued_turn_id, tainted bool, created_at`, PK `(conversation_id, handle)`.
 
 **Former E3 proposals merged in 02 cycle 3 (cite the section; no private column lists):**
 `POST /v1/actions/:groupId/redo` (02 §4.1; F3.4 T3.4-14); `notify_prefs.nudge_windows` (02 §2.14.2; F3.7 T3.7-16);

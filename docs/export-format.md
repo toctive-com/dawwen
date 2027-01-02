@@ -158,6 +158,7 @@ disagree about a table, its Export or its Import. **Export** is `jsonl` (with th
 | `security_alert_cursors` | excluded | — | Where the alert job stopped reading. |
 | `search_dirty` | excluded | — | Items whose search index waits for its rewrite after a commit. |
 | `search_sweeps` | excluded | — | When the search sweep last served the tenant. |
+| `agent_handles` | excluded | — | The agent's handle → id map of each conversation (`I12`, `P3`); handles mean nothing outside their conversation. |
 | `person_merges` | excluded | — | What the undo of a merge of people gives back (aliases before it), kept 30 days; the merge itself is in `action_log`. |
 | `security_alert_messages` | excluded | — | Outbox of alerts, kept at most 2 days. |
 | `notification_deliveries` | excluded | — | Per-device delivery bookkeeping with raw provider message ids; devices are excluded too. |
