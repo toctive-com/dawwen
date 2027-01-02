@@ -172,9 +172,11 @@ Rules for `run`:
   new table that names a person say how a merge re-points it.
   A device that undoes a merge sends the steps of `mergeUndo` (merge.ts) one by one, and the server settles each on its
   own. So that a refused unmerge never leaves half an undo, one `people.unmerge` goes first and does the all-or-nothing
-  part: it brings back every person that went (`id`, and `others {ids}` for a merge of several people, which must have
-  gone by the same merge, else `E_INVALID_ARGS`) and carries the fields of the person that stayed (`restore_into {id,
-  patch}`), all written in the same command, before the server gives back the aliases. Every link step that follows
+  part: it brings back every person that went (`id`, and `others {ids}` for a merge of several people) and carries the
+  fields of the person that stayed (`restore_into {id, patch}`), all written in the same command, before the server
+  gives back the aliases. `others` must have gone by the same merge, else `E_PERSON_MERGED` (not `E_INVALID_ARGS`,
+  which a device keeps as a misfit of app and server for an update); when `person.erase` of one of the people purged
+  the record of the merge, the people just come back, as with `people.unmerge {id}` one by one. Every link step that follows
   (`people.relinkItem`, `people.removeItemLinks`, `people.linkWorkspace` and `people.unlinkWorkspace` by `link_id`) has
   `if_people_live`: the people that went, locked with the other people of the command in the order of their ids, and
   the step changes nothing unless all of them are live again. When the server refuses the unmerge (`E_PERSON_MERGED`,

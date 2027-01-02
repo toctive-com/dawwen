@@ -219,7 +219,7 @@ function invertMerge(change: Change): Inverse | undefined {
  * rest of the undo puts the links back. Only an undo runs it.
  *
  * For a device that sends the steps of an undo one by one (`mergeUndo`), one command brings back every person of the
- * merge (`others`: the rest of them, also refused with `E_INVALID_ARGS` on the server when they went by another merge)
+ * merge (`others`: the rest of them, also refused with `E_PERSON_MERGED` on the server when they went by another merge)
  * and gives the person that stayed back the fields that the merge chose (`restore_into`). It is all or nothing: when
  * one of the people is not found (erased since) or the server refuses the unmerge (`E_PERSON_MERGED`), nobody comes
  * back and no field goes back. A person that stayed and is deleted since keeps their fields.

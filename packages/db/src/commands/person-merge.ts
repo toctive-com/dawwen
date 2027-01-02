@@ -277,17 +277,19 @@ async function latestMerge(tx: Transaction, personId: string, undone: boolean) {
  * was before, with its id, also one that the retention purged meanwhile; the rows the merge made, and those made for
  * a person that went while they were gone (such as by the derive of this undo), go. An alias that the owner added to
  * the person that stayed since the merge stays. The first person of a merge that comes back gives back all of it, and
- * the people that come back with it (`others` of `people.unmerge`) must have gone by the same merge.
+ * the people that come back with it (`others` of `people.unmerge`) must have gone by the same merge, else
+ * `E_PERSON_MERGED` (a refusal of the server's state, not of the arguments: the device does not keep it for an update).
+ * With no record left, such as after `person.erase` of one of them purged it, the people just come back, as one by one.
  */
 async function restoreMerge(context: FixupContext, back: readonly string[]): Promise<void> {
   const { tx, now } = context;
   const [personId, ...others] = back;
   if (!personId) return;
   const record = await latestMerge(tx, personId, false);
-  if (others.some((other) => !record?.person_ids.includes(other))) {
-    throw new CommandError('E_INVALID_ARGS', ['others']);
-  }
   if (!record) return;
+  if (others.some((other) => !record.person_ids.includes(other))) {
+    throw new CommandError('E_PERSON_MERGED', ['others']);
+  }
   const everyone = [record.into_id, ...record.person_ids];
   // A later merge that is not undone and that took in one of these people (such as the person that stayed, merged into
   // a third since) recorded their aliases as this merge left them. Undone first, this merge would write rows back that

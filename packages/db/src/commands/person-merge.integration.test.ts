@@ -797,13 +797,31 @@ describe('people.merge on the server (T4.4-07)', () => {
     expect(await snapshot([into, merged])).toEqual(erased);
   });
 
+  test('a device undo of a merge of two people whose person that stayed is erased since brings both back', async () => {
+    const { into, merged, third } = await given();
+    const group = await run(mergePeople, {
+      into,
+      ids: [third, merged],
+      patch: { notes: 'بيشتغل بالليل' },
+    });
+    // The erase purges the record of the merge: the undo has no aliases to give back, and the people come back.
+    await erase(into);
+    const outcomes = await undoStepByStep(group);
+    expect(outcomes[0]).toBe('ok');
+    expect(outcomes.slice(1).every((outcome) => ['ok', 'E_NOT_FOUND'].includes(outcome))).toBe(
+      true,
+    );
+    const { people: rows } = await rowsOf([merged, third]);
+    expect(rows.map((row) => row.deleted_at)).toEqual([null, null]);
+  });
+
   test('people.unmerge refuses others that did not go by the same merge, and writes nothing', async () => {
     const { into, merged, third } = await given();
     await run(mergePeople, { into, ids: [merged] });
     await run(deletePerson, { id: third });
     const state = await snapshot([into, merged, third]);
     await expect(run(unmergePerson, { id: merged, others: [third] })).rejects.toMatchObject({
-      code: 'E_INVALID_ARGS',
+      code: 'E_PERSON_MERGED',
     });
     expect(await snapshot([into, merged, third])).toEqual(state);
   });
