@@ -84,17 +84,18 @@ test('[F4.4-AC3] merge two people: side by side, counts, confirm, one undo, merg
     await expect(page.getByTestId('people-list').getByRole('listitem')).toHaveCount(3);
     await expect
       .poll(() => peopleOnServer(email), { timeout: 15_000 })
-      .toEqual([`${HASSAN} 0 no`, `${HASSAN_STORE} 3 yes`, `${KARIM} 0 no`]);
+      .toEqual([`${HASSAN} - 0 no`, `${HASSAN_STORE} Hassan 3 yes`, `${KARIM} - 0 no`]);
   });
 
-  await test.step('merged again, the server has one «حسن» with every link and the nicknames', async () => {
+  await test.step('merged again, the server has one «حسن» with the chosen spelling, every link and the nicknames', async () => {
     await openMerge();
     await page.getByTestId('merge-start').click();
     await page.getByTestId('merge-confirm').click();
     await expect(page).toHaveURL(personUrl);
     await expect
       .poll(() => peopleOnServer(email), { timeout: 15_000 })
-      .toEqual([`${HASSAN} 3 yes`, `${KARIM} 0 no`]);
+      // «Hassan», the other spelling only «حسن المخزن» had, was taken by default: the patch reached the server.
+      .toEqual([`${HASSAN} Hassan 3 yes`, `${KARIM} - 0 no`]);
     // The server moved the nicknames; sync brings them to the page.
     await expect(page.getByTestId('person-aliases')).toContainText('7assan', { timeout: 30_000 });
     await page.goto('/people');

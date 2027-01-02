@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
   type Anchor,
+  Avatar,
   Button,
   Chip,
+  ChoiceCards,
   Dialog,
   Menu,
   MenuPanel,
@@ -41,6 +43,11 @@ const useWords = () =>
       save: 'احفظ',
       name: 'العنوان',
       saved: 'اتسجّل',
+      stays: 'مين اللي يفضل',
+      staff: 'موظف',
+      supplier: 'مورّد',
+      phone: 'رقم التليفون',
+      none: 'فاضي',
     },
     en: {
       view: 'View',
@@ -61,6 +68,11 @@ const useWords = () =>
       save: 'Save',
       name: 'Title',
       saved: 'Saved',
+      stays: 'Who stays',
+      staff: 'Staff',
+      supplier: 'Supplier',
+      phone: 'Phone number',
+      none: 'Empty',
     },
   });
 
@@ -91,6 +103,60 @@ export function Choices() {
       >
         <Text>{tab === 'details' ? texts.warning : texts.empty}</Text>
       </Tabs>
+    </Column>
+  );
+}
+
+/** Two people of a merge side by side (F4.4 Behavior 6): who stays, and the value kept of a field where they differ. */
+export function SideBySide() {
+  const texts = useWords();
+  const [stays, setStays] = useState<'a' | 'b'>('a');
+  const [phone, setPhone] = useState<'a' | 'b'>('b');
+  const person = (name: string, relationship: string) => (
+    <>
+      <Avatar name={name} size={48} />
+      <Text variant="label" isContent>
+        {name}
+      </Text>
+      <Text variant="caption" color="muted">
+        {relationship}
+      </Text>
+    </>
+  );
+  return (
+    <Column>
+      <Text variant="label" color="muted">
+        {texts.stays}
+      </Text>
+      <ChoiceCards
+        label={texts.stays}
+        value={stays}
+        onChange={setStays}
+        cards={[
+          { value: 'a', label: 'حسن', children: person('حسن', texts.staff) },
+          { value: 'b', label: 'حسن المخزن', children: person('حسن المخزن', texts.supplier) },
+        ]}
+      />
+      <Text variant="label" color="muted">
+        {texts.phone}
+      </Text>
+      <ChoiceCards
+        label={texts.phone}
+        value={phone}
+        onChange={setPhone}
+        cards={[
+          {
+            value: 'a',
+            label: `${texts.phone}: ${texts.none}`,
+            children: <Text color="muted">{texts.none}</Text>,
+          },
+          {
+            value: 'b',
+            label: `${texts.phone}: +201012345678`,
+            children: <Text isContent>{'\u2066+201012345678\u2069'}</Text>,
+          },
+        ]}
+      />
     </Column>
   );
 }

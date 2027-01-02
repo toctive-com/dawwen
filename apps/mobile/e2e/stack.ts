@@ -378,12 +378,13 @@ export async function tagsOnServer(email: string): Promise<string[]> {
 }
 
 /**
- * The live people of the owner of `email` as the server has them, by name: "name items alias" with their live links to
- * items and whether the nickname «7assan» of e2e/people-merge.spec.ts routes to them (`yes` or `no`).
+ * The live people of the owner of `email` as the server has them, by name: "name alt items alias" with their other
+ * spelling (`-` for none), their live links to items and whether the nickname «7assan» of e2e/people-merge.spec.ts
+ * routes to them (`yes` or `no`).
  */
 export async function peopleOnServer(email: string): Promise<string[]> {
   const rows = await psql(
-    "SELECT p.display_name || ' ' || " +
+    "SELECT p.display_name || ' ' || coalesce(p.name_alt, '-') || ' ' || " +
       '(SELECT count(*) FROM item_people l WHERE l.person_id = p.id AND l.deleted_at IS NULL) || ' +
       "CASE WHEN EXISTS (SELECT 1 FROM entity_aliases a WHERE a.entity_id = p.id AND a.alias = '7assan') " +
       "THEN ' yes' ELSE ' no' END " +

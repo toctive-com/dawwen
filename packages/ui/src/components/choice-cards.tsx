@@ -74,9 +74,11 @@ export function ChoiceCards<Value extends string>({
             ]}
           >
             <View style={styles.content}>{card.children}</View>
-            <View style={styles.mark}>
-              {isChosen && <Icon name="check" size={20} color={accent} />}
-            </View>
+            {isChosen && (
+              <View style={styles.mark}>
+                <Icon name="check" size={16} color={accent} />
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -84,19 +86,24 @@ export function ChoiceCards<Value extends string>({
   );
 }
 
+/** The end side of a card: the check (16) and a little air around it. */
+const MARK_SPACE = 16 + SPACING.xs * 2;
+
 const styles = StyleSheet.create({
   group: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'stretch' },
   card: {
     flex: 1,
     flexBasis: 0,
-    flexDirection: 'row',
     minHeight: 48,
-    gap: SPACING.xs,
-    padding: SPACING.md,
+    // Narrow at the sides, with the check in the corner of the end side: two cards share a phone's width, and a
+    // number such as +201012345678 stays on one line in both languages.
+    paddingVertical: SPACING.md,
+    paddingStart: SPACING.sm,
+    paddingEnd: MARK_SPACE,
     borderWidth: 2,
     borderRadius: RADII.md,
   },
   content: { flex: 1, gap: SPACING.xs, justifyContent: 'center' },
-  mark: { width: 20, alignItems: 'center' },
+  mark: { position: 'absolute', top: SPACING.xs, end: SPACING.xs },
   pressed: { opacity: 0.6 },
 });
