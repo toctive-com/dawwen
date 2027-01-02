@@ -11,6 +11,7 @@ import { SecurityAlerts } from './alerts/security-alerts.js';
 import { BossModule } from './boss.module.js';
 import { BudgetReconcile } from './budget-reconcile.js';
 import { CatalogSync } from './catalog-sync.js';
+import { ConfirmationExpiry } from './confirmation-expiry.js';
 import { type CostKeys, CostRollups } from './cost-rollups.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
@@ -171,6 +172,11 @@ export class WorkerModule {
           provide: PeopleInteractions,
           inject: [PgBoss],
           useFactory: (boss: PgBoss) => new PeopleInteractions(boss, app, log, clock),
+        },
+        {
+          provide: ConfirmationExpiry,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) => new ConfirmationExpiry(boss, app, ops, log, clock),
         },
         {
           provide: SearchSweep,

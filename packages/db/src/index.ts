@@ -48,6 +48,7 @@ export {
   writeAliases,
 } from './commands/aliases.js';
 export {
+  confirmationTenants,
   entityRefsOfGroup,
   expireDueToolCalls,
   expireOverlappingToolCalls,

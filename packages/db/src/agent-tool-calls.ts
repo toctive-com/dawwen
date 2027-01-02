@@ -6,10 +6,15 @@
 // Concurrency: a decision locks the row (`lockToolCall`) and decides on what it reads under the lock, so two approvals
 // of the same call serialize and the second sees it decided. The expiry job skips rows that a decision holds
 // (`SKIP LOCKED`) and re-checks the status when it takes a row, so an approve and the expiry never both win.
-import { type ToolCallEvent, type ToolCallStatus, transitionToolCall } from '@dawwen/core';
+import {
+  SYSTEM_TENANT_ID,
+  type ToolCallEvent,
+  type ToolCallStatus,
+  transitionToolCall,
+} from '@dawwen/core';
 import { and, asc, eq, inArray, lte, ne, sql } from 'drizzle-orm';
-import type { Transaction } from './database.js';
-import { agent_tool_calls } from './schema/index.js';
+import type { Database, Transaction } from './database.js';
+import { agent_tool_calls, tenants } from './schema/index.js';
 
 export type ToolCallRow = typeof agent_tool_calls.$inferSelect;
 export type NewToolCall = typeof agent_tool_calls.$inferInsert;
@@ -166,4 +171,20 @@ export async function entityRefsOfGroup(tx: Transaction, groupId: string): Promi
     sql`SELECT DISTINCT entity_type || ':' || entity_id AS ref FROM action_log WHERE group_id = ${groupId}`,
   );
   return rows.map(({ ref }) => ref);
+}
+
+/**
+ * The tenants the expiry job visits, in a stable order. `agent_tool_calls` holds the owner's text, so `dawwen_ops` may
+ * not scan it across tenants (`JOBS_READABLE`); the job asks each tenant under its own row-level security, where the
+ * partial index of waiting calls makes an idle tenant one index probe.
+ */
+export async function confirmationTenants(ops: Database): Promise<string[]> {
+  const rows = await ops.withTenant({ tenantId: SYSTEM_TENANT_ID }, (tx) =>
+    tx
+      .select({ id: tenants.id })
+      .from(tenants)
+      .where(ne(tenants.id, SYSTEM_TENANT_ID))
+      .orderBy(asc(tenants.id)),
+  );
+  return rows.map(({ id }) => id);
 }

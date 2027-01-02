@@ -1562,6 +1562,7 @@ one in-process retry after ≤ 300 ms jitter, then the next model/adapter in the
 | `scheduler.tick` (cron, every minute) | 1 | singleton |
 | `nudge.evaluate` (started by `scheduler.tick` per due nudge run, F3.7) | default | `exclusive` per `singletonKey` (`<run_id>:<next_run_at>`), 3 tries, exp backoff 30 s, DLQ |
 | `retention.*`, `export.*`, `deletion.*`, `sync.window_sweep` | 1 | 3 tries, alert on DLQ |
+| `agent.confirmations_expire` (cron, every 5 minutes; moves waiting `agent_tool_calls` past `expires_at` to `expired`, per tenant as `dawwen_app`, `SKIP LOCKED` beside a decision, E3 F3.4 Behavior 2) | 1 | `stately` (one running, at most one waiting), 3 tries, DLQ |
 | `search.dirty_sweep` (cron, every minute, §2.1 *Text search*) | 1 | `stately` (one running, at most one waiting), 3 tries, alert on DLQ and on `SearchIndexBehind` |
 | `people.interaction` (sent in the command's transaction for each person put on an item or on an item completed; later by the meeting, WhatsApp and calendar writers; moves `people.last_interaction_at`, F3.6 Behavior 5) | default | `standard`, one job per command and **no** `singletonKey` (a waiting job keyed by the person could be claimed before a later command that links them commits, and would absorb its job); the job carries no time, the worker reads the latest interaction from the rows and only moves the column forward, capped at now, so duplicates are harmless; 5 tries, DLQ |
 
@@ -1598,7 +1599,7 @@ expiration (verify option name and default for the pinned version, SPIKE-06), so
 `agent.background` 180 s, `notify.send`/`whatsapp.*` 60 s, `calendar.sync` 300 s, `scheduler.tick` 50 s, `nudge.evaluate` 120 s,
 `retention.*`/`export.*`/`deletion.*`/`sync.window_sweep` 3 600 s (batched; each batch commits, so a re-run resumes),
 `search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself),
-`people.interaction` 60 s (one statement).
+`people.interaction` 60 s (one statement), `agent.confirmations_expire` 240 s (a run stops itself after 180 s and on the abort signal; each batch of 500 commits by itself).
 Shutdown: on `SIGTERM` the worker stops fetching and calls `boss.stop({ graceful: true, timeout: 60_000 })`
 (verify signature), so in-flight stages finish; `api` stops accepting new agent turns and uploads (`503` +
 `Retry-After`, clients retry), lets open SSE turns finish within their 60 s bound (§5.1) and then exits. Compose sets

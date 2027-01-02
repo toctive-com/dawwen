@@ -48,6 +48,13 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
   expect(boss.schedule).toHaveBeenCalledWith('search.dirty_sweep', '* * * * *', null, {
     tz: 'Africa/Cairo',
   });
+  // Waiting agent confirmations past their 24 h window (T3.4-02).
+  expect(boss.createQueue).toHaveBeenCalledWith('agent.confirmations_expire', {
+    policy: 'stately',
+  });
+  expect(boss.schedule).toHaveBeenCalledWith('agent.confirmations_expire', '*/5 * * * *', null, {
+    tz: 'Africa/Cairo',
+  });
   expect(boss.schedule).toHaveBeenCalledWith('ai.usage.rollup', '5 * * * *', null, {
     tz: 'Africa/Cairo',
   });
