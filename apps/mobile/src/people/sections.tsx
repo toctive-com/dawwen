@@ -126,7 +126,7 @@ function NotesSection({ person }: PersonSectionProps) {
   );
 }
 
-// F4.4 Behavior 5, in its order. Meetings (F8.4) come at 50, facts (T4.4-15) at 70.
+// F4.4 Behavior 5, in its order. Meetings (F8.4) come at 50; facts are at 70 (facts-section.tsx).
 registerPersonSection(itemSection('waiting', 10, 'people.section_waiting'));
 registerPersonSection(itemSection('owed', 20, 'people.section_owed'));
 registerPersonSection(itemSection('assigned', 30, 'people.section_assigned'));
