@@ -93,6 +93,28 @@ describe.each(tables.map((table) => [table.name, table] as const))('%s', (name, 
   });
 });
 
+describe('[F5.7] focus_sessions reach the devices of their user while open and 90 days after (02 §2.13, T5.7-01)', () => {
+  test('are windowed on ended_at and in the bucket of their user', () => {
+    const [sessions] = tables.filter(({ name }) => name === 'focus_sessions');
+    expect(sessions).toMatchObject({ windowed: true, bucket: 'user', live: false });
+    expect(TABLES.focus_sessions.sync.window).toEqual({ column: 'ended_at', days: 90 });
+  });
+
+  test('carry the running session to every device of the user, so another device can offer to move it', () => {
+    const open = { mode: 'focus', state: 'active', ended_at: null, device_id: 'laptop' };
+    const [sent] = received('focus_sessions', open);
+    expect(sent?.data).toMatchObject(open);
+    expect(bucketsOf({ sub: 'mona', tenant_id: 'tenant-a' })).toContain(sent?.bucket);
+    expect(bucketsOf({ sub: 'sara', tenant_id: 'tenant-a' })).not.toContain(sent?.bucket);
+  });
+
+  test('leave the devices when the sweep takes an old ended session out of the window', () => {
+    const ended = { state: 'ended', ended_at: '2026-09-01T10:00:00.000Z' };
+    expect(received('focus_sessions', ended)).toHaveLength(1);
+    expect(received('focus_sessions', { ...ended, in_window: 0n })).toEqual([]);
+  });
+});
+
 describe('[F5.2] briefs reach the devices of their user for 30 days (02-architecture §2.13, T5.2-01)', () => {
   const [briefs] = tables.filter(({ name }) => name === 'briefs');
 

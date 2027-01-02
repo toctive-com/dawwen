@@ -19,9 +19,12 @@ export interface CallContext extends RiskContext {
 export interface QueryContext
   extends RiskContext, Pick<CommandContext, 'session' | 'now' | 'get' | 'find'> {}
 
-/** What a write tool's `project` sees: the command calls it made, in one action group, and their changes. */
-export interface CommandToolResult<Args> {
-  calls: readonly Args[];
+/**
+ * What a write tool's `project` sees: the changes of its command calls, in order, in the one action group of the call.
+ * Only the changes, so that a replayed call (same idempotency key) projects the same result from `action_log` without
+ * running again (E3 F3.2 Behavior 3, AC4). The id of a new row is in the change whose `before` is null.
+ */
+export interface CommandToolResult {
   changes: readonly Change[];
 }
 
@@ -34,7 +37,7 @@ export interface CommandImplementation<Input extends ToolInput, Command extends 
    */
   args: (input: z.output<Input>, context: CallContext) => readonly z.input<Command['args']>[];
   /** The compact result the model reads (F3.2 Behavior 6). Entity ids become handles after it (T3.2-20). */
-  project: (result: CommandToolResult<z.input<Command['args']>>, input: z.output<Input>) => Json;
+  project: (result: CommandToolResult, input: z.output<Input>) => Json;
 }
 
 /** The server half of a read tool. */

@@ -234,6 +234,15 @@ export type NotificationStatus = z.infer<typeof notificationStatusSchema>;
 /** One send to one device or address: `sent` when the provider took it, `delivered` on its receipt (Expo). */
 export const deliveryStatusSchema = z.enum(['sent', 'delivered', 'failed']);
 export type DeliveryStatus = z.infer<typeof deliveryStatusSchema>;
+/** What a running timer is for (02 §2.7): a focus session of F5.7, or a manual timer of F6.5. */
+export const focusModeSchema = z.enum(['focus', 'timer']);
+export type FocusMode = z.infer<typeof focusModeSchema>;
+/** `ended` is final; a session that moves to another device ends and a continuation starts (F5.7 Behavior 7). */
+export const focusStateSchema = z.enum(['active', 'paused', 'ended']);
+export type FocusState = z.infer<typeof focusStateSchema>;
+/** How an ended session went (F5.7 Behavior 6): `abandoned` also when it was auto-ended (F5.7 edge cases). */
+export const focusOutcomeSchema = z.enum(['done', 'partial', 'abandoned']);
+export type FocusOutcome = z.infer<typeof focusOutcomeSchema>;
 /**
  * What a scheduled run starts (02 §7.2). One value per owner, added with its job: `reminder` (F4.3, rule_id = the
  * reminder); `nudge` (F3.7, rule_id = the `nudge_rules` row, `payload.kind` its kind); the briefs, plans and reviews

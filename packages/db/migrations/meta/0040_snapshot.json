@@ -1,6 +1,6 @@
 {
-  "id": "ee3861a8-08cd-44ee-a763-3c85b5e0a881",
-  "prevId": "4c4764d8-ad0e-4ca3-8714-31c57b8ddc0a",
+  "id": "a5030bc0-0245-42df-920d-d17ca1477dc4",
+  "prevId": "90b5cfee-c046-4f18-98b8-0da486ed61cc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3979,6 +3979,320 @@
         "calendars_push_channel_id_check": {
           "name": "calendars_push_channel_id_check",
           "value": "\"calendars\".\"push_channel_id\" <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.focus_sessions": {
+      "name": "focus_sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "focus_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "planned_end_at": {
+          "name": "planned_end_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_ms": {
+          "name": "paused_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "state": {
+          "name": "state",
+          "type": "focus_state",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "focus_outcome",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_step": {
+          "name": "next_step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "continued_from_id": {
+          "name": "continued_from_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "in_window": {
+          "name": "in_window",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "focus_sessions_open_key": {
+          "name": "focus_sessions_open_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"focus_sessions\".\"state\" <> 'ended'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "focus_sessions_tenant_id_item_id_idx": {
+          "name": "focus_sessions_tenant_id_item_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"focus_sessions\".\"item_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "focus_sessions_tenant_id_tenants_id_fk": {
+          "name": "focus_sessions_tenant_id_tenants_id_fk",
+          "tableFrom": "focus_sessions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "focus_sessions_user_fk": {
+          "name": "focus_sessions_user_fk",
+          "tableFrom": "focus_sessions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "focus_sessions_item_fk": {
+          "name": "focus_sessions_item_fk",
+          "tableFrom": "focus_sessions",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "focus_sessions_workspace_fk": {
+          "name": "focus_sessions_workspace_fk",
+          "tableFrom": "focus_sessions",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "focus_sessions_device_fk": {
+          "name": "focus_sessions_device_fk",
+          "tableFrom": "focus_sessions",
+          "tableTo": "devices",
+          "columnsFrom": [
+            "tenant_id",
+            "device_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "focus_sessions_continued_from_fk": {
+          "name": "focus_sessions_continued_from_fk",
+          "tableFrom": "focus_sessions",
+          "tableTo": "focus_sessions",
+          "columnsFrom": [
+            "tenant_id",
+            "continued_from_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "focus_sessions_tenant_id_id_key": {
+          "name": "focus_sessions_tenant_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"focus_sessions\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"focus_sessions\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "focus_sessions_ended_check": {
+          "name": "focus_sessions_ended_check",
+          "value": "(\"focus_sessions\".\"state\" = 'ended') = (\"focus_sessions\".\"ended_at\" IS NOT NULL)"
+        },
+        "focus_sessions_outcome_check": {
+          "name": "focus_sessions_outcome_check",
+          "value": "\"focus_sessions\".\"outcome\" IS NULL OR \"focus_sessions\".\"state\" = 'ended'"
+        },
+        "focus_sessions_ended_at_check": {
+          "name": "focus_sessions_ended_at_check",
+          "value": "\"focus_sessions\".\"ended_at\" >= \"focus_sessions\".\"started_at\""
+        },
+        "focus_sessions_planned_end_at_check": {
+          "name": "focus_sessions_planned_end_at_check",
+          "value": "\"focus_sessions\".\"planned_end_at\" > \"focus_sessions\".\"started_at\""
+        },
+        "focus_sessions_continued_from_check": {
+          "name": "focus_sessions_continued_from_check",
+          "value": "\"focus_sessions\".\"continued_from_id\" <> \"focus_sessions\".\"id\""
+        },
+        "focus_sessions_paused_ms_check": {
+          "name": "focus_sessions_paused_ms_check",
+          "value": "\"focus_sessions\".\"paused_ms\" >= 0"
+        },
+        "focus_sessions_next_step_check": {
+          "name": "focus_sessions_next_step_check",
+          "value": "char_length(\"focus_sessions\".\"next_step\") BETWEEN 1 AND 500"
         }
       },
       "isRLSEnabled": false
@@ -11583,6 +11897,32 @@
       "values": [
         "read",
         "read_write"
+      ]
+    },
+    "public.focus_mode": {
+      "name": "focus_mode",
+      "schema": "public",
+      "values": [
+        "focus",
+        "timer"
+      ]
+    },
+    "public.focus_outcome": {
+      "name": "focus_outcome",
+      "schema": "public",
+      "values": [
+        "done",
+        "partial",
+        "abandoned"
+      ]
+    },
+    "public.focus_state": {
+      "name": "focus_state",
+      "schema": "public",
+      "values": [
+        "active",
+        "paused",
+        "ended"
       ]
     },
     "public.action_source": {

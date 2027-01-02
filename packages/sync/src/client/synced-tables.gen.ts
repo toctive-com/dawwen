@@ -210,6 +210,25 @@ export const SYNCED_TABLES = {
     created_at: 'text',
     updated_at: 'text',
   },
+  focus_sessions: {
+    tenant_id: 'text',
+    user_id: 'text',
+    item_id: 'text',
+    workspace_id: 'text',
+    device_id: 'text',
+    mode: 'text',
+    started_at: 'text',
+    planned_end_at: 'text',
+    ended_at: 'text',
+    paused_ms: 'integer',
+    state: 'text',
+    outcome: 'text',
+    next_step: 'text',
+    continued_from_id: 'text',
+    in_window: 'integer',
+    created_at: 'text',
+    updated_at: 'text',
+  },
   item_field_locks: {
     tenant_id: 'text',
     item_id: 'text',
@@ -526,6 +545,9 @@ export const SYNCED_DECODING = {
   },
   extraction_reviews: {
     edited_payload: 'json',
+    in_window: 'boolean',
+  },
+  focus_sessions: {
     in_window: 'boolean',
   },
   item_occurrence_overrides: {

@@ -37,7 +37,7 @@ import {
 import { touchLastInteraction } from '../interactions.js';
 import type { Job, JobQueue } from '../jobs.js';
 import { createRepo } from './repo.js';
-import { type CommandOrigin, runCommand } from './run.js';
+import { type CommandOrigin, runCommand, runCommands } from './run.js';
 import { serverOwnedColumns } from './server-owned.js';
 
 const [A, B] = [testId(1), testId(2)];
@@ -138,6 +138,40 @@ async function undo(groups: readonly (string | undefined)[]): Promise<string[]> 
       }
     }
     return done;
+  });
+}
+
+/**
+ * Undoes one group as one group, the way an undo step is recorded (02 §5.4): every inverse, the last change first, in
+ * one `runCommands`, so the per-command steps (the merge fixup, aliases) run for each call in turn. Returns the group.
+ */
+async function undoAsOneGroup(group: string | undefined): Promise<string | undefined> {
+  if (!group) throw new Error('No group');
+  return db.withTenant(session, async (tx) => {
+    const changes = await tx
+      .select()
+      .from(action_log)
+      .where(eq(action_log.group_id, group))
+      .orderBy(desc(action_log.seq));
+    const calls = changes.flatMap(({ command: name, entity_type, entity_id, before, after }) => {
+      const inverse = COMMANDS.find((one) => one.name === name)?.invert?.({
+        entity_type,
+        entity_id,
+        before,
+        after,
+      });
+      if (inverse === null) return [];
+      if (!inverse) throw new Error(`${name} has no inverse for ${entity_type}`);
+      return [resolveUpload(inverse, serverOwnedColumns())];
+    });
+    const { groupId } = await runCommands(tx, calls, {
+      session,
+      origin: originOf(session.userId),
+      now: tick(),
+      newId,
+      jobs,
+    });
+    return groupId;
   });
 }
 
@@ -417,6 +451,20 @@ describe('people.merge on the server (T4.4-07)', () => {
       expect.arrayContaining([...before.aliases.map((row) => row.alias_norm)].filter(Boolean)),
     );
     await undo(redone);
+    expect(await snapshot(everyone)).toEqual(before);
+  });
+
+  test('undo and redo each as one group of several commands (runCommands) give the same rows back', async () => {
+    const { into, merged, third } = await given();
+    const everyone = [into, merged, third];
+    const before = await snapshot(everyone);
+    const group = await run(mergePeople, { into, ids: [third, merged] });
+    const undone = await undoAsOneGroup(group);
+    expect(await snapshot(everyone)).toEqual(before);
+    const redone = await undoAsOneGroup(undone);
+    expect(await routing(merged)).toEqual([]);
+    expect(await routing(third)).toEqual([]);
+    await undoAsOneGroup(redone);
     expect(await snapshot(everyone)).toEqual(before);
   });
 
