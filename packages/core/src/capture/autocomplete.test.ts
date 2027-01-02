@@ -5,6 +5,7 @@ import {
   type AutocompleteRows,
   autocompleteEntities,
   buildAutocompleteIndex,
+  queryLetters,
   suggest,
 } from './autocomplete.js';
 
@@ -181,6 +182,53 @@ describe('suggest: tags and workspaces', () => {
     expect(find('المطعم')).toEqual([`${W1}:exact`]);
     expect(find('mat3am')).toEqual([`${W1}:fuzzy`]);
     expect(find('محل')).toEqual([`${W2}:exact`]);
+  });
+
+  test('a spoken article is no part of the name: "el mat3am" and "il nour" with no Franco alias', () => {
+    const index = buildAutocompleteIndex([
+      workspace(W1, 'المطعم'),
+      workspace(W2, 'كافيه النور'),
+      workspace('w-agency', 'الوكالة', ['Digital Agency']),
+    ]);
+    const find = (query: string) =>
+      suggest(index, { kind: 'workspace', query, workspaceId: null }).map(
+        (s) => `${s.entity.id}:${s.tier}`,
+      );
+    expect(find('el mat3am')).toEqual([`${W1}:fuzzy`]);
+    expect(find('El Mat3am')).toEqual([`${W1}:fuzzy`]);
+    expect(find('al mat3am')).toEqual([`${W1}:fuzzy`]);
+    expect(find('il nour')).toEqual([`${W2}:fuzzy`]);
+    expect(find('the digital agency')).toEqual(['w-agency:fuzzy']);
+    // The article alone is no name.
+    expect(find('el')).toEqual([]);
+  });
+
+  test('a sound of the whole name is marked whole and ranks before one that only starts so', () => {
+    const found = suggest(
+      buildAutocompleteIndex([workspace(W2, 'مطعم التجمع'), workspace(W1, 'المطعم')]),
+      { kind: 'workspace', query: 'mat3am', workspaceId: null },
+    );
+    expect(found.map((s) => [s.entity.id, s.tier, s.whole])).toEqual([
+      [W1, 'fuzzy', true],
+      [W2, 'fuzzy', false],
+    ]);
+  });
+
+  test('a spoken article before a person is dropped as well', () => {
+    expect(ids([person('p', 'حسن'), person('q', 'كريم')], 'el 7assan')).toEqual(['p:fuzzy']);
+  });
+
+  test('queryLetters counts the letters that name something, without the article', () => {
+    expect(queryLetters('ال')).toBe(0);
+    expect(queryLetters('الـ')).toBe(0);
+    expect(queryLetters('el')).toBe(0);
+    expect(queryLetters('the')).toBe(0);
+    expect(queryLetters('م')).toBe(1);
+    expect(queryLetters('الم')).toBe(1);
+    expect(queryLetters('el ma')).toBe(2);
+    expect(queryLetters('المطعم')).toBe(4);
+    expect(queryLetters('el mat3am')).toBe(6);
+    expect(queryLetters('كافيه النور')).toBe(10);
   });
 
   test('kinds do not mix', () => {
