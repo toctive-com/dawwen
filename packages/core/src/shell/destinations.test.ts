@@ -25,7 +25,7 @@ const row = (patch: Partial<Destination> & Pick<Destination, 'id' | 'route'>): D
   ...patch,
 });
 
-const M2_ROWS = new Set(['tags', 'project-groups']);
+const M2_ROWS = new Set(['tags', 'project-groups', 'person-merge']);
 
 describe('the route map of this build', () => {
   const all = destinations();
@@ -44,7 +44,7 @@ describe('the route map of this build', () => {
     expect(new Set(all.map((d) => d.route)).size).toBe(all.length);
     for (const d of all) {
       expect(d.owner, d.id).toMatch(/^F\d+\.\d+$/);
-      // The managers of tags and groups are the first M2 rows (T4.2-09); the rest shipped in M1.
+      // The managers of tags and groups (T4.2-09) and the merge of people (T4.4-08) are M2 rows; the rest shipped in M1.
       expect(d.milestone, d.id).toBe(M2_ROWS.has(d.id) ? 'M2' : 'M1');
     }
   });
@@ -92,6 +92,7 @@ describe('the route map of this build', () => {
       person: 'me',
       'person-edit': 'me',
       'person-names': 'me',
+      'person-merge': 'me',
       me: 'me',
       settings: 'me',
       'settings-section': 'me',

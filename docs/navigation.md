@@ -165,6 +165,7 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `person` | `dawwen://people/:personId` | From people (tab me) | — | F4.4 (M1) |
 | `person-edit` | `dawwen://people/:personId/edit` | From person (tab me) | — | F4.4 (M1) |
 | `person-names` | `dawwen://people/:personId/names` | From person (tab me) | — | F4.4 (M1) |
+| `person-merge` | `dawwen://people/:personId/merge` | From person (tab me) | — | F4.4 (M2) |
 | `me` | `dawwen://me` | Tab 5 | — | F4.7 (M1) |
 | `settings` | `dawwen://settings` | أنا → system | footer 1 | F0.9 (M1) |
 | `settings-section` | `dawwen://settings/:section` | From settings (tab me) | — | F0.9 (M1) |
