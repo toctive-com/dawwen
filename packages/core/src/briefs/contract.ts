@@ -8,7 +8,7 @@ import { executeCommand, isSame } from '../commands/execute.js';
 import { SESSION_USER } from '../commands/given.js';
 import type { Json, Repo, Row } from '../commands/repo.js';
 import { markBriefPlayed } from './commands.js';
-import { BRIEF_LISTENED_MAX } from './row.js';
+import { BRIEF_LISTENED_MAX, briefPlayedFloor } from './row.js';
 
 // The shapes of `commands/contract.ts` that this file needs, written out: that file imports this one.
 interface ContractBench {
@@ -50,7 +50,8 @@ const givenBrief = (n: number, date: string): GivenRun => ({
 /** For `brief.markPlayed`: what it must change, given the `now` of the runs. */
 export const briefRuns = (moment: string): Readonly<Record<string, readonly Run[]>> => ({
   'brief.markPlayed': [
-    givenBrief(1, '2026-12-29'),
+    // The day of the runs' moment (2026-12-19 in `commands/contract.ts`), so the moment is after its floor.
+    givenBrief(1, '2026-12-19'),
     {
       name: 'marks it played, with what was heard',
       args: { id: BRIEF(1), listened_ms: 40_000 },
@@ -143,6 +144,31 @@ export const briefCases = (): ContractCase[] => [
       const id = await briefOf(bench, '2026-12-27');
       await run(bench, markBriefPlayed, { id, listened_ms: 0 }, later, moment);
       check(await stateOf(bench, id), { played_at: moment, listened_ms: 0 }, 'the brief');
+    },
+  },
+  {
+    name: "[F5.2] a device whose clock was set back cannot put the play before the brief's day",
+    run: async (bench) => {
+      const id = await briefOf(bench, '2026-12-25');
+      await run(
+        bench,
+        markBriefPlayed,
+        { id, listened_ms: 5_000 },
+        later,
+        '1970-01-01T00:00:00.000Z',
+      );
+      check(
+        await stateOf(bench, id),
+        { played_at: briefPlayedFloor('2026-12-25'), listened_ms: 5_000 },
+        'the brief',
+      );
+      // A real play later that day is not earlier than the floor, so the floor stays.
+      await run(bench, markBriefPlayed, { id, listened_ms: 6_000 }, later, moment);
+      check(
+        await stateOf(bench, id),
+        { played_at: '2026-12-24T00:00:00.000Z', listened_ms: 6_000 },
+        'after',
+      );
     },
   },
   {

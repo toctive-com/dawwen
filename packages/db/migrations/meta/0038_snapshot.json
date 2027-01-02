@@ -1,5 +1,5 @@
 {
-  "id": "817f3f5b-ab0f-48e0-aa6d-dbed53dd1805",
+  "id": "384cc0a7-c5c6-42a9-80a7-58fdcd207e3c",
   "prevId": "a8ba4258-3d5e-42bc-8da7-33ebcf314882",
   "version": "7",
   "dialect": "postgresql",
@@ -1718,6 +1718,10 @@
         "briefs_ready_check": {
           "name": "briefs_ready_check",
           "value": "\"briefs\".\"status\" <> 'ready' OR \"briefs\".\"audio_object_key\" IS NOT NULL"
+        },
+        "briefs_played_at_check": {
+          "name": "briefs_played_at_check",
+          "value": "\"briefs\".\"played_at\" >= (\"briefs\".\"date\" - 1)::timestamp AT TIME ZONE 'UTC'"
         },
         "briefs_audio_object_key_check": {
           "name": "briefs_audio_object_key_check",

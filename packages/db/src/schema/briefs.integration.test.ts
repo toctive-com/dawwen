@@ -128,6 +128,16 @@ describe('[§2.7] the constraints of briefs', () => {
         .values(brief({ played_at: new Date(), listened_ms: BRIEF_LISTENED_MAX + 1 })),
       'briefs_listened_ms_check',
     );
+    // Not before the UTC midnight before its day (`briefPlayedFloor`): a clock set back cannot reach the table.
+    await violates(
+      db
+        .insert(briefs)
+        .values(brief({ date: '2026-12-29', played_at: new Date('2026-12-27T23:59:59.999Z') })),
+      'briefs_played_at_check',
+    );
+    await db
+      .insert(briefs)
+      .values(brief({ date: '2026-12-29', played_at: new Date('2026-12-28T00:00:00.000Z') }));
     await violates(
       db.insert(briefs).values(brief({ duration_ms: -1 })),
       'briefs_duration_ms_check',
@@ -163,10 +173,12 @@ describe('[§2.13] what reaches devices', () => {
     const now = new Date('2027-01-31T03:30:00.000Z');
     const dateOf = (days: number) =>
       new Date(now.getTime() - days * DAY_MS).toISOString().slice(0, 10);
-    const [recent, old] = [fresh(), fresh()];
+    const [recent, edge, old] = [fresh(), fresh(), fresh()];
     const stamp = new Date('2027-01-01T00:00:00.000Z');
     for (const [id, age] of [
+      // The day 30 days back is still in: the window compares the day, not the time of the sweep.
       [recent, 29],
+      [edge, 30],
       [old, 31],
     ] as const) {
       await db
@@ -180,6 +192,7 @@ describe('[§2.13] what reaches devices', () => {
       .where(eq(briefs.tenant_id, B));
     expect(Object.fromEntries(rows.map(({ id, in_window }) => [id, in_window]))).toEqual({
       [recent]: true,
+      [edge]: true,
       [old]: false,
     });
     expect(rows.every(({ updated_at }) => updated_at.getTime() === stamp.getTime())).toBe(true);

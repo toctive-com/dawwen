@@ -8,7 +8,7 @@ import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
 import { resolveUpload } from '../commands/registry.js';
 import { DEVICE_ROWS } from '../sync/rows.js';
 import { BRIEF_COMMANDS, markBriefPlayed } from './commands.js';
-import { BRIEF_LISTENED_MAX, briefHolds } from './row.js';
+import { BRIEF_LISTENED_MAX, briefHolds, briefPlayedFloor } from './row.js';
 import { briefRuns } from './contract.js';
 
 const NOW = '2026-12-29T06:30:00.000Z';
@@ -101,6 +101,13 @@ describe('brief.markPlayed (F5.2 Behavior 6, T5.2-01)', () => {
     await expect(run({ id: mine, listened_ms: 90_000 })).resolves.toEqual([]);
   });
 
+  test('[F5.2] a clock set back to 1970 plays the brief at its floor, the UTC midnight before its day', async () => {
+    const { mine, run, row } = await setUp();
+    expect(briefPlayedFloor('2026-12-29')).toBe('2026-12-28T00:00:00.000Z');
+    await run({ id: mine, listened_ms: 1_000 }, '1970-01-01T00:00:00.000Z');
+    expect(await row(mine)).toMatchObject({ played_at: '2026-12-28T00:00:00.000Z' });
+  });
+
   test("another user's brief is not found, also within the tenant, and nothing changes", async () => {
     const { theirs, run, row } = await setUp();
     await expect(run({ id: theirs, listened_ms: 1 })).rejects.toMatchObject({
@@ -125,6 +132,7 @@ describe('brief.markPlayed (F5.2 Behavior 6, T5.2-01)', () => {
 
   test('the device row holds the CHECKs of the table', () => {
     const row = {
+      date: '2026-12-29',
       status: 'ready',
       audio_object_key: 'tts/x.mp3',
       played_at: null,
@@ -134,6 +142,9 @@ describe('brief.markPlayed (F5.2 Behavior 6, T5.2-01)', () => {
     expect(briefHolds({ ...row, listened_ms: 1 })).toBe(false);
     expect(briefHolds({ ...row, audio_object_key: null })).toBe(false);
     expect(briefHolds({ ...row, status: 'text_only', audio_object_key: null })).toBe(true);
+    const played = { ...row, listened_ms: 1 };
+    expect(briefHolds({ ...played, played_at: '2026-12-28T00:00:00.000Z' })).toBe(true);
+    expect(briefHolds({ ...played, played_at: '2026-12-27T23:59:59.999Z' })).toBe(false);
     expect(
       DEVICE_ROWS.briefs.safeParse({
         id: '01900000-0000-7000-8000-00000000b101',

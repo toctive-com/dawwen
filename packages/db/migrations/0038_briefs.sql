@@ -27,6 +27,7 @@ CREATE TABLE "briefs" (
 	CONSTRAINT "briefs_listened_ms_check" CHECK ("briefs"."listened_ms" BETWEEN 0 AND 3600000),
 	CONSTRAINT "briefs_played_check" CHECK ("briefs"."played_at" IS NOT NULL OR "briefs"."listened_ms" = 0),
 	CONSTRAINT "briefs_ready_check" CHECK ("briefs"."status" <> 'ready' OR "briefs"."audio_object_key" IS NOT NULL),
+	CONSTRAINT "briefs_played_at_check" CHECK ("briefs"."played_at" >= ("briefs"."date" - 1)::timestamp AT TIME ZONE 'UTC'),
 	CONSTRAINT "briefs_audio_object_key_check" CHECK ("briefs"."audio_object_key" <> ''),
 	CONSTRAINT "briefs_script_hash_check" CHECK ("briefs"."script_hash" <> '')
 );

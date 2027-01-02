@@ -75,6 +75,11 @@ export const briefs = pgTable(
       'briefs_ready_check',
       sql`${table.status} <> 'ready' OR ${table.audio_object_key} IS NOT NULL`,
     ),
+    // `briefPlayedFloor` of core: nobody played a brief before the UTC midnight before its day.
+    check(
+      'briefs_played_at_check',
+      sql`${table.played_at} >= (${table.date} - 1)::timestamp AT TIME ZONE 'UTC'`,
+    ),
     check('briefs_audio_object_key_check', sql`${table.audio_object_key} <> ''`),
     check('briefs_script_hash_check', sql`${table.script_hash} <> ''`),
   ],
