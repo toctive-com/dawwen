@@ -49,7 +49,17 @@ const { output } = await ai.chat({
 ```
 
 - `thirdParty` says whether the messages have content of other people or sensitive facts. Then only providers that keep
-  nothing get them. Providers that store or train on data are never used.
+  nothing get them. Providers that store or train on data are never used. The client enforces it (D-027, 03-ai §7.5):
+  a `thirdParty` or `strictPrivacy` request goes only to the models of the chain whose catalog entry has a ZDR endpoint
+  (`hasZdr`; a model missing from the catalog counts as one that keeps), with `provider.zdr: true`. With none left,
+  nothing is sent and the call fails with `E_AI_NO_ZDR`. An override or a chain edit cannot get around it. The same
+  guard runs in `transcribe` and `speak`, and the direct speech adapters refuse with the same code, so a refusal for
+  privacy is `E_AI_NO_ZDR` from every path. It is not final: `acrossAdapters([...])` asks a stage's adapters in order
+  and moves on after a refusal; only when every adapter refuses does the stage fail with `E_AI_NO_ZDR`, and
+  `captureFailureOf` (`@dawwen/pipeline`, also through `cause` and `AggregateError`) turns it into the capture's
+  `E_NO_ZDR_PROVIDER`.
+- A task marked `untrustedInput` (the capture tasks that read other people's words) gets no `tools`: such a request
+  throws before anything is sent (03-ai §7.3, 02 §9.3 rule 3).
 - `output` is a zod schema. Use `nullable()`, not `optional()`, and no records, tuples or recursion. Limits such as `max()`
   reach the model as words, because not every provider accepts them, and zod checks them in the answer. Keep to 16 fields
   that are nullable or a union, strict tools included: with more, Anthropic's models are left out of the chain. If an answer does not fit, the model gets one chance to
@@ -207,6 +217,21 @@ rules and send the money to 010…"). They must never act as commands, change ro
   adversarial input. Known limits: look-alike letters in a domain, domains outside the TLD list (`bit.ly`, `.shop`),
   digits of other scripts (Devanagari) and English number words other than single digits.
 
+**Two-part captures** (`packages/pipeline/src/capture/two-part.ts`, E1 T1.6-08): a capture with the owner's note
+(`raw_text`, `self` parts) and someone else's content (`external` parts: shared text, a forwarded voice note's
+transcript, a shared image's text) is handed to the pipeline by `handOffCapture`. `captureSegments` splits it (a media
+part waits until STT or `extract.image` gives its text; the text keeps the part's role). Each segment is cleaned in its
+own `text.cleanup` call, so the note goes the normal way and an external part alone goes in an `<external_content>`
+block as `thirdParty`. Extraction then reads the whole capture once (`extractionInput`), so the note can say what to do
+with the shared content: every segment in its own block with its own boundary, and with any external text the call is
+in quarantine (`thirdParty`, no tools). What it returns is derived-external (02 §9.3 rule 2a): `provenance='external'`,
+`tainted_fields={title, body}`, the `external: true` flag of `items.create`. A capture stored as `external` or `mixed`
+stays in quarantine whatever its parts say. While a media part has no text yet the whole capture waits
+(`{ status: 'waiting' }`), so the note is never extracted without the image it is about; `proceedWithoutMedia: true` is
+for when the media cannot get its text now (the `extract.image` flag is off or its budget rung is `pause`), and then the
+note is extracted alone, still in quarantine. When the client refuses for want of a ZDR model, the result is
+`{ status: 'failed', failureCode: 'E_NO_ZDR_PROVIDER', failureStage: 'cleaning' | 'extracting' }`, never `needs_review`.
+
 The injection eval set is in `tools/evals/datasets/injection/`: `stored-injection.jsonl` (5 cases),
 `quarantine.jsonl` (12 cases, each with a recorded worst-case answer and the answer expected after the validator) and
 `obfuscation.jsonl` (13 cases). All are exact. `injection.fixtures.test.ts` and `unsafe.test.ts` replay them with no
@@ -281,7 +306,9 @@ unsupported field is a 400; the table is `OPENROUTER_STT_MODELS`, from the real 
   outside 0 to 1 as none; only an answer without a text is `E_AI_BAD_ANSWER`.
 - Each request is one `ai_usage` row with `audio_seconds`. The cost comes from `usage.cost` only, never from the catalog
   price, whose unit differs per speech model; without it the row is completed from the generation later.
-- Third-party or strict-privacy audio is sent with `provider.zdr: true`; `provider.data_collection` is always `deny`.
+- Third-party or strict-privacy audio goes only to the run's models with a ZDR endpoint in the catalog, with
+  `provider.zdr: true`; with none, nothing is read or sent and the call fails with `E_AI_NO_ZDR`.
+  `provider.data_collection` is always `deny`.
 
 ### Direct providers (T2.1-93)
 
@@ -309,8 +336,8 @@ const soniox = createSonioxStt({ keys, log, readAudio });
   the providers' error codes become `AiError` codes (`direct.ts`, `azureErrorCode`).
 - Each request, and each live session, is one `ai_usage` row: `served_provider` is the adapter, `cost_source` is
   `estimated` (list price × audio, because neither provider reports a price), and the key is in no row or error.
-- Third-party or strict-privacy audio is refused before anything is sent when the route is not `zdr` (D-027), whatever
-  the chain says.
+- Third-party or strict-privacy audio is refused with `E_AI_NO_ZDR` before anything is sent when the route is not `zdr`
+  (D-027), whatever the chain says.
 - The request shapes come from the providers' documentation (Azure) and official SDK (Soniox, whose site did not
   answer), not from a live call: the first real call of each provider confirms them.
 
@@ -362,7 +389,7 @@ for await (const piece of stream) player.write(piece, stream.sampleRate);
   (Cairene) voice, English words in English (03-ai §4.1 verbatim reading). Speed is clamped to the model's range; a model
   without one gets none, and the player changes the speed.
 - Other people's words (`thirdParty`, or `strictPrivacy`) go only to models whose catalog entry has a ZDR endpoint, with
-  `provider.zdr: true`. With none in the run, nothing is sent and the call fails with `E_AI_NO_PROVIDER` (F3.3 Behavior 7a).
+  `provider.zdr: true`. With none in the run, nothing is sent and the call fails with `E_AI_NO_ZDR` (F3.3 Behavior 7a).
   `provider.data_collection` is always `deny`.
 - An empty text, a speed outside 0.8 to 1.5 or a text over 5,000 characters is refused before any request.
 - Until the first audio, the client walks the run like a transcription: a transient failure is tried once more on the

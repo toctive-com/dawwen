@@ -20,6 +20,7 @@ import {
   isPrivate,
   MAX_JITTER_MS,
   pause,
+  routableModels,
   timeoutOf,
   toAiError,
   TRANSIENT,
@@ -247,14 +248,20 @@ export function createAiClient(options: ClientOptions): AiClient {
       return { error: second.error, next: second.next + 1, hedged: true };
     };
 
+    // A task that reads other people's words never gets tools (03-ai §7.3): quarantine is enforced here, not trusted to
+    // the caller.
+    if (TASKS[task.key].untrustedInput && request.tools?.length) {
+      throw new Error(`${task.key} reads untrusted input, so it gets no tools`);
+    }
     const strict = request.tools?.filter((tool) => tool.function.strict);
     const unions = countUnions([schema?.schema, strict?.map((tool) => tool.function.parameters)]);
-    let models = task.models.filter((model) => acceptsUnions(model, unions));
-    if (models.length === 0 && task.models.length > 0) {
+    const fitting = task.models.filter((model) => acceptsUnions(model, unions));
+    if (fitting.length === 0 && task.models.length > 0) {
       throw new Error(
         `${task.key}: ${String(unions)} fields have more than one type, over the limit`,
       );
     }
+    let models = routableModels(task, fitting, catalog(), request);
     const hedging = TASKS[task.key].hedge && !request.onText ? options.hedging : undefined;
     hedging?.call(task.key);
     let retried = false;
@@ -446,6 +453,7 @@ export function createAiClient(options: ClientOptions): AiClient {
   const transcribe = createTranscriber({
     fetch,
     headers,
+    catalog,
     record,
     now,
     random,

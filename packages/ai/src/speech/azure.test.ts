@@ -313,8 +313,8 @@ describe('failures', () => {
 describe('what is never sent', () => {
   test('[D-027] third-party audio: the route is not confirmed as zero retention without training', async () => {
     const { transcribe, sent, rows } = setUp([]);
-    await rejected(transcribe({ call: { thirdParty: true } }), 'E_AI_NO_PROVIDER');
-    await rejected(transcribe({ call: { strictPrivacy: true } }), 'E_AI_NO_PROVIDER');
+    await rejected(transcribe({ call: { thirdParty: true } }), 'E_AI_NO_ZDR');
+    await rejected(transcribe({ call: { strictPrivacy: true } }), 'E_AI_NO_ZDR');
     expect(sent).toHaveLength(0);
     expect(rows).toHaveLength(0);
   });
