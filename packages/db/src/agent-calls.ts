@@ -18,6 +18,13 @@ export async function lockAgentWrites(tx: Transaction, tenantId: string, userId:
   );
 }
 
+export interface AgentCallGroup {
+  groupId: string;
+  /** What the call recorded of itself: `tool_call_id`, `turn_id`, `tool_name`, `args_hash`… */
+  sourceRef: Record<string, unknown>;
+  changes: Change[];
+}
+
 /**
  * The group of the agent that a tool call of this user wrote, with its changes in order; undefined when it has not run.
  * The user narrows the search to the `(tenant_id, user_id, created_at)` index; `agent_tool_calls.idempotency_key`
@@ -26,9 +33,9 @@ export async function lockAgentWrites(tx: Transaction, tenantId: string, userId:
 export async function agentCallGroup(
   tx: Transaction,
   { userId, toolCallId }: { userId: string; toolCallId: string },
-): Promise<{ groupId: string; changes: Change[] } | undefined> {
+): Promise<AgentCallGroup | undefined> {
   const [group] = await tx
-    .select({ id: action_groups.id })
+    .select({ id: action_groups.id, source_ref: action_groups.source_ref })
     .from(action_groups)
     .where(
       and(
@@ -51,6 +58,7 @@ export async function agentCallGroup(
     .orderBy(asc(action_log.seq));
   return {
     groupId: group.id,
+    sourceRef: group.source_ref ?? {},
     changes: rows.map((row) => ({
       ...row,
       before: row.before ?? null,

@@ -59,6 +59,7 @@ describe('[F3.2] client and server entries', () => {
       'ESCALATIONS',
       'MODEL_ERROR_CODES',
       'TOOLS',
+      'argsHashOf',
       'defineTool',
       'executeToolCall',
       'idempotencyKeyOf',

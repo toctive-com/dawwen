@@ -32,10 +32,18 @@ export interface TurnPolicy {
   /** The workspace of the conversation, or null when it spans the tenant. */
   workspaceId: string | null;
   /**
-   * The owner approved this very call (the confirm route of F3.4, which checks `agent_tool_calls` first): it runs
-   * without asking again and is not held by the write caps, which stop a runaway model, not the owner.
+   * The owner approved this very call (the confirm route of F3.4, which checks `agent_tool_calls` first), with what its
+   * held outcome showed them. It runs without asking again and is not held by the write caps, which stop a runaway
+   * model, not the owner; but a run that finds a reason the preview did not show is held again (a stale preview).
+   * Null for a call of the model.
    */
-  approved: boolean;
+  approval: Approval | null;
+}
+
+/** What the owner saw on the confirmation card they approved: the held outcome's escalations and locked fields. */
+export interface Approval {
+  escalations: readonly Escalation[];
+  lockedFields: readonly string[];
 }
 
 /** The most the agent writes without the owner (E3 F3.1 Behavior 2, 03-ai §7.2). A write is one action group. */
@@ -115,9 +123,9 @@ export function checkTier(tool: AnyTool, risk: Risk, turn: TurnPolicy): ModelErr
   };
 }
 
-/** Why the call must wait for the owner, known before it runs. */
-export function escalationsBefore(risk: Risk, turn: TurnPolicy): Escalation[] {
-  if (turn.approved || risk === 'read') return [];
+/** Why the call must wait for the owner, known before it runs (whether or not the owner approved it already). */
+export function escalationsBefore(risk: Risk, turn: Pick<TurnPolicy, 'tainted'>): Escalation[] {
+  if (risk === 'read') return [];
   if (risk === 'external') return ['external'];
   if (risk === 'bulk') return turn.tainted ? ['bulk', 'tainted'] : ['bulk'];
   return turn.tainted ? ['tainted'] : [];
@@ -173,6 +181,22 @@ export function lockedFieldsWritten(
     ),
   );
   return [...new Set(written.filter((key) => held.has(key)))];
+}
+
+/**
+ * Whether the run waits for the owner: any reason at all for a call of the model; for an approved call, only a reason
+ * or a locked field that the approved preview did not show.
+ */
+export function mustHold(
+  escalations: readonly Escalation[],
+  lockedFields: readonly string[],
+  approval: Approval | null,
+): boolean {
+  if (approval === null) return escalations.length > 0 || lockedFields.length > 0;
+  return (
+    escalations.some((one) => !approval.escalations.includes(one)) ||
+    lockedFields.some((one) => !approval.lockedFields.includes(one))
+  );
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');

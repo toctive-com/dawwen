@@ -12,6 +12,7 @@ import {
   crossesWorkspaces,
   escalationsBefore,
   lockedFieldsWritten,
+  mustHold,
   parseInput,
   toolOfWireName,
   type TurnPolicy,
@@ -77,7 +78,7 @@ const turn = (patch: Partial<TurnPolicy> = {}): TurnPolicy => ({
   allowed: new Set(tools.names),
   externalRequested: false,
   workspaceId: 'w1',
-  approved: false,
+  approval: null,
   ...patch,
 });
 
@@ -182,9 +183,21 @@ describe('[F3.2] escalations known before running', () => {
     expect(escalationsBefore('bulk', turn({ tainted: true }))).toEqual(['bulk', 'tainted']);
     expect(escalationsBefore('read', turn({ tainted: true }))).toEqual([]);
   });
+});
 
-  test('a call the owner approved runs without asking again', () => {
-    expect(escalationsBefore('bulk', turn({ tainted: true, approved: true }))).toEqual([]);
+describe('[F3.2] holding for the owner', () => {
+  test('a call of the model is held for any reason or locked field', () => {
+    expect(mustHold([], [], null)).toBe(false);
+    expect(mustHold(['bulk'], [], null)).toBe(true);
+    expect(mustHold([], ['i1:priority'], null)).toBe(true);
+  });
+
+  test('an approved call runs for what its preview showed, and is held again for anything more', () => {
+    const approval = { escalations: ['bulk'] as const, lockedFields: ['i1:priority'] };
+    expect(mustHold(['bulk'], ['i1:priority'], approval)).toBe(false);
+    expect(mustHold([], [], approval)).toBe(false);
+    expect(mustHold(['bulk', 'cross_workspace'], [], approval)).toBe(true);
+    expect(mustHold(['bulk', 'locked_field'], ['i1:priority', 'i2:title'], approval)).toBe(true);
   });
 });
 

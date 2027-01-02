@@ -16,6 +16,11 @@ export const MODEL_ERROR_CODES = Object.freeze([
   'not_found',
   /** The command refused the change on the current state (a status the item cannot go to…). */
   'refused',
+  /**
+   * The call's position (conversation, message, index) ran already with another tool or other arguments: nothing runs,
+   * and the stored result of that other call is not given as this one's.
+   */
+  'idempotency_conflict',
   /** The agent wrote as much as it may in this turn or this day (E3 F3.1 Behavior 2, 03-ai §7.2). */
   'write_cap_reached',
 ] as const);

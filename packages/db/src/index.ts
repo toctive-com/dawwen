@@ -12,6 +12,7 @@ export {
 } from './database.js';
 export {
   agentCallGroup,
+  type AgentCallGroup,
   type AgentWrites,
   countAgentWrites,
   itemLocksOf,

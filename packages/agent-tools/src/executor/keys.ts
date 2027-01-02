@@ -27,3 +27,25 @@ export function idempotencyKeyOf({ conversationId, messageId, index }: CallPosit
  */
 export const toolCallIdOf = (tenantId: string, idempotencyKey: string): string =>
   deterministicId(tenantId, 'agent_tool_calls', idempotencyKey);
+
+/** JSON with the keys of every object in order, so the same arguments give the same text whatever their order. */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value)
+      .filter(([, one]) => one !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([key, one]) => `${JSON.stringify(key)}:${stableJson(one)}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * `sha256` of the tool and its validated arguments, as hex. The action group of a call keeps it with the tool name, so
+ * a replay of the key with another tool or other arguments (a retried step that the model wrote differently) is
+ * refused instead of answered with the result of a call it did not make.
+ */
+export const argsHashOf = (toolName: string, input: unknown): string =>
+  createHash('sha256')
+    .update(stableJson([toolName, input]))
+    .digest('hex');

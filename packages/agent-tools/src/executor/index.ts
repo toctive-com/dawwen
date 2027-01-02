@@ -8,10 +8,11 @@ export {
 export {
   AGENT_WRITE_LIMITS,
   type AgentChannel,
+  type Approval,
   type TurnPolicy,
   type WriteLimits,
 } from './gates.js';
-export { type CallPosition, idempotencyKeyOf, toolCallIdOf } from './keys.js';
+export { argsHashOf, type CallPosition, idempotencyKeyOf, toolCallIdOf } from './keys.js';
 export {
   type Escalation,
   ESCALATIONS,

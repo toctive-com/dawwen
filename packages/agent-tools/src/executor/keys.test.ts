@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
-import { idempotencyKeyOf, toolCallIdOf } from './keys.js';
+import { argsHashOf, idempotencyKeyOf, toolCallIdOf } from './keys.js';
 
 const position = { conversationId: 'c1', messageId: 'm1', index: 0 };
 const tenant = '01900000-0000-7000-8000-000000000001';
@@ -37,5 +37,16 @@ describe('[F3.2] the identity of a tool call (02 §5.4)', () => {
   test('a position that is not a call index is a mistake in the code', () => {
     expect(() => idempotencyKeyOf({ ...position, index: -1 })).toThrow(TypeError);
     expect(() => idempotencyKeyOf({ ...position, index: 0.5 })).toThrow(TypeError);
+  });
+});
+
+describe('[F3.2] the hash of a call’s tool and arguments', () => {
+  test('the order of keys does not matter; the tool and every value do', () => {
+    const hash = argsHashOf('items.complete', { item_ids: ['a'], note: 'x' });
+    expect(argsHashOf('items.complete', { note: 'x', item_ids: ['a'] })).toBe(hash);
+    expect(argsHashOf('items.reopen', { item_ids: ['a'], note: 'x' })).not.toBe(hash);
+    expect(argsHashOf('items.complete', { item_ids: ['b'], note: 'x' })).not.toBe(hash);
+    expect(argsHashOf('items.complete', { item_ids: ['a'] })).not.toBe(hash);
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
   });
 });

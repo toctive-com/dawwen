@@ -29,6 +29,7 @@ import { defineTool } from '../define.js';
 import { toolRegistry } from '../registry.js';
 import { bulkAbove, defineToolSchema, type PreviewLocale } from '../schema/index.js';
 import { type ExecutorDependencies, executeToolCall, type TurnContext } from './execute.js';
+import { argsHashOf } from './keys.js';
 import { modelResultOf, type ToolCallOutcome } from './outcome.js';
 
 const { action_groups, action_log, item_field_locks, items, tenants, users } = schema;
@@ -185,7 +186,7 @@ const turnOf = (patch: Partial<TurnContext> = {}): TurnContext => ({
   allowed: new Set(tools.names),
   externalRequested: false,
   workspaceId: w1(),
-  approved: false,
+  approval: null,
   ...patch,
 });
 
@@ -225,6 +226,12 @@ const groupsOf = (toolCallId: string, scope = session) =>
       .then((rows) => rows.filter((row) => row.source_ref?.['tool_call_id'] === toolCallId)),
   );
 
+/** What the owner saw on the card of a held call, as the confirm route passes it back. */
+const approvalOf = (outcome: ToolCallOutcome) => {
+  if (outcome.status !== 'awaiting_confirmation') throw new Error(`not held: ${outcome.status}`);
+  return { escalations: outcome.escalations, lockedFields: outcome.lockedFields };
+};
+
 const executed = (outcome: ToolCallOutcome) => {
   if (outcome.status !== 'executed') throw new Error(`not executed: ${JSON.stringify(outcome)}`);
   return outcome;
@@ -256,6 +263,11 @@ describe('[F3.2] one action group per call', () => {
         tool_call_id: outcome.toolCallId,
         turn_id: turn.turnId,
         conversation_id: conversationId,
+        tool_name: 'items.create',
+        args_hash: argsHashOf('items.create', {
+          workspace_id: w1(),
+          titles: ['اشتري ورق', 'كلّم المورد'],
+        }),
       },
       summary: {
         ar: 'ar:tools.items.create{"count":2}',
@@ -317,6 +329,32 @@ describe('[F3.2-AC4] idempotency', () => {
       tx.select({ id: items.id }).from(items).where(eq(items.title, 'في نفس اللحظة')),
     );
     expect(rows).toHaveLength(1);
+  });
+
+  test('the same position with other arguments or another tool runs nothing and gives no stored result', async () => {
+    const id = await noteOf();
+    const position = { messageId: newId(), index: 0 };
+    const first = executed(
+      await executeToolCall(
+        callOf('items__update', { item_id: id, title: 'الأول' }, position),
+        turnOf(),
+        deps,
+      ),
+    );
+    for (const [name, args] of [
+      ['items__update', { item_id: id, title: 'التاني' }],
+      ['items__set_priority', { item_id: id, priority: 3 }],
+    ] as const) {
+      const other = await executeToolCall(callOf(name, args, position), turnOf(), deps);
+      expect(other).toMatchObject({
+        status: 'rejected',
+        toolCallId: first.toolCallId,
+        error: { code: 'idempotency_conflict' },
+      });
+      expect(modelResultOf(other)).not.toHaveProperty('result');
+    }
+    expect(await itemOf(id)).toMatchObject({ title: 'الأول', priority: null });
+    expect(await groupsOf(first.toolCallId)).toHaveLength(1);
   });
 
   test('another position is another call', async () => {
@@ -424,7 +462,7 @@ describe('[F3.2] write caps', () => {
       status: 'rejected',
       error: { code: 'write_cap_reached', message: expect.stringMatching(/in a day/) as unknown },
     });
-    executed(await create('وافقت عليه', turn({ approved: true })));
+    executed(await create('وافقت عليه', turn({ approval: { escalations: [], lockedFields: [] } })));
   });
 });
 
@@ -450,7 +488,9 @@ describe('[F3.2] asking the owner instead of writing', () => {
     expect(await itemOf(id)).toMatchObject({ priority: 2 });
     expect(await groupsOf(held.toolCallId)).toEqual([]);
 
-    const approved = executed(await executeToolCall(call, turnOf({ approved: true }), deps));
+    const approved = executed(
+      await executeToolCall(call, turnOf({ approval: approvalOf(held) }), deps),
+    );
     expect(approved.actionGroupId).toBeDefined();
     expect(await itemOf(id)).toMatchObject({ priority: 1 });
   });
@@ -494,14 +534,68 @@ describe('[F3.2] asking the owner instead of writing', () => {
   test('[F3.2-AC2] six items are bulk: confirmation first, nothing changes until approved', async () => {
     const titles = ['١', '٢', '٣', '٤', '٥', '٦'].map((n) => `بند ${n}`);
     const call = callOf('items__create', { workspace_id: w1(), titles });
-    expect(await executeToolCall(call, turnOf(), deps)).toMatchObject({
+    const held = await executeToolCall(call, turnOf(), deps);
+    expect(held).toMatchObject({
       status: 'awaiting_confirmation',
       risk: 'bulk',
       escalations: ['bulk'],
+      lockedFields: [],
     });
     expect(await itemsTitled('بند ١')).toBe(0);
-    executed(await executeToolCall(call, turnOf({ approved: true }), deps));
+    executed(await executeToolCall(call, turnOf({ approval: approvalOf(held) }), deps));
     expect(await itemsTitled('بند ٦')).toBe(1);
+  });
+
+  test('a call held before running still shows the locked fields and workspaces its run would write', async () => {
+    const id = await noteOf(session, w1(), 2);
+    const held = await executeToolCall(
+      callOf('items__set_priority', { item_id: id, priority: 1 }),
+      turnOf({ tainted: true }),
+      deps,
+    );
+    expect(held).toMatchObject({
+      status: 'awaiting_confirmation',
+      escalations: ['tainted', 'locked_field'],
+      lockedFields: [`${id}:priority`],
+    });
+    const titles = ['١', '٢', '٣', '٤', '٥', '٦'].map((n) => `مطعم ${n}`);
+    expect(
+      await executeToolCall(
+        callOf('items__create', { workspace_id: w2(), titles }),
+        turnOf(),
+        deps,
+      ),
+    ).toMatchObject({
+      status: 'awaiting_confirmation',
+      risk: 'bulk',
+      escalations: ['bulk', 'cross_workspace'],
+    });
+    // The dry run was rolled back.
+    expect(await itemOf(id)).toMatchObject({ priority: 2 });
+    expect(await itemsTitled('مطعم ١')).toBe(0);
+  });
+
+  test('an approved call that would write more than its preview showed is held again (stale preview)', async () => {
+    const id = await noteOf(session, w1(), 2);
+    const unlock = (unlocked_at: Date | null) =>
+      db.withTenant(session, (tx) =>
+        tx.update(item_field_locks).set({ unlocked_at }).where(eq(item_field_locks.item_id, id)),
+      );
+    await unlock(now);
+    const call = callOf('items__set_priority', { item_id: id, priority: 1 });
+    const held = await executeToolCall(call, turnOf({ tainted: true }), deps);
+    expect(held).toMatchObject({ escalations: ['tainted'], lockedFields: [] });
+    // The owner locks the priority again before approving the card, which did not mention it.
+    await unlock(null);
+    const again = await executeToolCall(call, turnOf({ approval: approvalOf(held) }), deps);
+    expect(again).toMatchObject({
+      status: 'awaiting_confirmation',
+      escalations: ['tainted', 'locked_field'],
+      lockedFields: [`${id}:priority`],
+    });
+    expect(await itemOf(id)).toMatchObject({ priority: 2 });
+    executed(await executeToolCall(call, turnOf({ approval: approvalOf(again) }), deps));
+    expect(await itemOf(id)).toMatchObject({ priority: 1 });
   });
 
   test('[F3.2-AC3a] in a tainted turn a write waits for the owner', async () => {

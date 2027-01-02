@@ -15,7 +15,14 @@
 // Not here yet: handle resolution (`I12` → uuid, T3.2-20) runs before step 2 once it lands; the `agent_tool_calls` row
 // and the stored result are the runner's (T3.1-17, T3.4-02), which persists this outcome; the unique
 // `agent_tool_call_executions` row that makes concurrent confirmations exactly-once is T3.2-17. Until then a replay is
-// found by the action group's `source_ref.tool_call_id`, under a per-user advisory lock.
+// found by the action group's `source_ref.tool_call_id`, under a per-user advisory lock, and must have the same
+// `tool_name` and `args_hash`.
+//
+// Known limit until `agent_tool_calls` exists (T3.1-17, T3.2-17): only a call that changed something leaves a trace (its
+// group). A call that changed nothing, failed, or was held runs again when its position is retried: completing a done
+// item changes nothing, and if the owner reopens it before the retry, the retry completes it again. An empty action
+// group would be an undo step that undoes nothing in the owner's activity log, so no marker is written; the
+// `agent_tool_calls` row of the runner, with its stored result, closes the gap.
 import {
   CommandError,
   type Change,
@@ -47,13 +54,14 @@ import {
   crossesWorkspaces,
   escalationsBefore,
   lockedFieldsWritten,
+  mustHold,
   parseInput,
   toolOfWireName,
   type TurnPolicy,
   workspacesOf,
   type WriteLimits,
 } from './gates.js';
-import { type CallPosition, idempotencyKeyOf, toolCallIdOf } from './keys.js';
+import { argsHashOf, type CallPosition, idempotencyKeyOf, toolCallIdOf } from './keys.js';
 import type { Escalation, ModelError, ToolCallOutcome } from './outcome.js';
 
 /** One tool call as the model made it. */
@@ -178,8 +186,21 @@ async function runWrite(
   // stay true until this transaction ends.
   await lockAgentWrites(tx, session.tenantId, session.userId);
 
+  const argsHash = argsHashOf(tool.name, input);
   const previous = await agentCallGroup(tx, { userId: session.userId, toolCallId });
   if (previous) {
+    const { tool_name: ranTool, args_hash: ranArgs } = previous.sourceRef;
+    if (ranTool !== tool.name || ranArgs !== argsHash) {
+      return {
+        ...id,
+        status: 'rejected',
+        error: {
+          code: 'idempotency_conflict',
+          message: 'This call position already ran with another tool or other arguments.',
+          hint: 'Nothing was run. Read the current state and make a new call.',
+        },
+      };
+    }
     return {
       ...id,
       status: 'executed',
@@ -195,7 +216,7 @@ async function runWrite(
     ar: tool.describe(input, deps.preview('ar')),
     en: tool.describe(input, deps.preview('en')),
   };
-  const hold = (escalations: readonly Escalation[], lockedFields: readonly string[] = []) =>
+  const hold = (escalations: readonly Escalation[], lockedFields: readonly string[]) =>
     ({
       ...id,
       status: 'awaiting_confirmation',
@@ -206,11 +227,11 @@ async function runWrite(
       preview,
     }) as const;
 
+  const { approval } = turn;
   const known = escalationsBefore(risk, turn);
-  if (known.length > 0) return hold(known);
-
   const now = deps.now();
-  if (!turn.approved) {
+  // A call that will be held is not stopped by the caps: the owner decides it, and an approved call is the owner's.
+  if (approval === null && known.length === 0) {
     const limits = deps.limits ?? AGENT_WRITE_LIMITS;
     const writes = await countAgentWrites(tx, {
       userId: session.userId,
@@ -229,6 +250,9 @@ async function runWrite(
       newId: deps.newId,
     })
     .map((args: unknown) => ({ command: tool.command, args }));
+  // The commands always run in a savepoint, also for a call held before running (a dry run, always rolled back): the
+  // changes show what the preview must tell the owner (locked fields, other workspaces), and an approved call is
+  // checked again against what its preview showed.
   try {
     const run = await tx.transaction(async (savepoint) => {
       const done = await runCommands(savepoint, calls, {
@@ -236,18 +260,26 @@ async function runWrite(
         origin: {
           source: 'agent',
           actor: agentActor(turn),
-          ref: { tool_call_id: toolCallId, turn_id: turn.turnId, conversation_id: conversationId },
+          ref: {
+            tool_call_id: toolCallId,
+            turn_id: turn.turnId,
+            conversation_id: conversationId,
+            tool_name: tool.name,
+            args_hash: argsHash,
+          },
           summary: preview,
         },
         now,
         newId: deps.newId,
         jobs: deps.jobs,
       });
-      if (!turn.approved) {
-        const found = await escalationsAfter(savepoint, done.changes, turn);
-        if (found.escalations.length > 0) {
-          throw new HoldForOwner(found.escalations, found.lockedFields);
-        }
+      const found = await escalationsAfter(savepoint, done.changes, turn);
+      // A card held again shows what the owner approved as well as what is new.
+      const escalations = [
+        ...new Set([...known, ...(approval?.escalations ?? []), ...found.escalations]),
+      ];
+      if (mustHold(escalations, found.lockedFields, approval)) {
+        throw new HoldForOwner(escalations, found.lockedFields);
       }
       return done;
     });
