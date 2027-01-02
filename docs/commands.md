@@ -235,6 +235,30 @@ Rules for `run`:
   `played_at` (the `issuedAt` of the device that played it) and the furthest `listened_ms` (at most
   `BRIEF_LISTENED_MAX`, an hour), so two devices that play the same brief agree in whatever order their uploads arrive.
   Another user's brief is `E_NOT_FOUND`, also in the same tenant. It has no undo.
+- The timer commands (`packages/core/src/focus/commands.ts`, F5.7 focus sessions and F6.5 timers, T5.7-02) all run
+  offline: `timer.start {id, mode, item_id | workspace_id, minutes | null, next_step?}`, `timer.pause {id}`,
+  `timer.resume {id}`, `timer.stop {id, outcome: done | partial, note?}`, `timer.continue {id, new_id}` (move the
+  session to this device, «أكمله هنا؟»), `timer.extend {id, minutes}` («كمّل 15 دقيقة»), `timer.setNextStep {id,
+  next_step}` and `timer.expire {id}` (the app sends it when it opens with a session running). Their moments are the
+  command's `issuedAt`, never an argument, and the session's device is `CommandContext.deviceId`, from the device's
+  credential on the server; a run with no device is `E_INVALID_ARGS device_id`, so a server-side caller (agent tools)
+  passes `RunOptions.deviceId`. The pure state machine and clock are `focus/machine.ts`: a second pause or resume
+  changes nothing, an ended session refuses every step (`E_STATUS_TRANSITION`), a pause, resume or move dated more than
+  2 minutes (`FOCUS_STALE_MS`, the skew of two clocks) before the session's last transition is stale and changes
+  nothing, and within it, like a stop or an edit, happens at that transition. A stop is never dropped. Every pause and the end insert the active stretch before it as a `time_entries` row (`source` `focus`, or
+  `manual` for a timer), with the id `deterministicId(tenant, 'time_entries', session, stretch start)`; `paused_at`
+  holds the running pause and a resume adds it to `paused_ms`. `timer.start` ends the open session at its start in the
+  same action group; when the open one started after the new one was issued (two devices offline), the new one is
+  logged up to that start and ends there instead. A new session never starts before the latest `ended_at` among the
+  owner's sessions, so logged time never overlaps, and a span left empty logs nothing. A step that finds its session
+  forgotten (more than 2 h past the later of its planned end and the last interaction, or open-ended across the
+  `day_rollover` of the last interaction's day) only ends it as `abandoned`, at that moment, logged with confidence
+  0.5. A `timer.stop` after that grace still ends it with the given outcome and note, at that same moment, with
+  confidence 0.5; whether a step is overdue is judged at its `issuedAt`.
+  Ending another device's session, an auto-end, a moved start and a stale step call `context.reconcile()`, so the
+  server answers `reconciled` (§3.4 rule 4). `timer.stop` appends its note to the item's body (or keeps it on the entry
+  of a timer on a workspace) and does not complete the item: the end dialog sends `items.complete` with it. None has an
+  undo.
 - This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
   on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
   entities only for groups whose changes each have their own inverse, such as the items filed from one capture.

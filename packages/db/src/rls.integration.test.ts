@@ -96,6 +96,8 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   // A made-up account has no secret, which only a disconnected one may lack.
   calendar_accounts: () => ({ status: 'disconnected' }),
   security_alerts: () => ({ events: '1', repeats: '0' }),
+  // A span ends after it starts.
+  time_entries: () => ({ started_at: '2026-01-01T09:00:00Z', ended_at: '2026-01-01T10:00:00Z' }),
   // Failures and costs are part of the calls.
   ai_usage_rollups: () => ({
     calls: '2',

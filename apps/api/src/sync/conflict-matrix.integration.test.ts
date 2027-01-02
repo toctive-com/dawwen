@@ -35,10 +35,12 @@ const {
   action_groups,
   action_log,
   briefs,
+  focus_sessions,
   items,
   notifications,
   reminders,
   sync_commands,
+  time_entries,
   user_settings,
   workspaces,
 } = schema;
@@ -80,7 +82,7 @@ afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 beforeEach(async () => {
   await stack.owner.execute(
-    sql`TRUNCATE calendar_links, calendar_events, calendars, corrections, sync_commands, action_log, action_groups, memory_facts, entity_aliases, capture_requests, captures, notification_deliveries, notifications, scheduled_runs, reminders, item_tags, item_people, item_postponements, item_field_locks, item_occurrence_overrides, focus_sessions, items, tags, projects, project_groups, person_workspaces, calendar_overrides, ai_usage_rollups, workspaces`,
+    sql`TRUNCATE calendar_links, calendar_events, calendars, corrections, sync_commands, action_log, action_groups, memory_facts, entity_aliases, capture_requests, captures, notification_deliveries, notifications, scheduled_runs, reminders, item_tags, item_people, item_postponements, item_field_locks, item_occurrence_overrides, time_entries, focus_sessions, items, tags, projects, project_groups, person_workspaces, calendar_overrides, ai_usage_rollups, workspaces`,
   );
   await stack.owner.execute(
     sql`UPDATE user_settings SET numerals = 'latn', theme = 'system', location_city = NULL, time_prefs = '{}'::jsonb`,
@@ -512,8 +514,86 @@ describe('rule 4: invariants run on the current state of the server', () => {
     ]);
   });
 
+  test('[§3.4-4] [F6.5-AC2] `reconciled` by a command’s own semantics: `timer.start` on two devices leaves one open session and logs the other', async () => {
+    const workspace = await sharedWorkspace();
+    const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+    const start = (id: string) => ({ id, mode: 'focus', workspace_id: workspace, minutes: 90 });
+    // Both offline: the phone started 60 minutes ago, the laptop 50. The laptop syncs first.
+    const [early, late] = [phone.newId(), laptop.newId()];
+    const phoneStart = phone.issue('timer.start', start(early), { issued_at: minutesAgo(60) });
+    const laptopStart = laptop.issue('timer.start', start(late), { issued_at: minutesAgo(50) });
+    expect(await laptop.sync()).toEqual([applied(laptopStart.id)]);
+    // The later start keeps running; the phone's session ends where it began, and the phone learns it.
+    expect(await phone.sync()).toEqual([{ ...applied(phoneStart.id), status: 'reconciled' }]);
+    const sessions = () =>
+      stack.owner
+        .select({
+          id: focus_sessions.id,
+          state: focus_sessions.state,
+          started_at: focus_sessions.started_at,
+          ended_at: focus_sessions.ended_at,
+        })
+        .from(focus_sessions)
+        .orderBy(asc(focus_sessions.started_at));
+    const entries = () =>
+      stack.owner
+        .select({
+          focus_session_id: time_entries.focus_session_id,
+          started_at: time_entries.started_at,
+          ended_at: time_entries.ended_at,
+        })
+        .from(time_entries)
+        .orderBy(asc(time_entries.started_at));
+    expect(await sessions()).toEqual([
+      {
+        id: early,
+        state: 'ended',
+        started_at: new Date(phoneStart.issued_at),
+        ended_at: new Date(laptopStart.issued_at),
+      },
+      { id: late, state: 'active', started_at: new Date(laptopStart.issued_at), ended_at: null },
+    ]);
+    expect(await entries()).toEqual([
+      {
+        focus_session_id: early,
+        started_at: new Date(phoneStart.issued_at),
+        ended_at: new Date(laptopStart.issued_at),
+      },
+    ]);
+    // Online now, the phone starts again: the laptop's session ends at that start, in the same action group.
+    const next = phone.newId();
+    const restart = phone.issue('timer.start', start(next), { issued_at: minutesAgo(20) });
+    expect(await phone.sync()).toEqual([{ ...applied(restart.id), status: 'reconciled' }]);
+    expect((await sessions()).map(({ id, state }) => [id, state])).toEqual([
+      [early, 'ended'],
+      [late, 'ended'],
+      [next, 'active'],
+    ]);
+    const [, laptopTime] = await entries();
+    expect(laptopTime).toEqual({
+      focus_session_id: late,
+      started_at: new Date(laptopStart.issued_at),
+      ended_at: new Date(restart.issued_at),
+    });
+    const [outcome] = await stack.owner
+      .select({ group: sync_commands.action_group_id })
+      .from(sync_commands)
+      .where(eq(sync_commands.id, restart.id));
+    const logged = await stack.owner
+      .select({ entity_type: action_log.entity_type, entity_id: action_log.entity_id })
+      .from(action_log)
+      .where(eq(action_log.group_id, outcome?.group ?? ''))
+      .orderBy(asc(action_log.seq));
+    expect(logged.map(({ entity_type }) => entity_type)).toEqual([
+      'time_entries',
+      'focus_sessions',
+      'focus_sessions',
+    ]);
+    expect(logged.map(({ entity_id }) => entity_id).slice(1)).toEqual([late, next]);
+  });
+
   test.todo(
-    '[§3.4-4] `reconciled` by a command’s own semantics: `timer.start` on two devices ends the other open session (needs `focus_sessions` and `timer.start`, F5.x, M2), `capacity.set_share` clamps and raises a conflict (F6.2, M3)',
+    '[§3.4-4] `reconciled` by a command’s own semantics: `capacity.set_share` clamps and raises a conflict (F6.2, M3)',
   );
   test.todo(
     '[§3.4-4] a `sync_rejected` notification only when user-visible data was lost (needs notifications, T3.7-14)',

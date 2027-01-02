@@ -35,6 +35,7 @@ import {
   ATTACKER_OCCURRENCE,
   ATTACKER_OVERRIDE,
   ATTACKER_BRIEF,
+  ATTACKER_SESSION,
   ATTACKER_CAPTURE,
   ATTACKER_NOTIFICATION,
   ATTACKER_PERSON,
@@ -54,6 +55,7 @@ import {
   VICTIM_ITEM,
   VICTIM_LOCK,
   VICTIM_BRIEF,
+  VICTIM_SESSION,
   VICTIM_CAPTURE,
   VICTIM_NOTIFICATION,
   VICTIM_OCCURRENCE,
@@ -80,7 +82,9 @@ const {
   action_groups,
   briefs,
   captures,
+  devices,
   entity_aliases,
+  focus_sessions,
   item_field_locks,
   item_occurrence_overrides,
   item_people,
@@ -94,6 +98,7 @@ const {
   reminders,
   sync_commands,
   tags,
+  time_entries,
   workspaces,
 } = schema;
 
@@ -254,6 +259,64 @@ async function insertBrief(tenant: string, user: string, id: string): Promise<vo
   });
 }
 
+/** An open 50-minute focus session of the user on the task, started a minute ago on one of the user's devices. */
+async function insertSession(
+  tenant: string,
+  user: string,
+  item: string,
+  workspace: string,
+  id: string,
+) {
+  const [device] = await stack.owner
+    .select({ id: devices.id })
+    .from(devices)
+    .where(eq(devices.tenant_id, tenant))
+    .limit(1);
+  const started = new Date(Date.now() - 60_000);
+  await stack.owner.insert(focus_sessions).values({
+    id,
+    tenant_id: tenant,
+    user_id: user,
+    item_id: item,
+    workspace_id: workspace,
+    device_id: device?.id ?? '',
+    mode: 'focus',
+    started_at: started,
+    planned_end_at: new Date(started.getTime() + 50 * 60_000),
+  });
+}
+
+/**
+ * Makes the attacker's session the open one again, started a minute ago without logged time, before each timer command:
+ * the one before may have ended it. The sessions that earlier commands made go, with their time: a mutation of
+ * `timer.start` may have made one with an id that the next command's mutations name (the nil UUID), already ended.
+ * Before `timer.start` no session is open, so that the valid start ends none of another device (which is `reconciled`).
+ */
+async function reopenAttackerSession(name: string): Promise<void> {
+  await stack.owner.delete(time_entries).where(eq(time_entries.tenant_id, B.tenant));
+  await stack.owner
+    .delete(focus_sessions)
+    .where(and(eq(focus_sessions.tenant_id, B.tenant), ne(focus_sessions.id, ATTACKER_SESSION)));
+  await stack.owner
+    .update(focus_sessions)
+    .set({ state: 'ended', ended_at: new Date(), paused_at: null })
+    .where(eq(focus_sessions.id, ATTACKER_SESSION));
+  if (name === 'timer.start') return;
+  const started = new Date(Date.now() - 60_000);
+  await stack.owner
+    .update(focus_sessions)
+    .set({
+      state: 'active',
+      started_at: started,
+      planned_end_at: new Date(started.getTime() + 50 * 60_000),
+      ended_at: null,
+      outcome: null,
+      paused_at: null,
+      paused_ms: 0,
+    })
+    .where(eq(focus_sessions.id, ATTACKER_SESSION));
+}
+
 /** A sent notification of the user, as the notification commands need it. */
 async function insertNotification(tenant: string, user: string, id: string): Promise<void> {
   await stack.owner.insert(notifications).values({
@@ -353,6 +416,8 @@ beforeAll(async () => {
   await insertNotification(B.tenant, B.user, ATTACKER_NOTIFICATION);
   await insertBrief(A.tenant, A.user, VICTIM_BRIEF);
   await insertBrief(B.tenant, B.user, ATTACKER_BRIEF);
+  await insertSession(A.tenant, A.user, VICTIM_ITEM, testId(150), VICTIM_SESSION);
+  await insertSession(B.tenant, B.user, ATTACKER_ITEM, ATTACKER_WORKSPACE, ATTACKER_SESSION);
   await insertReminder(A.tenant, VICTIM_ITEM, VICTIM_REMINDER);
   await insertReminder(B.tenant, ATTACKER_ITEM, ATTACKER_REMINDER);
   // In another role than on the task it merges into, so that items.merge inserts a link of its own.
@@ -672,6 +737,7 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
     shared = attacker;
     const session = await signIn(B, 'web');
     attacker = new Device(stack.app, { tenant: B.tenant, user: B.user }, session, 'web-3');
+    if (name.startsWith('timer.')) await reopenAttackerSession(name);
   });
   afterAll(async () => {
     attacker = shared;

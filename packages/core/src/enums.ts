@@ -244,6 +244,13 @@ export type FocusState = z.infer<typeof focusStateSchema>;
 export const focusOutcomeSchema = z.enum(['done', 'partial', 'abandoned']);
 export type FocusOutcome = z.infer<typeof focusOutcomeSchema>;
 /**
+ * Where a span of `time_entries` comes from (02 §2.7, E6 F6.5 Behavior 1): a timer or a retroactive log (`manual`), a
+ * focus session (`focus`, F5.7), a calendar event (`calendar`, F4.6) or the inference job (`inferred`). On overlap the
+ * earlier one wins (F6.5 Behavior 5).
+ */
+export const timeEntrySourceSchema = z.enum(['manual', 'focus', 'inferred', 'calendar']);
+export type TimeEntrySource = z.infer<typeof timeEntrySourceSchema>;
+/**
  * What a scheduled run starts (02 §7.2). One value per owner, added with its job: `reminder` (F4.3, rule_id = the
  * reminder); `nudge` (F3.7, rule_id = the `nudge_rules` row, `payload.kind` its kind); the briefs, plans and reviews
  * add theirs (F5.1, F5.2, F6.1).

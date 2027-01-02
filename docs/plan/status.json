@@ -1159,6 +1159,16 @@
       "status": "done",
       "updated": "2027-01-02"
     },
+    "T5.7-02": {
+      "status": "done",
+      "updated": "2027-01-02",
+      "note": "For T5.7-07: the timer commands need the device that runs them (CommandContext.deviceId); a run with none is refused with E_INVALID_ARGS device_id. The agent-tools executor (packages/agent-tools/src/executor/execute.ts, runCommands) passes no RunOptions.deviceId today, so the agent's focus tools must pass one. For the owner: an open-ended session forgotten overnight with no interaction after its start logs 0 minutes, by design (F5.7 edge cases: time is logged up to the last interaction)."
+    },
+    "T6.5-01": {
+      "status": "doing",
+      "updated": "2027-01-02",
+      "note": "Pulled forward by T5.7-02 (migration 0041): time_entries with the immutable columns, set-once confirmed_at and deleted_at (insert-only trigger), calendar_link_id (tenant FK to calendar_links, server-owned, ON DELETE SET NULL (calendar_link_id): a deleted link leaves the time and empties only the link, the one change the trigger allows), focus_session_id, voids_entry_id, ended_at NOT NULL, RLS, registry, sync stream and export entry. Open: plan_entry_id, because plan_entries does not exist on main yet; the migration that adds it comes with F6.5 once that table exists."
+    },
     "T7.2-01": {
       "status": "doing",
       "updated": "2026-12-31",

@@ -36,6 +36,16 @@ export interface CommandContext<T extends Touches = Touches> {
    * command wrote it (`capture_requests.command_id`) is the same on both. Undefined where no envelope exists (tests).
    */
   commandId: string | undefined;
+  /**
+   * The device that issued the command, from its credential on the server and from the device itself when it runs there:
+   * never from the arguments. Undefined where no device acts (a job, tests without one).
+   */
+  deviceId: string | undefined;
+  /**
+   * Says that the command adapted what it was asked to the current state by its own declared semantics, such as
+   * `timer.start` ending the open session of another device (§3.4 rule 4). The server then answers `reconciled`.
+   */
+  reconcile: () => void;
   get: (table: string, id: string) => Promise<Row | undefined>;
   /** Like `get`, for a row that the command changes or bases a decision on. */
   lock: (table: string, id: string) => Promise<Row | undefined>;

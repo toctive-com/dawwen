@@ -86,6 +86,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // Devices write sessions through the focus and timer commands; the worker auto-ends forgotten ones (F5.7). The sweep
   // moves `in_window`.
   focus_sessions: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
+  // Insert-only (§3.4 rule 7, trigger of migration 0041): the commands add spans and set `confirmed_at`/`deleted_at` once;
+  // the sweep moves `in_window` and the retention job purges tombstoned rows.
+  time_entries: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // The worker writes briefs, and `brief.markPlayed` what was heard (F5.2). The sweep moves `in_window`, and
   // `retention.apply` empties the script at 90 days (§9.4.1).
   briefs: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },

@@ -221,6 +221,7 @@ export const SYNCED_TABLES = {
     planned_end_at: 'text',
     ended_at: 'text',
     paused_ms: 'integer',
+    paused_at: 'text',
     state: 'text',
     outcome: 'text',
     next_step: 'text',
@@ -451,6 +452,25 @@ export const SYNCED_TABLES = {
     created_at: 'text',
     updated_at: 'text',
   },
+  time_entries: {
+    tenant_id: 'text',
+    user_id: 'text',
+    workspace_id: 'text',
+    item_id: 'text',
+    calendar_link_id: 'text',
+    focus_session_id: 'text',
+    started_at: 'text',
+    ended_at: 'text',
+    source: 'text',
+    confidence: 'real',
+    note: 'text',
+    confirmed_at: 'text',
+    voids_entry_id: 'text',
+    in_window: 'integer',
+    deleted_at: 'text',
+    created_at: 'text',
+    updated_at: 'text',
+  },
   user_settings: {
     tenant_id: 'text',
     user_id: 'text',
@@ -590,6 +610,9 @@ export const SYNCED_DECODING = {
   },
   tags: {
     created_by: 'json',
+  },
+  time_entries: {
+    in_window: 'boolean',
   },
   user_settings: {
     religious_features_enabled: 'boolean',

@@ -39,6 +39,8 @@ export interface RunOptions {
   /** The `issued_at` of an uploaded command (`CommandContext.issuedAt`). */
   issuedAt?: Date | undefined;
   newId: () => string;
+  /** The device that issued the command (`CommandContext.deviceId`), from its credential. */
+  deviceId?: string | undefined;
   /**
    * For commands whose effects send jobs in the transaction, such as `capture.create` (effects.ts), and for those that
    * add an interaction with a person (interactions.ts) or move the owner's nudge runs (nudge-clock.ts).
@@ -57,6 +59,8 @@ export interface CommandsRun {
   changes: Change[];
   /** Undefined when nothing changed: an empty group would be an undo step that undoes nothing. */
   groupId: string | undefined;
+  /** A command adapted itself to the current state (§3.4 rule 4): the outcome of an upload is `reconciled`. */
+  reconciled: boolean;
 }
 
 /**
@@ -95,10 +99,11 @@ async function runAndRecord(
   tx: Transaction,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each call has its own command
   calls: readonly CommandCall<any, any>[],
-  { session, origin, now, issuedAt, newId, jobs }: RunOptions,
+  { session, origin, now, issuedAt, newId, jobs, deviceId }: RunOptions,
 ): Promise<CommandsRun> {
   const repo = createRepo(tx, session.tenantId, origin.actor, session.userId);
   const logged: { change: Change; command: string }[] = [];
+  let reconciled = false;
   for (const { command, args } of calls) {
     // An uploaded command has its envelope's id; a command the server runs for itself gets one.
     const commandId =
@@ -111,6 +116,10 @@ async function runAndRecord(
       now,
       issuedAt,
       commandId,
+      deviceId,
+      onReconcile: () => {
+        reconciled = true;
+      },
     });
     if (changes.length === 0) continue;
     // Server-owned state and jobs that follow the change (§3.4 rule 12, §3.5), in the same transaction.
@@ -139,7 +148,7 @@ async function runAndRecord(
     await fixup?.();
     logged.push(...changes.map((change) => ({ change, command: command.name })));
   }
-  if (logged.length === 0) return { changes: [], groupId: undefined };
+  if (logged.length === 0) return { changes: [], groupId: undefined, reconciled };
 
   const group = newId();
   const owner = { tenant_id: session.tenantId, user_id: session.userId };
@@ -163,5 +172,5 @@ async function runAndRecord(
       at: now,
     })),
   );
-  return { changes: logged.map(({ change }) => change), groupId: group };
+  return { changes: logged.map(({ change }) => change), groupId: group, reconciled };
 }

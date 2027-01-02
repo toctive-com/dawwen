@@ -175,7 +175,7 @@ test('several commands are one thing that happened: one group, their changes in 
         [{ command: updateSettings, args: { group: 'general', patch: { theme: 'dark' } } }],
         { session, origin, now, newId },
       ),
-    ).toEqual({ changes: [], groupId: undefined });
+    ).toEqual({ changes: [], groupId: undefined, reconciled: false });
   });
 });
 

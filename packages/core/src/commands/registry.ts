@@ -2,6 +2,7 @@
 import { ALIAS_COMMANDS } from '../alias-commands.js';
 import { BRIEF_COMMANDS } from '../briefs/commands.js';
 import { CAPTURE_COMMANDS } from '../capture/commands.js';
+import { FOCUS_COMMANDS } from '../focus/commands.js';
 import { ITEM_COMMANDS } from '../items/commands.js';
 import { ITEM_CREATE_COMMANDS } from '../items/create.js';
 import { POSTPONE_COMMANDS } from '../items/postpone.js';
@@ -55,6 +56,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   ...REMINDER_COMMANDS,
   ...MEMORY_COMMANDS,
   ...BRIEF_COMMANDS,
+  ...FOCUS_COMMANDS,
 ];
 
 /**
