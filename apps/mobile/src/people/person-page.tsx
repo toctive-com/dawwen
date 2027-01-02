@@ -164,6 +164,15 @@ function Header({
           }}
           testID="person-names"
         />
+        <Button
+          kind="secondary"
+          icon="merge"
+          label={t('people.merge')}
+          onPress={() => {
+            router.push(`/people/${person.id}/merge`);
+          }}
+          testID="person-merge"
+        />
       </View>
       {businesses.length > 0 && (
         <View style={styles.block} testID="person-businesses">

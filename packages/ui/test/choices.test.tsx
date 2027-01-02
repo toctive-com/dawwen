@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
+  ChoiceCards,
   Menu,
   type MenuItem,
   MenuPanel,
@@ -78,6 +79,72 @@ test.each([
   key('a');
   fireEvent.keyDown(document.activeElement!, { key: 'Home', altKey: true });
   expect(chosen()).toBe('Month');
+});
+
+const CARDS = [
+  { value: 'a', label: 'الاسم: حسن', children: <Text isContent>حسن</Text> },
+  { value: 'b', label: 'الاسم: حسن المخزن', children: <Text isContent>حسن المخزن</Text> },
+] as const;
+type Card = (typeof CARDS)[number]['value'];
+
+/** `initial` null: no card chosen yet. */
+function Cards({ initial = 'a' }: { initial?: Card | null }) {
+  const [value, setValue] = useState<Card | undefined>(initial ?? undefined);
+  return (
+    <ChoiceCards
+      label="الاسم"
+      cards={CARDS}
+      value={value}
+      onChange={(next) => {
+        onChange(next);
+        setValue(next);
+      }}
+    />
+  );
+}
+const card = (name: string) => screen.getByRole('radio', { name });
+
+test('choice cards: a radiogroup whose cards say their label, the chosen one with a check; a press chooses', () => {
+  onChange.mockClear();
+  show(<Cards />);
+  expect(screen.getByRole('radiogroup', { name: 'الاسم' })).toBeDefined();
+  expect(card('الاسم: حسن').getAttribute('aria-checked')).toBe('true');
+  expect(card('الاسم: حسن المخزن').getAttribute('aria-checked')).toBe('false');
+  // The check is drawn only in the chosen card: the colour of the edge is not the only signal.
+  expect(card('الاسم: حسن').querySelector('svg')).not.toBeNull();
+  expect(card('الاسم: حسن المخزن').querySelector('svg')).toBeNull();
+  fireEvent.click(card('الاسم: حسن المخزن'));
+  fireEvent.click(card('الاسم: حسن المخزن'));
+  expect(card('الاسم: حسن المخزن').getAttribute('aria-checked')).toBe('true');
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['ltr', 'ArrowRight', 'ArrowLeft'],
+  ['rtl', 'ArrowLeft', 'ArrowRight'],
+] as const)(
+  'choice cards: Tab stops at the chosen card, and arrows move and choose as they look (%s)',
+  (direction, next, previous) => {
+    onChange.mockClear();
+    show(<Cards />, direction);
+    expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual([0, -1]);
+    card('الاسم: حسن').focus();
+    key(next);
+    expect(document.activeElement).toBe(card('الاسم: حسن المخزن'));
+    expect(card('الاسم: حسن المخزن').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual([-1, 0]);
+    key(previous);
+    expect(card('الاسم: حسن').getAttribute('aria-checked')).toBe('true');
+    key('End');
+    expect(card('الاسم: حسن المخزن').getAttribute('aria-checked')).toBe('true');
+    expect(onChange.mock.calls.map(([value]) => value as string)).toEqual(['b', 'a', 'b']);
+  },
+);
+
+test('choice cards with none chosen: Tab stops at the first card', () => {
+  show(<Cards initial={null} />);
+  expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual([0, -1]);
+  expect(screen.queryByRole('radio', { checked: true })).toBeNull();
 });
 
 test('a tab names the part of the page that it shows', () => {

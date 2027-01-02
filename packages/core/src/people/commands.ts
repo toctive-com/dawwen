@@ -113,6 +113,34 @@ async function live(context: CommandContext, table: string, id: string, field = 
   return row;
 }
 
+/** People that one merge takes at once: the duplicates of one person that a screen or the agent shows together. */
+export const PEOPLE_MERGE_MAX = 10;
+
+/**
+ * `if_people_live` of the link steps of an undo of `people.merge` that a device sends one by one (`mergeUndo` of
+ * merge.ts): the people that the merge took in. The step changes something only while all of them are live again. Their
+ * `people.unmerge` goes first, so when the server refuses it (a later merge took one of them in, `E_PERSON_MERGED`, or
+ * one was erased), the links stay as the merge left them instead of half of the undo going through.
+ */
+const ifPeopleLiveSchema = z.array(idSchema).min(1).max(PEOPLE_MERGE_MAX).optional();
+
+/**
+ * Locks the people in the order of their ids, as every person command does, and says whether those of
+ * `if_people_live` are all live. Returns the locked rows by id, for the command's own person among them.
+ */
+async function lockPeople(
+  context: CommandContext,
+  ids: readonly string[],
+  ifPeopleLive: readonly string[] = [],
+): Promise<{ rows: Map<string, Row | undefined>; isAllowed: boolean }> {
+  const rows = new Map<string, Row | undefined>();
+  for (const id of [...new Set([...ids, ...ifPeopleLive])].sort()) {
+    rows.set(id, await context.lock('people', id));
+  }
+  const isAllowed = ifPeopleLive.every((id) => rows.get(id)?.['deleted_at'] === null);
+  return { rows, isAllowed };
+}
+
 /** Rows in the order of their ids: the device and the server write, and the undo takes back, the same order. */
 async function sorted(
   context: CommandContext,
@@ -265,9 +293,14 @@ export const removePersonItemLinks = defineCommand({
   name: 'people.removeItemLinks',
   v: 1,
   clientCallable: true,
-  args: z.strictObject({ link_ids: z.array(idSchema).min(1).max(LINKS_MAX) }),
+  args: z.strictObject({
+    link_ids: z.array(idSchema).min(1).max(LINKS_MAX),
+    /** A step of the undo of a merge: nothing changes unless these people are live again (`ifPeopleLiveSchema`). */
+    if_people_live: ifPeopleLiveSchema,
+  }),
   touches: { item_people: ['deleted_at'] },
-  run: async (context, { link_ids }) => {
+  run: async (context, { link_ids, if_people_live }) => {
+    if (if_people_live && !(await lockPeople(context, [], if_people_live)).isAllowed) return;
     for (const linkId of [...new Set(link_ids)].sort()) {
       const link = await context.lock('item_people', linkId);
       if (link && link['deleted_at'] === null) {
@@ -287,16 +320,21 @@ export const relinkPersonItem = defineCommand({
   name: 'people.relinkItem',
   v: 1,
   clientCallable: true,
-  args: z.strictObject({ link_id: idSchema }),
+  args: z.strictObject({
+    link_id: idSchema,
+    /** A step of the undo of a merge: nothing changes unless these people are live again (`ifPeopleLiveSchema`). */
+    if_people_live: ifPeopleLiveSchema,
+  }),
   touches: { item_people: ['deleted_at'] },
-  run: async (context, { link_id }) => {
+  run: async (context, { link_id, if_people_live }) => {
     const found = await context.get('item_people', link_id);
     if (!found) throw new CommandError('E_NOT_FOUND', ['link_id']);
-    // Person, item, then link: a concurrent delete of the person or of the item is waited for, not read past.
-    const person = await context.lock('people', idIn(found, 'person_id'));
+    // People, item, then link: a concurrent delete of the person or of the item is waited for, not read past.
+    const personId = idIn(found, 'person_id');
+    const { rows, isAllowed } = await lockPeople(context, [personId], if_people_live);
     const item = await context.lock('items', idIn(found, 'item_id'));
     await context.lock('item_people', link_id);
-    if (person?.['deleted_at'] !== null || !item) return;
+    if (!isAllowed || rows.get(personId)?.['deleted_at'] !== null || !item) return;
     await context.update('item_people', link_id, { deleted_at: null });
   },
   invert: ({ entity_id }): Inverse => inverse(removePersonItemLinks, { link_ids: [entity_id] }),
@@ -313,7 +351,12 @@ const workspaceLinkSchema = z.union([
     /** "مدير الفرع". Missing: a new link has none, a live one keeps its own. NULL clears it. */
     role_title: roleTitleSchema.nullable().optional(),
   }),
-  z.strictObject({ link_id: idSchema, role_title: roleTitleSchema.nullable().optional() }),
+  z.strictObject({
+    link_id: idSchema,
+    role_title: roleTitleSchema.nullable().optional(),
+    /** A step of the undo of a merge: nothing changes unless these people are live again (`ifPeopleLiveSchema`). */
+    if_people_live: ifPeopleLiveSchema,
+  }),
 ]);
 type WorkspaceLinkArgs = z.output<typeof workspaceLinkSchema>;
 
@@ -355,10 +398,14 @@ export const linkPersonWorkspace = defineCommand({
       // since leaves the link removed, so that the rest of the undo still goes through (02 §5.4).
       const found = await context.get('person_workspaces', args.link_id);
       if (!found) throw new CommandError('E_NOT_FOUND', ['link_id']);
-      const person = await context.lock('people', idIn(found, 'person_id'));
+      const personId = idIn(found, 'person_id');
+      const { rows, isAllowed } = await lockPeople(context, [personId], args.if_people_live);
       const workspace = await context.lock('workspaces', idIn(found, 'workspace_id'));
       await context.lock('person_workspaces', args.link_id);
-      if (person?.['deleted_at'] !== null || workspace?.['deleted_at'] !== null) return;
+      const person = rows.get(personId);
+      if (!isAllowed || person?.['deleted_at'] !== null || workspace?.['deleted_at'] !== null) {
+        return;
+      }
       await context.update('person_workspaces', args.link_id, { deleted_at: null, ...role });
       return;
     }
@@ -376,6 +423,9 @@ export const unlinkPersonWorkspace = defineCommand({
   args: workspaceLinkSchema,
   touches: { person_workspaces: ['role_title', 'deleted_at'] },
   run: async (context, args: WorkspaceLinkArgs) => {
+    if ('link_id' in args && args.if_people_live) {
+      if (!(await lockPeople(context, [], args.if_people_live)).isAllowed) return;
+    }
     const id =
       'link_id' in args
         ? args.link_id

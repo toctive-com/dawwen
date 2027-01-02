@@ -3,7 +3,7 @@
 // §2.1). A new `clientCallable` command fails `security/command-fuzz.integration.test.ts` until it has an entry here.
 // How to write one: docs/sync.md, "Add a command that runs offline".
 import { randomBytes } from 'node:crypto';
-import { createIdGenerator, type Json } from '@dawwen/core';
+import { createIdGenerator, type Json, personWorkspaceId } from '@dawwen/core';
 import type { World } from './fuzz.js';
 
 /** A workspace of the attacker's tenant, which the fuzz makes first, for the commands that change one. */
@@ -36,6 +36,9 @@ export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
 /** A second person of the attacker, on the task with a due date, that `people.merge` merges into the first (T4.4-07). */
 export const ATTACKER_MERGED_PERSON = '01900000-0000-7000-8000-00000000f174';
 export const ATTACKER_MERGED_PERSON_ITEM_LINK = '01900000-0000-7000-8000-00000000f175';
+/** A third person of the attacker that goes by the same merge, so that the undo brings two back in one unmerge. */
+export const ATTACKER_MERGED_PERSON_2 = '01900000-0000-7000-8000-00000000f176';
+export const ATTACKER_MERGED_PERSON_2_ITEM_LINK = '01900000-0000-7000-8000-00000000f177';
 /** A recording of the attacker whose audio never arrived, and a capture of the victim (T1.2-07). */
 export const ATTACKER_CAPTURE = '01900000-0000-7000-8000-00000000f190';
 export const VICTIM_CAPTURE = '01900000-0000-7000-8000-00000000f191';
@@ -97,6 +100,9 @@ const victimWorkspace = (world: World) => world.victimIds[0] ?? '';
  * which the deeply nested arguments of the fuzz overflow before they are sent.
  */
 const newId = createIdGenerator({ now: Date.now, randomBytes: (size) => randomBytes(size) });
+/** The id of a person's workspace link, as a flat string, for the same reason as `newId` (the id is built in pieces). */
+const workspaceLinkId = (tenant: string, person: string, workspace: string) =>
+  Buffer.from(personWorkspaceId(tenant, person, workspace)).toString();
 
 export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'settings.update': {
@@ -476,13 +482,15 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
     valid: () => ({ id: ATTACKER_PERSON }),
     attack: () => ({ id: VICTIM_PERSON }),
   },
+  // With `if_people_live`, as a step of the undo of a merge that a device sends (T4.4-08): the attacker's person is
+  // live, so the step is applied; the victim's person in it is as unknown as a random one, and the step changes nothing.
   'people.removeItemLinks': {
-    valid: () => ({ link_ids: [ATTACKER_PERSON_LINK] }),
-    attack: () => ({ link_ids: [VICTIM_PERSON_LINK] }),
+    valid: () => ({ link_ids: [ATTACKER_PERSON_LINK], if_people_live: [ATTACKER_PERSON] }),
+    attack: () => ({ link_ids: [VICTIM_PERSON_LINK], if_people_live: [VICTIM_PERSON] }),
   },
   'people.relinkItem': {
-    valid: () => ({ link_id: ATTACKER_PERSON_LINK }),
-    attack: () => ({ link_id: VICTIM_PERSON_LINK }),
+    valid: () => ({ link_id: ATTACKER_PERSON_LINK, if_people_live: [ATTACKER_PERSON] }),
+    attack: () => ({ link_id: VICTIM_PERSON_LINK, if_people_live: [VICTIM_PERSON] }),
   },
   'people.linkWorkspace': {
     valid: () => ({
@@ -492,16 +500,25 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
     }),
     attack: (world) => ({ person_id: VICTIM_PERSON, workspace_id: victimWorkspace(world) }),
   },
+  // By the link's own id, as the undo names it, with `if_people_live` (T4.4-08); `people.linkWorkspace` above fuzzes
+  // the arguments by the pair, which the two share.
   'people.unlinkWorkspace': {
-    valid: () => ({ person_id: ATTACKER_PERSON, workspace_id: ATTACKER_WORKSPACE }),
-    attack: (world) => ({ person_id: VICTIM_PERSON, workspace_id: victimWorkspace(world) }),
+    valid: (world) => ({
+      link_id: workspaceLinkId(world.attacker.tenant, ATTACKER_PERSON, ATTACKER_WORKSPACE),
+      if_people_live: [ATTACKER_PERSON],
+    }),
+    attack: (world) => ({
+      link_id: workspaceLinkId(world.victim.tenant, VICTIM_PERSON, victimWorkspace(world)),
+      if_people_live: [VICTIM_PERSON],
+    }),
   },
-  // The merge of the second person into the first, its undo and its redo (F4.4 Behavior 6, T4.4-07), in the order of
-  // the registry: each valid step applied from what the steps before it leave.
+  // The merge of the second and third people into the first, its undo and its redo (F4.4 Behavior 6, T4.4-07), in the
+  // order of the registry: each valid step applied from what the steps before it leave. The undo is the one that a
+  // device sends (T4.4-08): both people back in one unmerge, with the fields of the person that stayed.
   'people.merge': {
     valid: () => ({
       into: ATTACKER_PERSON,
-      ids: [ATTACKER_MERGED_PERSON],
+      ids: [ATTACKER_MERGED_PERSON, ATTACKER_MERGED_PERSON_2],
       patch: { notes: 'fuzz merged' },
     }),
     attack: () => ({ into: ATTACKER_PERSON, ids: [VICTIM_PERSON] }),
@@ -512,8 +529,17 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
     },
   },
   'people.unmerge': {
-    valid: () => ({ id: ATTACKER_MERGED_PERSON }),
-    attack: () => ({ id: VICTIM_PERSON }),
+    valid: () => ({
+      id: ATTACKER_MERGED_PERSON,
+      others: [ATTACKER_MERGED_PERSON_2],
+      restore_into: { id: ATTACKER_PERSON, patch: { notes: 'fuzz unmerged' } },
+    }),
+    // The variants put the victim's ids in every other slot too.
+    attack: () => ({
+      id: VICTIM_PERSON,
+      others: [ATTACKER_MERGED_PERSON_2],
+      restore_into: { id: ATTACKER_PERSON, patch: { notes: 'fuzz attack' } },
+    }),
   },
   'people.remerge': {
     valid: () => ({ id: ATTACKER_MERGED_PERSON }),

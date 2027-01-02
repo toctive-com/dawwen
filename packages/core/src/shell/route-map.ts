@@ -218,6 +218,20 @@ registerDestination({
 });
 
 registerDestination({
+  id: 'person-merge',
+  route: '/people/:personId/merge',
+  title_key: 'shell.person_merge',
+  owner: 'F4.4',
+  milestone: 'M2',
+  phoneEntry: { kind: 'inside', parent: 'person' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.person_missing',
+    primary_action: { label_key: 'shell.all_people', route: '/people' },
+  },
+});
+
+registerDestination({
   id: 'me',
   route: '/me',
   title_key: 'shell.me',

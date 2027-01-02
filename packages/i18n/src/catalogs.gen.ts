@@ -597,12 +597,39 @@ export interface Messages {
   "people.field_phone": undefined;
   "people.field_relationship": undefined;
   "people.field_role": { "business": string };
+  "people.field_wa_id": undefined;
   "people.filter_business": undefined;
   "people.filter_relationship": undefined;
   "people.filter_waiting": undefined;
   "people.filters": undefined;
   "people.gone": undefined;
   "people.loading": undefined;
+  "people.merge": undefined;
+  "people.merge_businesses": { "count": number };
+  "people.merge_confirm_message": { "from": string; "into": string };
+  "people.merge_confirm_title": { "from": string; "into": string };
+  "people.merge_empty": undefined;
+  "people.merge_facts": { "count": number };
+  "people.merge_failed": undefined;
+  "people.merge_fields": undefined;
+  "people.merge_fields_hint": undefined;
+  "people.merge_goes": { "name": string };
+  "people.merge_items": { "count": number };
+  "people.merge_items_shared": { "count": number };
+  "people.merge_keep": undefined;
+  "people.merge_keep_hint": undefined;
+  "people.merge_moves": { "name": string };
+  "people.merge_names": { "count": number };
+  "people.merge_nobody": undefined;
+  "people.merge_option": { "field": string; "value": string };
+  "people.merge_other": undefined;
+  "people.merge_pick": { "name": string };
+  "people.merge_pick_list": undefined;
+  "people.merge_same": undefined;
+  "people.merge_stays": undefined;
+  "people.merge_undo_failed": undefined;
+  "people.merge_undone": undefined;
+  "people.merged": { "from": string; "into": string };
   "people.names": undefined;
   "people.names_none": undefined;
   "people.names_old": undefined;
@@ -635,6 +662,7 @@ export interface Messages {
   "people.section_notes": undefined;
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
+  "people.undo": undefined;
   "people.waiting_count": { "count": number };
   "people.whatsapp": undefined;
   "people.whatsapp_unavailable": undefined;
@@ -937,6 +965,7 @@ export interface Messages {
   "shell.people_empty": undefined;
   "shell.person": undefined;
   "shell.person_edit": undefined;
+  "shell.person_merge": undefined;
   "shell.person_missing": undefined;
   "shell.person_names": undefined;
   "shell.portfolio": undefined;
@@ -1860,12 +1889,39 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.field_phone": "رقم التليفون",
     "people.field_relationship": "العلاقة",
     "people.field_role": "الوظيفة في «{business}»",
+    "people.field_wa_id": "واتساب",
     "people.filter_business": "حسب الشغل",
     "people.filter_relationship": "حسب العلاقة",
     "people.filter_waiting": "في الانتظار",
     "people.filters": "الفلاتر",
     "people.gone": "الشخص ده اتمسح من جهاز تاني.",
     "people.loading": "الناس بيتحمّلوا…",
+    "people.merge": "دمج",
+    "people.merge_businesses": "{count, plural, zero {مفيش أنشطة جديدة} one {نشاط جديد واحد} two {نشاطين جداد} few {# أنشطة جديدة} many {# نشاط جديد} other {# نشاط جديد}}",
+    "people.merge_confirm_message": "كل حاجات «{from}» وأسماؤه هتتنقل لـ«{into}» بالبيانات اللي اتختارت، و«{from}» هيتشال من الناس.",
+    "people.merge_confirm_title": "دمج «{from}» في «{into}»؟",
+    "people.merge_empty": "فاضي",
+    "people.merge_facts": "{count, plural, zero {مفيش معلومات} one {معلومة واحدة} two {معلومتين} few {# معلومات} many {# معلومة} other {# معلومة}}",
+    "people.merge_failed": "الدمج ماتمّش، ومفيش حاجة اتغيرت.",
+    "people.merge_fields": "البيانات المختلفة",
+    "people.merge_fields_hint": "القيمة المختارة هي اللي هتفضل للشخص.",
+    "people.merge_goes": "«{name}» هيتشال من الناس، والتراجع بيرجّع كل حاجة زي ما كانت.",
+    "people.merge_items": "{count, plural, zero {مفيش حاجات مربوطة} one {حاجة واحدة مربوطة} two {حاجتين مربوطين} few {# حاجات مربوطة} many {# حاجة مربوطة} other {# حاجة مربوطة}}",
+    "people.merge_items_shared": "{count, plural, zero {ولا حاجة منهم على الاتنين.} one {منهم حاجة واحدة على الاتنين أصلًا.} two {منهم حاجتين على الاتنين أصلًا.} few {منهم # حاجات على الاتنين أصلًا.} many {منهم # حاجة على الاتنين أصلًا.} other {منهم # حاجة على الاتنين أصلًا.}}",
+    "people.merge_keep": "مين اللي يفضل",
+    "people.merge_keep_hint": "حاجات التاني وأسماؤه وأنشطته هتتنقل للي هيفضل.",
+    "people.merge_moves": "اللي هيتنقل لـ«{name}»",
+    "people.merge_names": "{count, plural, zero {مفيش أسماء جديدة} one {اسم جديد واحد} two {اسمين جداد} few {# أسماء جديدة} many {# اسم جديد} other {# اسم جديد}}",
+    "people.merge_nobody": "مفيش حد تاني في الناس يتدمج معاه.",
+    "people.merge_option": "{field}: {value}",
+    "people.merge_other": "اختيار شخص تاني",
+    "people.merge_pick": "مين نفس الشخص «{name}»؟",
+    "people.merge_pick_list": "الناس اللي ينفع الدمج معاهم",
+    "people.merge_same": "البيانات واحدة، مفيش حاجة تتختار.",
+    "people.merge_stays": "هيفضل",
+    "people.merge_undo_failed": "التراجع عن الدمج ماتمّش.",
+    "people.merge_undone": "الدمج اترجع",
+    "people.merged": "«{from}» اتدمج في «{into}»",
     "people.names": "الأسماء",
     "people.names_none": "مفيش أسماء تانية لسه.",
     "people.names_old": "اسم قديم",
@@ -1898,6 +1954,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_notes": "ملاحظات",
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
+    "people.undo": "تراجع",
     "people.waiting_count": "في الانتظار: {count, number}",
     "people.whatsapp": "WhatsApp",
     "people.whatsapp_unavailable": "WhatsApp مش بيفتح على الجهاز ده.",
@@ -2200,6 +2257,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.people_empty": "{gender, select, m {لسه مفيش ناس هنا — ضيف أول حد بتشتغل معاه} f {لسه مفيش ناس هنا — ضيفي أول حد بتشتغلي معاه} other {لسه مفيش ناس هنا. أول شخص يتضاف هيظهر هنا.}}",
     "shell.person": "شخص",
     "shell.person_edit": "تعديل شخص",
+    "shell.person_merge": "دمج شخصين",
     "shell.person_missing": "الشخص ده مش موجود.",
     "shell.person_names": "الأسماء والألقاب",
     "shell.portfolio": "كل الشركات",
@@ -3121,12 +3179,39 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.field_phone": "Phone number",
     "people.field_relationship": "Relationship",
     "people.field_role": "Role at “{business}”",
+    "people.field_wa_id": "WhatsApp",
     "people.filter_business": "By business",
     "people.filter_relationship": "By relationship",
     "people.filter_waiting": "Waiting on them",
     "people.filters": "Filters",
     "people.gone": "This person was deleted on another device.",
     "people.loading": "Loading people…",
+    "people.merge": "Merge",
+    "people.merge_businesses": "{count, plural, one {# new business} other {# new businesses}}",
+    "people.merge_confirm_message": "Everything of “{from}” and their names move to “{into}”, with the chosen fields, and “{from}” is removed from People.",
+    "people.merge_confirm_title": "Merge “{from}” into “{into}”?",
+    "people.merge_empty": "Empty",
+    "people.merge_facts": "{count, plural, one {# fact} other {# facts}}",
+    "people.merge_failed": "The merge did not go through, and nothing changed.",
+    "people.merge_fields": "Fields that differ",
+    "people.merge_fields_hint": "The chosen value is the one the person keeps.",
+    "people.merge_goes": "“{name}” is removed from People; undo puts everything back as it was.",
+    "people.merge_items": "{count, plural, one {# linked item} other {# linked items}}",
+    "people.merge_items_shared": "{count, plural, one {# of them is on both already.} other {# of them are on both already.}}",
+    "people.merge_keep": "Who stays",
+    "people.merge_keep_hint": "The other one’s items, names and businesses move to the one who stays.",
+    "people.merge_moves": "What moves to “{name}”",
+    "people.merge_names": "{count, plural, one {# new name} other {# new names}}",
+    "people.merge_nobody": "There is nobody else in People to merge with.",
+    "people.merge_option": "{field}: {value}",
+    "people.merge_other": "Choose someone else",
+    "people.merge_pick": "Who is the same person as “{name}”?",
+    "people.merge_pick_list": "People to merge with",
+    "people.merge_same": "Their fields are the same: nothing to choose.",
+    "people.merge_stays": "Stays",
+    "people.merge_undo_failed": "The merge could not be undone.",
+    "people.merge_undone": "Merge undone",
+    "people.merged": "“{from}” merged into “{into}”",
     "people.names": "Names",
     "people.names_none": "No other names yet.",
     "people.names_old": "Old name",
@@ -3159,6 +3244,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_notes": "Notes",
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
+    "people.undo": "Undo",
     "people.waiting_count": "Waiting: {count, number}",
     "people.whatsapp": "WhatsApp",
     "people.whatsapp_unavailable": "WhatsApp does not open on this device.",
@@ -3461,6 +3547,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.people_empty": "No people here yet — add the first person you work with.",
     "shell.person": "Person",
     "shell.person_edit": "Edit person",
+    "shell.person_merge": "Merge two people",
     "shell.person_missing": "This person is not here.",
     "shell.person_names": "Names and nicknames",
     "shell.portfolio": "All businesses",
