@@ -9,6 +9,8 @@ import type { TestInstance } from 'test-renderer';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/client';
 import { startSync } from '../src/sync/start';
 import { personSections, registerPersonSection, SectionFrame } from '../src/people/sections';
+// The person page registers the Facts section (T4.4-15) when it loads; the slot test reads the list before that.
+import '../src/people/facts-section';
 import { items, SIGNED_IN } from './secure-store';
 import { createFakeClient, type FakeState } from './sync-client';
 
@@ -343,6 +345,7 @@ describe.each(LANGUAGES)('in %s', (language) => {
       'section-assigned',
       'section-mentioned',
       'section-notes',
+      'section-facts',
     ]);
   });
 
@@ -403,7 +406,7 @@ describe('section slots', () => {
         </SectionFrame>
       );
     }
-    registerPersonSection({ id: 'facts-test', order: 70, Component: Facts });
+    registerPersonSection({ id: 'facts-test', order: 65, Component: Facts });
     expect(personSections().map((section) => section.id)).toEqual([
       'waiting',
       'owed',
@@ -411,6 +414,7 @@ describe('section slots', () => {
       'mentioned',
       'notes',
       'facts-test',
+      'facts',
     ]);
     expect(() => registerPersonSection({ id: 'facts-test', order: 80, Component: Facts })).toThrow(
       /twice/,

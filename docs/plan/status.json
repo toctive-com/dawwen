@@ -1024,6 +1024,11 @@
       "updated": "2026-12-29",
       "note": "Built and tested: the person editor (create, edit of changed fields only, businesses with roles, soft delete with a confirmation; offline through the T4.4-03 commands), Egyptian phone parsing with the invalid number kept in the notes and an inline error (AC 2), Call (tel:) and WhatsApp (https://wa.me/) on the person page through Linking with a message when no app takes the link, the names screen (names from the person's own name apart from the other names), ar/en, and a deleted person with no page, editor or names screen. Open: adding and removing other names on the names screen. people.addAlias/removeAlias are online-only and no route for online commands (POST /v1/commands, 02 §4.1) exists, so useAliasWriter() in apps/mobile/src/people/alias-writer.ts returns nothing and the screen says the controls are coming; the screen and its add/remove flow are tested with a stand-in writer."
     },
+    "T4.4-15": {
+      "status": "doing",
+      "updated": "2027-01-02",
+      "note": "Built and tested: the Facts section of the person page (apps/mobile/src/people/facts-section.tsx, slot 70): accepted facts with edit and delete (confirm dialog), F3.6 suggestions with accept/dismiss, a labelled sensitive group read from the server, and «ضيف معلومة حساسة» stored only after a confirm tap (D-090); ar/en, RTL, accessible labels; the one suggestion filter suggestableFacts()/isSensitiveFactText() in packages/core/src/memory/sensitivity.ts (layer 1 lexicon of F3.6 Behavior 4a, shared with the F3.6 writer T3.6-07, AC 8 tests in core, db and mobile); online-only commands memory.accept/reject/edit/forget in core with Postgres tests. Open: no route for online commands (POST /v1/commands, 02 §4.1) and no read of sensitive facts for the UI exist, so useFactWriter() in apps/mobile/src/people/fact-writer.ts returns nothing and the section says its controls are coming (tested with a stand-in writer, E2E covers the synced view); memory.addSensitive (T3.6-03) is not built: it needs the note item of 02 §2.6 as source_item_id, whose text would then sync and reach AI context, which the plan must settle first."
+    },
     "T4.5-01": {
       "status": "doing",
       "updated": "2026-12-29",
