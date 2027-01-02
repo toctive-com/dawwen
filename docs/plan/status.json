@@ -1143,7 +1143,8 @@
     },
     "T5.7-02": {
       "status": "done",
-      "updated": "2027-01-02"
+      "updated": "2027-01-02",
+      "note": "For T5.7-07: the timer commands need the device that runs them (CommandContext.deviceId); a run with none is refused with E_INVALID_ARGS device_id. The agent-tools executor (packages/agent-tools/src/executor/execute.ts, runCommands) passes no RunOptions.deviceId today, so the agent's focus tools must pass one. For the owner: an open-ended session forgotten overnight with no interaction after its start logs 0 minutes, by design (F5.7 edge cases: time is logged up to the last interaction)."
     },
     "T6.5-01": {
       "status": "doing",

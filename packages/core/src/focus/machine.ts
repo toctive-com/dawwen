@@ -128,11 +128,14 @@ export interface AutoEnd {
 
 /**
  * Whether a focus session is forgotten at `at`, and how it ends (F5.7 edge cases):
- * - a session more than 2 h past its planned end ends at the planned end, and logs up to there;
- * - an open-ended one still running when the owner's day rolls over (`day_rollover`, default Fajr) ends at the last
- *   interaction with it, and logs up to there, at the rollover at the latest.
- * Both are `abandoned`, with the confidence of a guess. A timer (`mode='timer'`) has the rules of F6.5 instead, and a
- * session that ended has nothing to end. `lastInteraction` is the latest moment the owner touched the session.
+ * - a session more than 2 h past the later of its planned end and the last interaction ends at that moment, and logs
+ *   up to there;
+ * - an open-ended one still running when the owner's day of the last interaction rolls over (`day_rollover`, default
+ *   Fajr) ends at the last interaction, and logs up to there.
+ * Both are `abandoned`, with the confidence of a guess. The end is never before the last interaction, so no entry the
+ * session logged ends after it and its net time is never negative. A timer (`mode='timer'`) has the rules of F6.5
+ * instead, and a session that ended has nothing to end. `lastInteraction` is the latest moment the owner touched the
+ * session: the pause it is in, else the start of its running stretch.
  */
 export function autoEndOf(
   session: FocusClock,
@@ -141,12 +144,12 @@ export function autoEndOf(
   ctx: UserDayContext,
 ): AutoEnd | null {
   if (session.mode !== 'focus' || session.state === 'ended') return null;
+  const last = Math.max(ms(lastInteraction), ms(session.started_at));
   if (session.planned_end_at !== null) {
-    if (ms(at) - ms(session.planned_end_at) <= FOCUS_OVERDUE_MS) return null;
-    return { ended_at: session.planned_end_at, confidence: AUTO_END_CONFIDENCE };
+    const end = Math.max(ms(session.planned_end_at), last);
+    if (ms(at) - end <= FOCUS_OVERDUE_MS) return null;
+    return { ended_at: iso(end), confidence: AUTO_END_CONFIDENCE };
   }
-  const rollover = userDayEnd(new Date(session.started_at), ctx).getTime();
-  if (ms(at) < rollover) return null;
-  const last = Math.min(Math.max(ms(lastInteraction), ms(session.started_at)), rollover);
+  if (ms(at) < userDayEnd(new Date(last), ctx).getTime()) return null;
   return { ended_at: iso(last), confidence: AUTO_END_CONFIDENCE };
 }

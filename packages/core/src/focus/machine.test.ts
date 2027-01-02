@@ -151,17 +151,44 @@ describe('[F5.7] auto-end of a forgotten session', () => {
   const planned = clock({ planned_end_at: '2026-12-20T07:50:00.000Z' });
   const endOf = planned.planned_end_at ?? '';
 
+  const overdue = (moment: string) =>
+    new Date(Date.parse(moment) + FOCUS_OVERDUE_MS + 1).toISOString();
+
   test('up to 2 h past the planned end the session runs on', () => {
     const at = new Date(Date.parse(endOf) + FOCUS_OVERDUE_MS).toISOString();
-    expect(autoEndOf(planned, at, at, cairo())).toBeNull();
+    expect(autoEndOf(planned, at, planned.started_at, cairo())).toBeNull();
   });
 
   test('more than 2 h past it, it ends at the planned end with half confidence, paused or not', () => {
-    const at = new Date(Date.parse(endOf) + FOCUS_OVERDUE_MS + 1).toISOString();
     const expected = { ended_at: endOf, confidence: AUTO_END_CONFIDENCE };
-    expect(autoEndOf(planned, at, at, cairo())).toEqual(expected);
-    const paused = { ...planned, state: 'paused' as const, paused_at: '2026-12-20T07:40:00.000Z' };
-    expect(autoEndOf(paused, at, at, cairo())).toEqual(expected);
+    expect(autoEndOf(planned, overdue(endOf), planned.started_at, cairo())).toEqual(expected);
+    const pausedAt = '2026-12-20T07:40:00.000Z';
+    const paused = { ...planned, state: 'paused' as const, paused_at: pausedAt };
+    expect(autoEndOf(paused, overdue(endOf), pausedAt, cairo())).toEqual(expected);
+  });
+
+  test('a pause after the planned end moves the end and the grace to it: no entry ends after the session', () => {
+    // A 50-minute session paused at +110 logged 07:00–08:50; its end is the pause, not 07:50.
+    const pausedAt = plus(planned.started_at, 110);
+    const paused = { ...planned, state: 'paused' as const, paused_at: pausedAt };
+    expect(autoEndOf(paused, overdue(endOf), pausedAt, cairo())).toBeNull();
+    expect(autoEndOf(paused, overdue(pausedAt), pausedAt, cairo())).toEqual({
+      ended_at: pausedAt,
+      confidence: AUTO_END_CONFIDENCE,
+    });
+  });
+
+  test('a resume after the planned end ends it at the resume, so its net time is never negative', () => {
+    // Paused 07:30–08:00 after 30 minutes: the running stretch starts at 08:00, after the planned end.
+    const resumed = { ...planned, paused_ms: 30 * MINUTE };
+    const resumedAt = new Date(stretchStart(resumed, 30 * MINUTE)).toISOString();
+    expect(resumedAt).toBe('2026-12-20T08:00:00.000Z');
+    const auto = autoEndOf(resumed, overdue(resumedAt), resumedAt, cairo());
+    expect(auto).toEqual({ ended_at: resumedAt, confidence: AUTO_END_CONFIDENCE });
+    const net =
+      Date.parse(auto?.ended_at ?? '') - Date.parse(resumed.started_at) - resumed.paused_ms;
+    expect(net).toBe(30 * MINUTE);
+    expect(closingStretch(resumed, 30 * MINUTE, overdue(resumedAt), auto?.ended_at)).toBeNull();
   });
 
   test('a timer has the rules of F6.5, and an ended session has nothing to end', () => {
@@ -212,9 +239,12 @@ describe('[F5.7] auto-end of a forgotten session', () => {
       });
     });
 
-    test('never logs past the rollover, nor before its start', () => {
+    test('a touch after the rollover starts the count again from its own day; it never ends before its start', () => {
       const late = new Date(fajr.getTime() + 60 * MINUTE).toISOString();
-      expect(autoEndOf(evening, late, late, cairo())?.ended_at).toBe(fajr.toISOString());
+      expect(autoEndOf(evening, late, late, cairo())).toBeNull();
+      const nextFajr = userDayEnd(new Date(late), cairo());
+      expect(nextFajr.getTime()).toBeGreaterThan(fajr.getTime());
+      expect(autoEndOf(evening, nextFajr.toISOString(), late, cairo())?.ended_at).toBe(late);
       expect(autoEndOf(evening, late, '2026-12-20T18:00:00.000Z', cairo())?.ended_at).toBe(
         evening.started_at,
       );

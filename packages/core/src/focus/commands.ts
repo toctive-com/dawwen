@@ -5,8 +5,10 @@
 // again against its state, where `timer.start` ends the open session of another device (`reconciled`, rule 4).
 //
 // Moments come from the command, never from the arguments: `issuedAt` (when the owner acted, as the device knew it, never
-// after the server's clock) and the device from its credential. A session's clock never runs backwards: a step dated
-// before the session's last moment (clocks of two devices) happens at that moment.
+// after the server's clock) and the device from its credential. A session's clock never runs backwards: a pause, resume,
+// stop or move dated before the session's last transition (another device acted later, and synced first) is stale and
+// changes nothing; an edit dated so happens at that moment. Time logged never overlaps: a session never starts before
+// the latest end among the owner's sessions.
 //
 // Lock order: the owner's settings first (they serialize the timer commands of one user, so the open-session index is
 // never what refuses a start), then the sessions in id order, then the item of a note.
@@ -21,6 +23,8 @@ import { CAIRO, prayerTimesAt } from '../time/prayer.js';
 import type { UserDayContext } from '../time/relative.js';
 import { DEFAULT_ZONE, isZone } from '../time/zone.js';
 import {
+  AUTO_END_CONFIDENCE,
+  type AutoEnd,
   autoEndOf,
   closingStretch,
   extendedEnd,
@@ -78,9 +82,12 @@ const text = (value: unknown): string | null => (typeof value === 'string' ? val
 const ms = (moment: string) => Date.parse(moment);
 const iso = (time: number) => new Date(time).toISOString();
 
-/** A timer step needs the device that runs it: it is named on the session (F5.7 Behavior 7). */
+/**
+ * A timer step needs the device that runs it: it is named on the session (F5.7 Behavior 7). A run with no device (a
+ * server-side caller that passed none) is refused like a missing argument.
+ */
 function deviceOf(context: Context): string {
-  if (context.deviceId === undefined) throw new TypeError('A timer command runs for a device');
+  if (context.deviceId === undefined) throw new CommandError('E_INVALID_ARGS', ['device_id']);
   return context.deviceId;
 }
 
@@ -173,8 +180,19 @@ async function logStretch(
 }
 
 /**
- * Ends a session at `ended_at`: logs its running stretch up to there and closes it. `outcome` null: it ended because
- * another one started or it moved to another device.
+ * The latest moment the owner touched a session, which is also its last transition: the pause it is in, else the start
+ * of its running stretch (the last resume, or the start). Moments of the owner's steps, not `updated_at`, which is when
+ * the server received one.
+ */
+const lastInteractionOf = ({ clock, logged }: Open): string =>
+  clock.state === 'paused' && clock.paused_at !== null
+    ? clock.paused_at
+    : iso(stretchStart(clock, logged));
+
+/**
+ * Ends a session at `ended_at`, never before its last interaction (so no entry of it ends later and its net time is
+ * never negative): logs its running stretch up to there and closes it. `outcome` null: it ended because another one
+ * started or it moved to another device.
  */
 async function endSession(
   context: Context,
@@ -183,7 +201,7 @@ async function endSession(
   outcome: 'done' | 'partial' | 'abandoned' | null,
   entry: { confidence?: number; note?: string | null } = {},
 ): Promise<void> {
-  const end = iso(Math.max(ms(ended_at), ms(open.clock.started_at)));
+  const end = iso(Math.max(ms(ended_at), ms(lastInteractionOf(open))));
   const stretch = closingStretch(open.clock, open.logged, open.at, end);
   await logStretch(context, open.id, open.row, stretch, entry);
   await context.update('focus_sessions', open.id, {
@@ -195,37 +213,27 @@ async function endSession(
   });
 }
 
-/**
- * The latest moment the owner touched a session, for the overnight auto-end (F5.7 edge cases): the pause it is in, else
- * the start of its running stretch (the last resume, or the start). Moments of the owner's steps, not `updated_at`, which
- * is when the server received one.
- */
-const lastInteractionOf = ({ clock, logged }: Open): string =>
-  clock.state === 'paused' && clock.paused_at !== null
-    ? clock.paused_at
-    : iso(stretchStart(clock, logged));
-
-/**
- * Ends a forgotten session as `abandoned` (`autoEndOf`), logging only up to its auto-end with the confidence of a guess.
- * True when it did: the step that found it changes nothing more, and the server reports `reconciled`.
- */
-async function autoEnded(context: Context, open: Open, day: UserDayContext): Promise<boolean> {
-  const auto = autoEndOf(open.clock, open.at, lastInteractionOf(open), day);
-  if (!auto) return false;
+/** Ends a forgotten session as `abandoned` (`autoEndOf`), logging only up to its auto-end with the confidence of a guess. */
+async function autoEnd(context: Context, open: Open, auto: AutoEnd): Promise<void> {
   await endSession(context, open, auto.ended_at, 'abandoned', { confidence: auto.confidence });
   context.reconcile();
-  return true;
 }
+
+/** The steps that change the state, and so are ordered by time: an older one after a newer one is stale. */
+const TRANSITIONS: ReadonlySet<FocusStep> = new Set(['pause', 'resume', 'stop', 'move']);
 
 /**
  * The session of the owner for a step, locked after the owner's settings. Another user's is as unknown as a missing one.
- * Returns null when the step found it forgotten and auto-ended it.
+ * Null, with the run `reconciled`, when the step changes nothing: it found the session forgotten and auto-ended it, or
+ * it is a transition older than the session's last one (a pause issued offline before a resume of another device that
+ * synced first). A stop is the owner's own end, so a forgotten session still ends by it: `overdue` says it came after
+ * the auto-end's grace, and the time it logs has the confidence of a guess.
  */
 async function sessionFor(
   context: Context,
   id: string,
   step: FocusStep,
-): Promise<{ open: Open; next: FocusState } | null> {
+): Promise<{ open: Open; next: FocusState; overdue: boolean } | null> {
   const day = await ownerDayOf(context);
   const row = await context.lock('focus_sessions', id);
   if (!row || row['user_id'] !== context.session.userId) {
@@ -233,8 +241,34 @@ async function sessionFor(
   }
   const next = focusTransition(row['state'] as FocusState, step);
   const open = await openOf(context, row);
-  if (await autoEnded(context, open, day)) return null;
-  return { open, next };
+  const last = lastInteractionOf(open);
+  const auto = autoEndOf(open.clock, open.at, last, day);
+  const stale = TRANSITIONS.has(step) && ms(context.issuedAt) < ms(last);
+  if (auto && (step !== 'stop' || stale)) {
+    await autoEnd(context, open, auto);
+    return null;
+  }
+  if (stale) {
+    context.reconcile();
+    return null;
+  }
+  return { open, next, overdue: auto !== null };
+}
+
+/**
+ * The latest end among the owner's ended sessions, or null: no session starts before it, so the time they log never
+ * overlaps (a stop synced before an older offline start, or a start ended at once by a later one). The Repo compares
+ * by equality only, so this reads the owner's ended sessions; ended sessions are final, so they are not locked.
+ */
+async function lastEndOf(context: Context): Promise<number | null> {
+  const ended = await context.find('focus_sessions', {
+    user_id: context.session.userId,
+    state: 'ended',
+  });
+  return ended.reduce<number | null>((latest, row) => {
+    const end = ms(row['ended_at'] as string);
+    return latest === null || end > latest ? end : latest;
+  }, null);
 }
 
 /** The open sessions of the owner, locked in id order. The partial unique index keeps it to one; a list costs nothing. */
@@ -273,9 +307,10 @@ async function workspaceOf(
 /**
  * Starts a focus session (`mode='focus'`, F5.7 Behavior 1) or a timer (`mode='timer'`, F6.5 Behavior 2) on an item, or
  * a timer on a workspace. `minutes` null: open-ended. One open session per user (§2.7): an open one ends first, at the
- * new start, with its stretch logged in the same action group. When the open one started later than this command was
- * issued (two devices offline), the later one keeps running and the new session is logged up to its start (F6.5
- * Behavior 6). Ending the session of another device, or starting one that already ended, is `reconciled`.
+ * new start, with its stretch logged in the same action group. When the open one started after this command was issued
+ * (two devices offline), the later one keeps running and the new session is logged up to its start (F6.5 Behavior 6). The new
+ * start is never before the latest end among the owner's sessions, so no time is logged twice; a span left empty logs
+ * nothing. Ending the session of another device, starting one that already ended, or moving the start is `reconciled`.
  */
 export const startTimer = defineCommand({
   name: 'timer.start',
@@ -300,22 +335,33 @@ export const startTimer = defineCommand({
     const device = deviceOf(context);
     const day = await ownerDayOf(context);
     const workspace = await workspaceOf(context, item_id, workspace_id);
-    let at = context.issuedAt;
+    const issued = ms(context.issuedAt);
+    // Never before the latest end: a stop, or a later start, synced before this older one.
+    let start = Math.max(issued, (await lastEndOf(context)) ?? issued);
+    if (start > issued) context.reconcile();
     // The later start keeps running (F6.5 Behavior 6): ours ends where the open one began.
-    let endsAt: string | null = null;
+    let endsAt: number | null = null;
     for (const row of await openSessions(context)) {
       const open = await openOf(context, row);
       if (row['device_id'] !== device) context.reconcile();
-      if (await autoEnded(context, open, day)) continue;
-      if (ms(row['started_at'] as string) > ms(at)) {
-        endsAt = row['started_at'] as string;
+      const auto = autoEndOf(open.clock, open.at, lastInteractionOf(open), day);
+      if (auto) {
+        await autoEnd(context, open, auto);
+        start = Math.max(start, ms(auto.ended_at));
+        continue;
+      }
+      // Started after this command was issued: the later one, which keeps running.
+      const begins = ms(open.clock.started_at);
+      if (begins > issued) {
+        endsAt = begins;
         context.reconcile();
         continue;
       }
       // Never before the open session's own clock: ours starts where it stops.
-      at = iso(Math.max(ms(at), ms(open.at)));
-      await endSession(context, { ...open, at }, at, null);
+      start = Math.max(start, ms(open.at));
+      await endSession(context, { ...open, at: iso(start) }, iso(start), null);
     }
+    const at = iso(start);
     const session = {
       item_id: item_id ?? null,
       workspace_id: workspace,
@@ -329,15 +375,16 @@ export const startTimer = defineCommand({
       await context.insert('focus_sessions', { id, ...session, state: 'active' });
       return;
     }
-    // Started and ended at once: logged from its start to the later session's start.
+    // Started and ended at once: logged from its start to the later session's start, if anything is left between.
+    const ended_at = iso(Math.max(endsAt, start));
     await context.insert('focus_sessions', {
       id,
       ...session,
       state: 'ended',
-      ended_at: endsAt,
+      ended_at,
       outcome: null,
     });
-    await logStretch(context, id, session, { started_at: at, ended_at: endsAt });
+    if (endsAt > start) await logStretch(context, id, session, { started_at: at, ended_at });
   },
 });
 
@@ -381,7 +428,9 @@ export const resumeTimer = defineCommand({
 /**
  * Ends a session from the end dialog (F5.7 Behavior 6): `done` (خلصت) or `partial` (وقف). Its last stretch becomes a time
  * entry. `note` («وقفت عند…») is appended to the item's body, or kept on the entry of a timer on a workspace. Completing
- * the item is `items.complete`, sent with it by the screen, so that its own undo and its effects stay as they are.
+ * the item is `items.complete`, sent with it by the screen, so that its own undo and its effects stay as they are. A
+ * stop that comes after the auto-end's grace is still the owner's: the session ends at the stop, with the outcome and
+ * note given, and the time logged has the confidence of a guess.
  */
 export const stopTimer = defineCommand({
   name: 'timer.stop',
@@ -396,10 +445,11 @@ export const stopTimer = defineCommand({
   run: async (context, { id, outcome, note }) => {
     const found = await sessionFor(context, id, 'stop');
     if (!found) return;
-    const { open } = found;
+    const { open, overdue } = found;
     const itemId = text(open.row['item_id']);
     await endSession(context, open, open.at, outcome, {
       note: itemId === null ? (note ?? null) : null,
+      ...(overdue ? { confidence: AUTO_END_CONFIDENCE } : {}),
     });
     if (note === undefined || itemId === null) return;
     const item = await context.lock('items', itemId);

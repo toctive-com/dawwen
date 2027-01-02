@@ -12,7 +12,7 @@ import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { setTimeout } from 'node:timers/promises';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { afterAll, beforeAll, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
 import { devices, tenants, user_settings, users } from '../schema/index.js';
@@ -21,13 +21,14 @@ import { createRepo } from './repo.js';
 let postgres: TestPostgres;
 let db: Database;
 let bench: ContractBench;
+let owner: pg.Client;
 
 beforeAll(async () => {
   postgres = await startPostgres();
   const { ownerUrl, appUrl } = await postgres.createDatabase();
   await migrate(ownerUrl);
   const session = { tenantId: testId(1), userId: testId(2) };
-  const owner = new pg.Client({ connectionString: ownerUrl });
+  owner = new pg.Client({ connectionString: ownerUrl });
   await owner.connect();
   await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [session.tenantId]);
   const all = drizzle(owner);
@@ -52,7 +53,6 @@ beforeAll(async () => {
       locale: 'ar' as const,
     })),
   );
-  await owner.end();
 
   db = createDatabase(appUrl, { max: 2, onError: () => undefined });
   let count = 100;
@@ -66,7 +66,13 @@ beforeAll(async () => {
       db.withTenant(session, (tx) => work(createRepo(tx, session.tenantId, actor))),
   };
 }, 120_000);
+// The benches of the devices are new for every case; this one is shared. A user's focus sessions are one timeline
+// (one open session, and no session starts before the latest end), so every case starts with none.
+beforeEach(async () => {
+  await owner.query('DELETE FROM time_entries; DELETE FROM focus_sessions');
+});
 afterAll(async () => {
+  await owner.end();
   await db.close();
   await postgres.stop();
 }, CONTAINER_STOP_MS);

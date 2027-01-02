@@ -94,24 +94,43 @@ describe('[F5.7] moments and the device come from the command, never from the ar
     });
   });
 
-  test('a timer command runs for a device: without one it is a bug of the caller, not a refusal', async () => {
-    await expect(run(startTimer, startArgs(bench.newId()), T0, { device: null })).rejects.toThrow(
-      TypeError,
-    );
+  test('a timer command runs for a device: a caller that passes none is refused, with the field named', async () => {
+    const work = run(startTimer, startArgs(bench.newId()), T0, { device: null });
+    await expect(work).rejects.toMatchObject({ code: 'E_INVALID_ARGS', fields: ['device_id'] });
   });
 
-  test('a step dated before the session’s clock (two device clocks) happens at the clock, never before it', async () => {
+  test('a transition older than the session’s last one is stale: it changes nothing and is reconciled', async () => {
     const id = bench.newId();
     await run(startTimer, startArgs(id), T0);
     await run(pauseTimer, { id }, plus(T0, 20));
-    await run(resumeTimer, { id }, plus(T0, 30));
-    // The other device's clock is 15 minutes behind: its pause would fall inside the first pause.
-    await run(pauseTimer, { id }, plus(T0, 15));
+    expect(await run(resumeTimer, { id }, plus(T0, 30))).toBe(false);
+    // Issued offline on another device before the resume, synced after it.
+    expect(await run(pauseTimer, { id }, plus(T0, 25))).toBe(true);
     expect(await rowOf('focus_sessions', id)).toMatchObject({
+      state: 'active',
       paused_ms: 10 * MINUTE,
-      paused_at: plus(T0, 30),
+      paused_at: null,
     });
-    expect((await entriesOf(id)).map((row) => row['ended_at'])).toEqual([plus(T0, 20)]);
+    await run(pauseTimer, { id }, plus(T0, 40));
+    expect(await run(resumeTimer, { id }, plus(T0, 35))).toBe(true);
+    expect(await run(stopTimer, { id, outcome: 'done' }, plus(T0, 38))).toBe(true);
+    expect(await rowOf('focus_sessions', id)).toMatchObject({
+      state: 'paused',
+      paused_at: plus(T0, 40),
+    });
+    expect((await entriesOf(id)).map((row) => row['ended_at'])).toEqual([
+      plus(T0, 20),
+      plus(T0, 40),
+    ]);
+  });
+
+  test('an edit dated before the session’s clock happens at the clock, never before it', async () => {
+    const id = bench.newId();
+    await run(startTimer, startArgs(id), T0);
+    await run(pauseTimer, { id }, plus(T0, 40));
+    // «كمّل» from a clock behind the pause: the planned end moves past the pause, not past the stale moment.
+    expect(await run(extendTimer, { id, minutes: 15 }, plus(T0, 10))).toBe(false);
+    expect((await rowOf('focus_sessions', id))['planned_end_at']).toBe(plus(T0, 65));
   });
 });
 
@@ -281,24 +300,107 @@ describe('[F5.7] auto-end', () => {
   });
 
   test('a step on a forgotten session only ends it, and every step agrees', async () => {
-    for (const [command, args] of [
+    const steps: [AnyCommand, Record<string, Json>][] = [
       [resumeTimer, {}],
-      [stopTimer, { outcome: 'done' }],
+      [pauseTimer, {}],
       [extendTimer, { minutes: 15 }],
       [setTimerNextStep, { next_step: 'x' }],
       [continueTimer, { new_id: '00000000-0000-7000-8000-0000000000ff' }],
-    ] as const) {
+    ];
+    for (const [index, [command, args]] of steps.entries()) {
+      // A day apart, so that no session starts before the end of the one before.
+      const day = plus(T0, index * 24 * 60);
       const id = bench.newId();
-      await run(startTimer, startArgs(id, 25), T0);
-      expect(await run(command, { id, ...args }, plus(T0, 25 + 125))).toBe(true);
+      await run(startTimer, startArgs(id, 25), day);
+      expect(await run(command, { id, ...args }, plus(day, 25 + 125))).toBe(true);
       expect(await rowOf('focus_sessions', id)).toMatchObject({
         state: 'ended',
         outcome: 'abandoned',
-        ended_at: plus(T0, 25),
+        ended_at: plus(day, 25),
         next_step: null,
       });
       expect((await entriesOf(id)).map((row) => row['confidence'])).toEqual([0.5]);
     }
     expect(await rowOf('focus_sessions', '00000000-0000-7000-8000-0000000000ff')).toEqual({});
+  });
+
+  test('a stop after the grace is still the owner’s: it keeps the outcome and the note, at half confidence', async () => {
+    const [item, id] = [bench.newId(), bench.newId()];
+    await bench.transact((repo) =>
+      repo.insert('items', {
+        id: item,
+        workspace_id: workspace,
+        title: 'العرض',
+        type: 'task',
+        status: 'todo',
+        sort_key: 'a0',
+      }),
+    );
+    await run(startTimer, { id, mode: 'focus', item_id: item, minutes: 25 }, T0);
+    const stop = plus(T0, 25 + 125);
+    const note = 'وقفت عند الخاتمة';
+    expect(await run(stopTimer, { id, outcome: 'partial', note }, stop)).toBe(false);
+    expect(await rowOf('focus_sessions', id)).toMatchObject({
+      state: 'ended',
+      outcome: 'partial',
+      ended_at: stop,
+    });
+    expect(await entriesOf(id)).toMatchObject([
+      { started_at: T0, ended_at: stop, confidence: 0.5 },
+    ]);
+    expect((await rowOf('items', item))['body']).toBe(note);
+  });
+
+  test('a stale stop on a forgotten session ends it by the auto-end rule', async () => {
+    const id = bench.newId();
+    await run(startTimer, startArgs(id, 25), T0);
+    await run(pauseTimer, { id }, plus(T0, 20));
+    // Issued before the pause, synced hours later.
+    expect(await run(stopTimer, { id, outcome: 'done' }, plus(T0, 10), { late: 300 })).toBe(true);
+    const row = await rowOf('focus_sessions', id);
+    expect(row).toMatchObject({ state: 'paused' });
+    expect(await run(expireTimer, { id }, plus(T0, 300))).toBe(false);
+    expect(await rowOf('focus_sessions', id)).toMatchObject({
+      state: 'ended',
+      outcome: 'abandoned',
+      ended_at: plus(T0, 25),
+    });
+  });
+});
+
+describe('[F6.5] logged time never overlaps', () => {
+  test('a start older than a later start that synced first ends at once, with nothing logged twice', async () => {
+    // O runs from 07:00; B starts at 08:05 and syncs first; A's start, issued offline at 08:00, comes last.
+    const [o, a, b] = [bench.newId(), bench.newId(), bench.newId()];
+    await run(startTimer, startArgs(o, null), T0, { device: bench.newId() });
+    expect(await run(startTimer, startArgs(b, null), plus(T0, 65), { device: bench.newId() })).toBe(
+      true,
+    );
+    expect(await run(startTimer, startArgs(a, null), plus(T0, 60))).toBe(true);
+    expect((await entriesOf(o)).map((row) => [row['started_at'], row['ended_at']])).toEqual([
+      [T0, plus(T0, 65)],
+    ]);
+    expect(await rowOf('focus_sessions', a)).toMatchObject({
+      state: 'ended',
+      started_at: plus(T0, 65),
+      ended_at: plus(T0, 65),
+    });
+    expect(await entriesOf(a)).toEqual([]);
+    expect(await rowOf('focus_sessions', b)).toMatchObject({ state: 'active' });
+  });
+
+  test('a start issued before a stop that synced first starts at the stop, reconciled', async () => {
+    const [first, late] = [bench.newId(), bench.newId()];
+    await run(startTimer, startArgs(first, null), T0);
+    await run(stopTimer, { id: first, outcome: 'done' }, plus(T0, 90));
+    expect(await run(startTimer, startArgs(late), plus(T0, 60))).toBe(true);
+    expect(await rowOf('focus_sessions', late)).toMatchObject({
+      state: 'active',
+      started_at: plus(T0, 90),
+      planned_end_at: plus(T0, 140),
+    });
+    // A start after the latest end is not moved.
+    await run(stopTimer, { id: late, outcome: 'done' }, plus(T0, 100));
+    expect(await run(startTimer, startArgs(bench.newId()), plus(T0, 110))).toBe(false);
   });
 });
