@@ -456,12 +456,19 @@ const r16: TableCase[] = [
   },
   {
     rule: 'R16',
-    title: 'a time on a Hijri event is not built: F2.9 asks',
+    title: 'a clock time on a Hijri event is that time on its day (R03: 5 is 17:00)',
     now: SUN_10,
     spec: hijri('أول يوم رمضان الساعة 5', 'ramadan_start', {
       time: { hour: 5, minute: 0, clock: '12h_spoken' },
     }),
-    expected: { refused: 'not_implemented' },
+    expected: { value: at('2027-02-08', '17:00'), precision: 'exact', rule: 'R16' },
+  },
+  {
+    rule: 'R16',
+    title: 'the hour of a Hijri event is read from the words when the model left `time` empty',
+    now: SUN_10,
+    spec: hijri('أول يوم رمضان الساعة 5', 'ramadan_start'),
+    expected: { value: at('2027-02-08', '17:00'), precision: 'exact', rule: 'R16' },
   },
 ];
 

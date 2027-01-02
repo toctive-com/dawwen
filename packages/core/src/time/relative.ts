@@ -463,6 +463,8 @@ const halfOfDay = (zoned: ZonedInstant, ctx: ResolveContext) =>
 const passed = (zoned: ZonedInstant, ctx: ResolveContext) =>
   zoned.instant.getTime() < ctx.now.getTime();
 
+const same = (date: Date) => date;
+
 const shiftOfZoned = (zoned: ZonedInstant) => (zoned.shift === 'exact' ? null : zoned.shift);
 
 const dateValue = (date: LocalDate): ResolvedValue => ({ kind: 'date', date: isoDate(date) });
@@ -512,6 +514,25 @@ function resolution(
   };
 }
 
+/**
+ * R06 «الخميس الساعة 11» said on that Thursday: the weekday names the day, so the hour keeps the reading it has on any
+ * other Thursday (11:00, the earlier of 11:00 and 23:00, R03) and is not re-read as tonight's 23:00 because 11:00 has
+ * passed. Once the first reading of the hour is over, "today if today and time not past" no longer holds, and the
+ * weekday is next week's. A single reading (a 1–6 hour, 12, a qualifier or a 24-hour time) is simply `over`.
+ */
+function firstReadingOver(
+  date: LocalDate,
+  tod: TimedOfDay,
+  later: (date: Date) => Date,
+  ctx: ResolveContext,
+): boolean {
+  if (tod.kind !== 'clock') return false;
+  const [first] = clockCandidates(tod.time, date, ctx)
+    .map((candidate) => candidate.at.instant.getTime())
+    .sort((a, b) => a - b) as [number, ...number[]];
+  return later(new Date(first)).getTime() < ctx.now.getTime();
+}
+
 /** A point with a time of day: an instant (R01/R05/R06/R07 with «الساعة 5», «آخر النهار»). */
 function resolveTimed(
   spec: WhenSpec,
@@ -550,9 +571,11 @@ function resolveTimed(
     }
     // «آخر النهار» once the work hours are over, or a time of today that has passed, is the next day's;
     // «الخميس الساعة 11» said on Thursday at noon is next Thursday's. A time log keeps the past.
-    if (spec.role !== 'log' && over(result) && !dayOffset) {
-      if (forward) result = timedOn(addDays(date, 1), tod, ctx, spec.role);
-      else if (plainWeekday) result = timedOn(addDays(date, 7), tod, ctx, spec.role);
+    if (spec.role !== 'log' && !dayOffset) {
+      if (forward && over(result)) result = timedOn(addDays(date, 1), tod, ctx, spec.role);
+      else if (plainWeekday && (over(result) || firstReadingOver(date, tod, later, ctx))) {
+        result = timedOn(addDays(date, 7), tod, ctx, spec.role);
+      }
     }
     // A time log of a part of the day without a day word is the last one that has begun: «قعدت بعد الضهر» said at
     // 11:00 is yesterday's afternoon (a week back at most, for «بعد صلاة الجمعة»).
@@ -850,10 +873,18 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const values = start.readings.map((reading) => {
     const range = timedRange(reading);
     // As for a single time (R01, R06): a meeting «النهارده من ٣ لـ٥» said at 18:00 is tomorrow's, «الخميس من ٣ لـ٥»
-    // said Thursday evening next Thursday's. A time log keeps the past.
-    if (range.from && spec.role !== 'log' && spec.offset === null && passed(range.from, ctx)) {
-      if (forward) return timedRange(shifted(reading, { ...NO_OFFSET, days: 1 }));
-      if (plainWeekday) return timedRange(shifted(reading, { ...NO_OFFSET, weeks: 1 }));
+    // said Thursday evening next Thursday's, and «الخميس من 8 لـ10» said Thursday at noon too (the start keeps its
+    // 08:00 reading, `firstReadingOver`). A time log keeps the past.
+    if (range.from && spec.role !== 'log' && spec.offset === null) {
+      if (forward && passed(range.from, ctx)) {
+        return timedRange(shifted(reading, { ...NO_OFFSET, days: 1 }));
+      }
+      const startOver =
+        passed(range.from, ctx) ||
+        (startTod.kind !== 'none' && firstReadingOver(reading.first, startTod, same, ctx));
+      if (plainWeekday && startOver) {
+        return timedRange(shifted(reading, { ...NO_OFFSET, weeks: 1 }));
+      }
     }
     // A time log without a day word looks back: «قعدت من بعد الضهر للمغرب» said at 11:00 is yesterday's.
     if (range.from && spec.role === 'log' && spec.anchor === 'none' && spec.offset === null) {

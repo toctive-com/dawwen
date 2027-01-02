@@ -346,10 +346,72 @@ const rows: Row[] = [
     expected: { value: date('2027-01-10') },
   },
   {
-    title: 'R06 «الحد الساعة 11» said Sunday at noon is 23:00 today',
+    // The weekday names the day, so 11 keeps its 11:00 reading (as on any other Sunday); it is not re-read as tonight's
+    // 23:00 because 11:00 has passed. "Today if today and time not past" (R06) no longer holds: next Sunday.
+    title: 'R06 «الحد الساعة 11» said Sunday at noon is next Sunday 11:00, not 23:00 today',
     now: '2027-01-10T12:00:00+02:00',
     spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun', time: clock(11) },
+    expected: { value: instant('2027-01-17T11:00:00+02:00'), rule: 'R06', ambiguity: null },
+  },
+  {
+    title: 'R06 «الحد الساعة 11» said Sunday at 10:00 is today 11:00, asking about 23:00 (R03)',
+    now: SUN,
+    spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun', time: clock(11) },
+    expected: {
+      value: instant('2027-01-10T11:00:00+02:00'),
+      confidence: 0.6,
+      ambiguity: {
+        options: [
+          { key: 'am', value: instant('2027-01-10T11:00:00+02:00') },
+          { key: 'pm', value: instant('2027-01-10T23:00:00+02:00') },
+        ],
+      },
+    },
+  },
+  {
+    title:
+      'R06 «الحد الساعة 11» with the hour only in the words, said Sunday at noon, is next Sunday',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun' },
+    expected: { value: instant('2027-01-17T11:00:00+02:00') },
+  },
+  {
+    title: 'R06 «الحد الساعة 5» said Sunday at noon is 17:00 today (one reading, still ahead)',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: { raw: 'الحد الساعة 5', anchor: 'weekday', weekday: 'sun', time: clock(5) },
+    expected: { value: instant('2027-01-10T17:00:00+02:00') },
+  },
+  {
+    title: 'R06 «الحد الساعة 11 بالليل» said Sunday at noon is 23:00 today (the qualifier wins)',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: {
+      raw: 'الحد الساعة 11 بالليل',
+      anchor: 'weekday',
+      weekday: 'sun',
+      time: clock(11),
+      part_of_day: 'night',
+    },
     expected: { value: instant('2027-01-10T23:00:00+02:00') },
+  },
+  {
+    title: 'R01 «النهارده الساعة 11» said at noon is still 23:00 today (the next occurrence)',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: { raw: 'النهارده الساعة 11', anchor: 'today', time: clock(11) },
+    expected: { value: instant('2027-01-10T23:00:00+02:00') },
+  },
+  {
+    title: 'R14 «الحد من 8 لـ10» said Sunday at noon is next Sunday 08:00–10:00',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: {
+      raw: 'الحد من 8 لـ10',
+      role: 'start',
+      relation: 'range',
+      anchor: 'weekday',
+      weekday: 'sun',
+      time: clock(8),
+      range_end: point({ raw: '', time: clock(10) }),
+    },
+    expected: { value: range('2027-01-17T06:00:00.000Z', '2027-01-17T08:00:00.000Z') },
   },
   {
     title: 'R06 «الحد 8 الصبح» said Sunday at noon is next Sunday',

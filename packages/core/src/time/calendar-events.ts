@@ -13,17 +13,25 @@ import type {
   ResolvedValue,
   ResolveResult,
 } from './resolution.js';
+import {
+  AMBIGUOUS_WITHIN_MS,
+  clockReadings,
+  type SpokenTime,
+  spokenTimeOf,
+} from './spoken-time.js';
 import type { WhenPoint, WhenSpec } from './when-spec.js';
 import {
   addDays,
   addMonths,
   compareDates,
   daysBetween,
+  fromLocal,
   isoDate,
   type LocalDate,
   localDateOf,
   parseIsoDate,
   weekdayOf,
+  type ZonedInstant,
 } from './zone.js';
 
 type HijriEvent = NonNullable<WhenSpec['hijri_event']>;
@@ -34,6 +42,8 @@ export const WHICH_EID_DAYS = 60;
 export const WHICH_HOLIDAY_DAYS = 14;
 /** The confidence of the default reading when the user must choose. */
 const AMBIGUOUS_CONFIDENCE = 0.5;
+/** R03: the confidence of a bare 7–11 whose two readings are both offered. */
+const BARE_HOUR_CONFIDENCE = 0.6;
 /** How far ahead an event is looked for: past a whole Hijri year and an Eid. */
 const LOOK_BACK_DAYS = 40;
 const LOOK_AHEAD_DAYS = 400;
@@ -182,35 +192,49 @@ export function hijriRangeEnd(
   return span ? { date: shift(span.start), rows: span.rows } : null;
 }
 
-const withTime = (): ResolveResult => ({
+type Refused = Extract<ResolveResult, { ok: false }>;
+
+/** The day `eventDay` found, and whether the calendar row behind it is unconfirmed. */
+interface EventDay {
+  date: LocalDate;
+  unconfirmed: Resolution['calendar_unconfirmed'];
+}
+
+const withTime = (): Refused => ({
   ok: false,
   reason: 'not_implemented',
   feature: 'hijri_event_with_time',
 });
 
 /**
- * R16 with a part of the day (R02/R17, T2.4-03): «أول يوم رمضان بعد الفطار» is that day's Maghrib + 45 min. Only when
- * the event resolves to exactly one day (precision `day`) with nothing to ask: a span («في رمضان بعد الفطار» is a
- * recurrence), the loose week of «بعد العيد», a range, a recurrence, a clock time or a time log is not built yet, so
- * F2.9 asks. A part that has already passed on the event's day is refused too (`hijri_event_part_passed`): the event
- * is the next one from the calendar's point of view, but its evening is over, and no later reading of the phrase
- * exists to offer.
+ * The one day a Hijri event names, for a time on it (T2.4-03, T2.4-04): only when the event resolves to exactly one
+ * day (precision `day`) with nothing to ask. A span («في رمضان بعد الفطار» is a recurrence), the loose week of «بعد
+ * العيد», a range, a recurrence or a time log is not built yet, so F2.9 asks (`hijri_event_with_time`).
  */
-function hijriDayWithPart(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
-  const part = spec.part_of_day;
-  const supported =
-    isPrayerAnchoredPart(part) &&
-    spec.time === null &&
-    spec.role !== 'log' &&
-    spec.relation !== 'range' &&
-    spec.recurrence === null;
+function eventDay(spec: WhenSpec, ctx: ResolveContext): EventDay | Refused {
+  const supported = spec.role !== 'log' && spec.relation !== 'range' && spec.recurrence === null;
   if (!supported) return withTime();
-  const day = resolveHijriEvent({ ...spec, part_of_day: null }, ctx);
+  const day = hijriEventDays(spec, ctx);
   if (!day.ok) return day;
   const { value, ambiguity, precision, calendar_unconfirmed } = day.resolution;
   const date = value.kind === 'date' ? parseIsoDate(value.date) : null;
   if (!date || ambiguity !== null || precision !== 'day') return withTime();
-  const at = partOfDayOn(part, date, ctx, spec.role);
+  return { date, unconfirmed: calendar_unconfirmed };
+}
+
+const dstShiftOf = (zoned: ZonedInstant) => (zoned.shift === 'exact' ? null : zoned.shift);
+
+/**
+ * R16 with a part of the day (R02/R17, T2.4-03): «أول يوم رمضان بعد الفطار» is that day's Maghrib + 45 min. A part
+ * that has already passed on the event's day is refused (`hijri_event_part_passed`): the event is the next one from
+ * the calendar's point of view, but its evening is over, and no later reading of the phrase exists to offer.
+ */
+function hijriDayWithPart(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
+  const part = spec.part_of_day;
+  if (!isPrayerAnchoredPart(part)) return withTime();
+  const day = eventDay(spec, ctx);
+  if ('ok' in day) return day;
+  const at = partOfDayOn(part, day.date, ctx, spec.role);
   if (at.at.instant.getTime() <= ctx.now.getTime()) {
     return { ok: false, reason: 'not_implemented', feature: 'hijri_event_part_passed' };
   }
@@ -221,23 +245,79 @@ function hijriDayWithPart(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
     confidence: at.confidence,
     ambiguity: null,
     rollover_applied: false,
-    dst_shift: at.at.shift === 'exact' ? null : at.at.shift,
+    dst_shift: dstShiftOf(at.at),
   };
   if (at.window) {
     resolved.window = { start: at.window.start.toISOString(), end: at.window.end.toISOString() };
   }
-  if (calendar_unconfirmed) resolved.calendar_unconfirmed = calendar_unconfirmed;
+  if (day.unconfirmed) resolved.calendar_unconfirmed = day.unconfirmed;
+  return { ok: true, resolution: resolved };
+}
+
+/**
+ * R16 with a clock time (R03): «أول يوم رمضان الساعة 5» is 17:00 on that day. The hour is read by `spokenTimeOf`, so
+ * the words of `raw` count when the model left `time` empty (T2.4-04). The event fixes the day, so a bare 7–11 keeps
+ * each reading that is still ahead on it; the nearer is the default, and the other is asked when it is also within
+ * 18 h of now, or always under `bare_hour_policy = ask` (confidence 0.6), as for a bare «الساعة 8». A time already
+ * over on the event's day is refused (`hijri_event_time_passed`), as a part of the day is.
+ */
+function hijriDayWithClock(spec: WhenSpec, time: SpokenTime, ctx: ResolveContext): ResolveResult {
+  const day = eventDay(spec, ctx);
+  if ('ok' in day) return day;
+  const now = ctx.now.getTime();
+  const readings = clockReadings(time)
+    .map((reading) => ({
+      key: reading.half,
+      at: fromLocal(
+        {
+          ...day.date,
+          hour: Math.floor(reading.minute_of_day / 60),
+          minute: reading.minute_of_day % 60,
+        },
+        ctx.zone,
+      ),
+    }))
+    .filter((reading) => reading.at.instant.getTime() > now)
+    .sort((a, b) => a.at.instant.getTime() - b.at.instant.getTime());
+  const [chosen, ...rest] = readings;
+  if (!chosen) return { ok: false, reason: 'not_implemented', feature: 'hijri_event_time_passed' };
+  const ask = ctx.time_prefs.bare_hour_policy === 'ask';
+  const others = rest.filter(
+    (other) => ask || other.at.instant.getTime() - now <= AMBIGUOUS_WITHIN_MS,
+  );
+  const options = [chosen, ...others].map(({ key, at }): AmbiguityOption => ({
+    key,
+    value: { kind: 'instant', at: at.instant.toISOString() },
+  }));
+  const resolved: Resolution = {
+    value: { kind: 'instant', at: chosen.at.instant.toISOString() },
+    precision: 'exact',
+    rule: 'R16',
+    confidence: options.length > 1 ? BARE_HOUR_CONFIDENCE : 1,
+    ambiguity: options.length > 1 ? { options } : null,
+    rollover_applied: false,
+    dst_shift: dstShiftOf(chosen.at),
+  };
+  if (day.unconfirmed) resolved.calendar_unconfirmed = day.unconfirmed;
   return { ok: true, resolution: resolved };
 }
 
 /** R16: a spec with `anchor: 'hijri_event'`. */
 export function resolveHijriEvent(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
+  if (spec.hijri_event === null) {
+    return { ok: false, reason: 'invalid', issues: ['hijri_event_mismatch'] };
+  }
+  // The hour of «أول يوم رمضان الساعة 5» is in `raw` even when the model left `time` empty: it is never dropped.
+  const time = spokenTimeOf(spec);
+  if (time) return hijriDayWithClock(spec, time, ctx);
+  if (spec.part_of_day !== null) return hijriDayWithPart(spec, ctx);
+  return hijriEventDays(spec, ctx);
+}
+
+/** R16 without a time of day: the days of the event (precision `day`, or a week for «بعد العيد»). */
+function hijriEventDays(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const event = spec.hijri_event;
   if (event === null) return { ok: false, reason: 'invalid', issues: ['hijri_event_mismatch'] };
-  if (spec.part_of_day !== null) return hijriDayWithPart(spec, ctx);
-  if (spec.time !== null) {
-    return { ok: false, reason: 'not_implemented', feature: 'hijri_event_with_time' };
-  }
   if (spec.recurrence !== null) {
     return { ok: false, reason: 'not_implemented', feature: 'hijri_event_recurrence' };
   }

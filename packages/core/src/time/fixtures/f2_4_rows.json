@@ -868,6 +868,26 @@
       }
     },
     {
+      "id": "R16-first-day-of-ramadan-hour-in-raw",
+      "example": "أول يوم رمضان الساعة 5 (the model left `time` empty)",
+      "text": "فكرني أول يوم رمضان الساعة 5",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "أول يوم رمضان الساعة 5",
+        "role": "remind",
+        "anchor": "hijri_event",
+        "hijri_event": "ramadan_start"
+      },
+      "expect": {
+        "rule": "R16",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-02-08T17:00:00+02:00"
+        }
+      }
+    },
+    {
       "id": "R16-last-ten-nights",
       "example": "في العشر الأواخر",
       "now": "2027-01-10T10:00:00+02:00",
@@ -1269,6 +1289,32 @@
         "value": {
           "kind": "instant",
           "at": "2027-01-14T11:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R06-role-start-hour-passed-today",
+      "example": "عندي ميتنج الخميس الساعة ١١ (said Thursday at noon)",
+      "text": "عندي ميتنج الخميس الساعة ١١",
+      "now": "2027-01-14T12:00:00+02:00",
+      "spec": {
+        "raw": "الخميس الساعة ١١",
+        "role": "start",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "plain",
+        "time": {
+          "hour": 11,
+          "minute": 0,
+          "clock": "12h_spoken"
+        }
+      },
+      "expect": {
+        "rule": "R06",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-21T11:00:00+02:00"
         }
       }
     },
