@@ -13,6 +13,7 @@ import { countPersonMemory, erasePersonMemory, type PersonErasureScope } from '.
 import { migrate } from './migrate.js';
 import { TABLES } from './registry.js';
 import {
+  agent_handles,
   captures,
   entity_aliases,
   item_people,
@@ -143,7 +144,7 @@ const link = (
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE memory_facts, entity_aliases, item_people, person_workspaces, people CASCADE`,
+    sql`TRUNCATE memory_facts, entity_aliases, item_people, person_workspaces, people, agent_handles CASCADE`,
   );
   await db.insert(people).values([
     { id: HASSAN, tenant_id: A, display_name: 'حسن', created_by: owner(USER_A) },
@@ -257,6 +258,7 @@ test('the preview counts what the erasure deletes, soft-deleted rows included', 
     entity_aliases: 3,
     item_people: 2,
     person_merges: 0,
+    agent_handles: 0,
   });
   expect(await eraseHassan(FULL)).toEqual(preview);
 });
@@ -533,4 +535,39 @@ test('an alias learned for a deleted person, such as one merged into another, is
       .from(entity_aliases)
       .where(and(eq(entity_aliases.entity_id, SALWA), eq(entity_aliases.alias, 'مدام سلوى'))),
   ).toEqual([]);
+});
+
+test('[F3.2 Behavior 3a] the agent handles of the person and of purged items keep their strings, not their ids', async () => {
+  const [conversation, turn, conversationB] = [fresh(), fresh(), fresh()];
+  const handle = (
+    conversation_id: string,
+    tenant_id: string,
+    handle: string,
+    entity_kind: 'person' | 'item',
+    entity_id: string,
+  ) => ({ conversation_id, tenant_id, handle, entity_kind, entity_id, issued_turn_id: turn });
+  await db
+    .insert(agent_handles)
+    .values([
+      handle(conversation, A, 'P1', 'person', HASSAN),
+      handle(conversation, A, 'P2', 'person', SALWA),
+      handle(conversation, A, 'I1', 'item', PURGED_NOTE),
+      handle(conversation, A, 'I2', 'item', NOTE),
+      handle(conversationB, B, 'P1', 'person', HASSAN_B),
+    ]);
+  expect(
+    (await ops.withTenant({ tenantId: A }, (tx) => countPersonMemory(tx, FULL))).agent_handles,
+  ).toBe(2);
+  expect((await eraseHassan(FULL)).agent_handles).toBe(2);
+  const left = await db
+    .select({ handle: agent_handles.handle, id: agent_handles.entity_id })
+    .from(agent_handles)
+    .orderBy(agent_handles.conversation_id, agent_handles.handle);
+  expect(left).toEqual([
+    { handle: 'I1', id: null },
+    { handle: 'I2', id: NOTE },
+    { handle: 'P1', id: null },
+    { handle: 'P2', id: SALWA },
+    { handle: 'P1', id: HASSAN_B },
+  ]);
 });

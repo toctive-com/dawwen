@@ -86,8 +86,16 @@ export function checkAllowed(tool: AnyTool, turn: TurnPolicy): ModelError | unde
   };
 }
 
-/** The arguments, parsed by the tool's strict schema; errors name the paths, not the values. */
-export function parseInput(tool: AnyTool, args: unknown): Gate<Record<string, unknown>> {
+/**
+ * The arguments, parsed by the tool's strict schema; errors name the paths, not the values. A failure also gives the
+ * paths of the issues, so the executor can tell an entity argument that is no handle (`malformed_id`, Behavior 3a).
+ */
+export function parseInput(
+  tool: AnyTool,
+  args: unknown,
+):
+  | { ok: true; value: Record<string, unknown> }
+  | { ok: false; error: ModelError; issues: readonly { path: readonly PropertyKey[] }[] } {
   const schema: z.ZodType<Record<string, unknown>> = tool.input as ToolInput;
   const parsed = schema.safeParse(args);
   if (parsed.success) return { ok: true, value: parsed.data };
@@ -105,6 +113,7 @@ export function parseInput(tool: AnyTool, args: unknown): Gate<Record<string, un
       hint: 'Fix the listed fields and call it again.',
       fields: [...new Set(fields)].slice(0, 10),
     },
+    issues: parsed.error.issues,
   };
 }
 

@@ -142,6 +142,26 @@ export {
   type TierWorkspace,
 } from './agent/predict-tier.js';
 export { AGENT_RISKS, type AgentRisk, BULK_THRESHOLD, maxAgentRisk } from './agent/risk.js';
+export {
+  CANONICAL_HANDLE,
+  HANDLE,
+  HANDLE_KINDS,
+  HANDLE_MAX,
+  HANDLE_REJECTIONS,
+  handleAt,
+  type HandleKind,
+  handleKindSchema,
+  handlePatternOf,
+  type HandleRejection,
+} from './agent/handles.js';
+export {
+  type HandleEntity,
+  handleEntitySchema,
+  type ToolCallEvent,
+  toolCallEventSchema,
+  type ToolResultEvent,
+  toolResultEventSchema,
+} from './agent/tool-events.js';
 export { normalizeArabic } from './text/normalize.js';
 export { numbersIn, toWesternDigits } from './text/digits.js';
 export { prepassArabic } from './text/prepass.js';

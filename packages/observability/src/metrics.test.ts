@@ -128,6 +128,18 @@ test('counts the uses of the probe credential by route', async () => {
   ]);
 });
 
+test('[F3.2 Behavior 3a] counts the agent calls with entity arguments by how their handles fared', async () => {
+  measure.agentEntityArgs('resolved');
+  measure.agentEntityArgs('resolved');
+  measure.agentEntityArgs('malformed_id');
+  measure.agentEntityArgs('hallucinated_ref');
+  expect(await pointsOf('dawwen.agent.entity_args')).toEqual([
+    [{ code: 'resolved' }, 2],
+    [{ code: 'malformed_id' }, 1],
+    [{ code: 'hallucinated_ref' }, 1],
+  ]);
+});
+
 test('ignores impossible numbers from a device, and limits large ones', async () => {
   for (const waiting of [Number.NaN, Infinity, -1, 1e300]) {
     measure.uploadQueue({ waiting, oldest_seconds: waiting });

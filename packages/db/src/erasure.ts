@@ -3,6 +3,8 @@
 // E3 F3.6). `person.erase` (T0.10-13) calls it inside its own transaction, under `dawwen_ops`, before it deletes the
 // `people` row: every fact about the person or from content that the erasure purges, whatever its status or
 // sensitivity, the person's aliases and their links to items, and the records of merges they took part in. Deleted rows leave devices with them (§2.13).
+// The agent's handles of the person and of the purged items lose their ids (§9.4.1 rule (a)): the handle strings stay
+// taken in their conversations, so no handle is ever given to another entity, but name nothing any more.
 //
 // Writes that race the erasure: a fact names its person through a foreign key that cascades (`memory_facts.person_id`),
 // so one written meanwhile goes with the `people` row, and one written after fails. Aliases name their entity without
@@ -16,6 +18,7 @@
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { assertUuid, type Transaction } from './database.js';
 import { entity_aliases } from './schema/aliases.js';
+import { agent_handles } from './schema/handles.js';
 import { item_people } from './schema/items.js';
 import { memory_facts } from './schema/memory.js';
 import { people, person_merges } from './schema/people.js';
@@ -35,6 +38,8 @@ export interface PersonMemoryCounts {
   item_people: number;
   /** Records of merges that the person took part in (T4.4-07): they hold the aliases of the people of the merge. */
   person_merges: number;
+  /** Handles of the agent that named the person or a purged item; emptied, not deleted. */
+  agent_handles: number;
 }
 
 const among = (column: Parameters<typeof inArray>[0], ids: readonly string[] = []): SQL =>
@@ -60,6 +65,10 @@ function scopeOf({ personId, purgedItemIds, purgedCaptureIds }: PersonErasureSco
       eq(person_merges.into_id, personId),
       sql`${personId}::uuid = ANY(${person_merges.person_ids})`,
     ),
+    agent_handles: or(
+      and(eq(agent_handles.entity_kind, 'person'), eq(agent_handles.entity_id, personId)),
+      and(eq(agent_handles.entity_kind, 'item'), among(agent_handles.entity_id, purgedItemIds)),
+    ),
   };
 }
 
@@ -81,6 +90,7 @@ export async function countPersonMemory(
     entity_aliases: await count(tx, 'entity_aliases', where.entity_aliases),
     item_people: await count(tx, 'item_people', where.item_people),
     person_merges: await count(tx, 'person_merges', where.person_merges),
+    agent_handles: await count(tx, 'agent_handles', where.agent_handles),
   };
 }
 
@@ -104,10 +114,15 @@ export async function erasePersonMemory(
   const links = await tx.delete(item_people).where(where.item_people);
   // A merge of the person can no longer be undone once they are erased, and its record names them.
   const merges = await tx.delete(person_merges).where(where.person_merges);
+  const handles = await tx
+    .update(agent_handles)
+    .set({ entity_id: null })
+    .where(where.agent_handles);
   return {
     memory_facts: facts.rowCount ?? 0,
     entity_aliases: aliases.rowCount ?? 0,
     item_people: links.rowCount ?? 0,
     person_merges: merges.rowCount ?? 0,
+    agent_handles: handles.rowCount ?? 0,
   };
 }

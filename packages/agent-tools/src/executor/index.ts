@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export {
+  type ExecutedToolCall,
   executeToolCall,
   type ExecutorDependencies,
+  type HandleTrace,
   type ToolCallRequest,
   type TurnContext,
 } from './execute.js';
+export { toolEventsOf } from './events.js';
 export {
   AGENT_WRITE_LIMITS,
   type AgentChannel,
@@ -13,10 +16,10 @@ export {
   type WriteLimits,
 } from './gates.js';
 export {
+  agentHandleMap,
   type EntityRef,
   entityRef,
   type HandleMap,
-  memoryHandleMap,
   resolveHandles,
   withHandles,
 } from './handles.js';

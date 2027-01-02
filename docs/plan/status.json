@@ -851,6 +851,11 @@
       "status": "done",
       "updated": "2027-01-01"
     },
+    "T3.2-20": {
+      "status": "done",
+      "updated": "2027-01-02",
+      "note": "Handle layer in agent-tools/db. For the runner (T3.1-01): leave TurnContext.handles out (agent_handles of the call's conversation; memoryHandleMap is only on @dawwen/agent-tools/testing); verify that the conversation belongs to the session user before calling the executor (agent_handles is keyed by conversation and RLS checks only the tenant); pass countEntityArgs = measure.agentEntityArgs; stream toolEventsOf(call, outcome). Handles issued in a tainted turn are tainted until T3.2-16 adds per-result taint"
+    },
     "T3.3-01": {
       "status": "done",
       "updated": "2027-01-01"

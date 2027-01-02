@@ -29,7 +29,7 @@ import { callOf as commandCall, defineTool } from '../define.js';
 import { toolRegistry } from '../registry.js';
 import { bulkAbove, defineToolSchema, type PreviewLocale } from '../schema/index.js';
 import { type ExecutorDependencies, executeToolCall, type TurnContext } from './execute.js';
-import { memoryHandleMap } from './handles.js';
+import { memoryHandleMap } from '../testing.js';
 import { argsHashOf } from './keys.js';
 import { modelResultOf, type ToolCallOutcome } from './outcome.js';
 

@@ -3,8 +3,9 @@ import { type AnyCommand, COMMANDS, completeTask, defineCommand, reopenTask } fr
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { defineTool } from './define.js';
+import { hiddenHandlePaths } from './executor/handles.js';
 import { TOOLS, toolRegistry } from './registry.js';
-import { defineToolSchema, TOOL_SCHEMAS } from './schema/index.js';
+import { defineToolSchema, handleOf, TOOL_SCHEMAS } from './schema/index.js';
 
 const schema = (name: string) =>
   defineToolSchema({
@@ -86,5 +87,33 @@ describe('[F3.2-AC1] the product registry', () => {
       expect(typeof tool.describe, tool.name).toBe('function');
       expect(typeof tool.project, tool.name).toBe('function');
     }
+  });
+});
+
+describe('[F3.2 Behavior 3a] every handle of a tool input is one the executor resolves', () => {
+  test.each(TOOLS.names)('%s', (name) => {
+    expect(hiddenHandlePaths(TOOLS.get(name)?.input as z.ZodType)).toEqual([]);
+  });
+
+  test.each([
+    ['a union', z.union([handleOf('item'), z.null()])],
+    ['a record', z.record(z.string(), handleOf('item'))],
+    ['a tuple', z.tuple([handleOf('item')])],
+    ['a default', handleOf('item').default('I1')],
+    ['a pipe', handleOf('item').pipe(z.string())],
+  ])('finds a handle inside %s', (_case, type) => {
+    expect(hiddenHandlePaths(z.strictObject({ ids: z.array(type) }))).toEqual([
+      expect.stringMatching(/^ids\.\* \(/),
+    ]);
+  });
+
+  test('handles in objects, arrays, nullables and optionals are fine', () => {
+    const input = z.strictObject({
+      a: handleOf('item'),
+      b: z.array(z.strictObject({ c: handleOf('person').nullable() })),
+      d: handleOf('workspace').optional(),
+      e: z.union([z.string(), z.number()]),
+    });
+    expect(hiddenHandlePaths(input)).toEqual([]);
   });
 });

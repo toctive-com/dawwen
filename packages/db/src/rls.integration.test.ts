@@ -78,6 +78,8 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
     subject_id: uuidOf(`people-id-${n}-0`),
   }),
   action_groups: () => ({ actor: '{"kind":"system"}' }),
+  // A handle is its kind's letter and a number from 1 (`agent_handles_handle_check`).
+  agent_handles: (_n, v) => ({ handle: `I${v + 1}`, entity_kind: 'item' }),
   // A kind is a lowercase name, which the made-up text is not.
   notifications: () => ({ kind: 'reminder' }),
   // A reminder's run names its reminder.

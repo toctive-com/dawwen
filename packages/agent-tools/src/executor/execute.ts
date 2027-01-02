@@ -13,10 +13,13 @@
 // The tenant and the user come from the session only: a row of another tenant is invisible under row-level security,
 // so a call that names one fails as not found and writes nothing (F3.2-AC5).
 //
-// The projection the model reads names entities by handles, issued by the same map (`withHandles`).
+// The projection the model reads names entities by handles, issued by the same map (`withHandles`): `agent_handles` of
+// the conversation (T3.2-20), in the call's transaction. A call whose entity arguments are no handles (`malformed_id`)
+// or handles never issued (`hallucinated_ref`) is refused with a hint and counted on the F0.8 dashboard
+// (`dawwen.agent.entity_args`, through `countEntityArgs`); a write that names a handle first shown in a tainted result asks the owner. The outcome
+// carries the entities behind the handles of the arguments and of the result, for the `ui` of the SSE tool events.
 //
-// Not here yet: the map of `agent_handles` and its rejection counters (T3.2-20; `TurnContext.handles` is where it plugs
-// in, `memoryHandleMap` until then); the `agent_tool_calls` row
+// Not here yet: the `agent_tool_calls` row
 // and the stored result are the runner's (T3.1-17, T3.4-02), which persists this outcome; the unique
 // `agent_tool_call_executions` row that makes concurrent confirmations exactly-once is T3.2-17. Until then a replay is
 // found by the action group's `source_ref.tool_call_id`, under a per-user advisory lock, and must have the same
@@ -30,6 +33,8 @@
 import {
   CommandError,
   type Change,
+  type HandleEntity,
+  type HandleRejection,
   type Json,
   type Row,
   type Session,
@@ -65,7 +70,14 @@ import {
   workspacesOf,
   type WriteLimits,
 } from './gates.js';
-import { type HandleMap, resolveHandles, withHandles } from './handles.js';
+import {
+  agentHandleMap,
+  type HandleMap,
+  malformedHandleError,
+  malformedHandlePaths,
+  resolveHandles,
+  withHandles,
+} from './handles.js';
 import { argsHashOf, type CallPosition, idempotencyKeyOf, toolCallIdOf } from './keys.js';
 import type { Escalation, ModelError, ToolCallOutcome } from './outcome.js';
 
@@ -82,8 +94,11 @@ export interface TurnContext extends TurnPolicy {
   /** The signed-in owner: the only source of the tenant and the user. */
   session: Session;
   turnId: string;
-  /** The handles of the conversation: resolves those of the arguments, issues those of the result (Behavior 3a). */
-  handles: HandleMap;
+  /**
+   * The handles of the conversation: resolves those of the arguments, issues those of the result (Behavior 3a). The
+   * server leaves it out and gets `agent_handles` of the call's conversation; tests may hold them in memory.
+   */
+  handles?: HandleMap | undefined;
 }
 
 export interface ExecutorDependencies {
@@ -96,16 +111,56 @@ export interface ExecutorDependencies {
   preview: (locale: PreviewLocale) => PreviewContext;
   jobs?: JobQueue | undefined;
   limits?: WriteLimits | undefined;
+  /**
+   * Counts each call with entity arguments by how its handles fared (F0.8 dashboard, Behavior 3a): the API passes
+   * `measure.agentEntityArgs` of `@dawwen/observability`, which this package may not import (02 §1 rule 4).
+   */
+  countEntityArgs?: ((code: HandleRejection | 'resolved') => void) | undefined;
 }
 
 type Input = Record<string, Json>;
 type Identity = Pick<ToolCallOutcome, 'toolName' | 'idempotencyKey' | 'toolCallId'>;
+
+/** The handles of one call (Behavior 3a): what the SSE events show as `ui`, and what the dashboard counts. */
+export interface HandleTrace {
+  /** The entities the arguments name. */
+  args: readonly HandleEntity[];
+  /** The entities behind the handles of the result the model read. */
+  result: readonly HandleEntity[];
+  /** Why an entity argument was refused, or null. */
+  rejection: HandleRejection | null;
+  /** The call has entity arguments: the denominator of the malformed-id rate. */
+  idBearing: boolean;
+}
+
+/** An outcome of the executor, with the handles of the call. */
+export type ExecutedToolCall = ToolCallOutcome & { handles: HandleTrace };
 
 /** Runs, refuses or holds one tool call. Throws only for failures of the system, never for the model's mistakes. */
 export async function executeToolCall(
   call: ToolCallRequest,
   turn: TurnContext,
   deps: ExecutorDependencies,
+): Promise<ExecutedToolCall> {
+  const trace: HandleTrace = { args: [], result: [], rejection: null, idBearing: false };
+  const handles =
+    turn.handles ??
+    agentHandleMap({
+      tenantId: turn.session.tenantId,
+      conversationId: call.conversationId,
+      turnId: turn.turnId,
+    });
+  const outcome = await runCall(call, turn, deps, handles, trace);
+  if (trace.idBearing) deps.countEntityArgs?.(trace.rejection ?? 'resolved');
+  return { ...outcome, handles: trace };
+}
+
+async function runCall(
+  call: ToolCallRequest,
+  turn: TurnContext,
+  deps: ExecutorDependencies,
+  handles: HandleMap,
+  trace: HandleTrace,
 ): Promise<ToolCallOutcome> {
   const idempotencyKey = idempotencyKeyOf(call);
   const toolCallId = toolCallIdOf(turn.session.tenantId, idempotencyKey);
@@ -122,15 +177,42 @@ export async function executeToolCall(
   const refused = checkAllowed(tool, turn);
   if (refused) return { ...id, status: 'rejected', error: refused };
   const parsed = parseInput(tool, call.args);
-  if (!parsed.ok) return { ...id, status: 'rejected', error: parsed.error };
-  const resolved = await resolveHandles(tool.input as ToolInput, parsed.value, turn.handles);
-  if (!resolved.ok) return { ...id, status: 'rejected', error: resolved.error };
-  const input = resolved.value as Input;
-  const risk = riskOf(tool, input, { workspaceId: turn.workspaceId });
-  const tierRefused = checkTier(tool, risk, turn);
-  if (tierRefused) return { ...id, status: 'rejected', error: tierRefused };
+  if (!parsed.ok) {
+    const malformed = malformedHandlePaths(tool.input as ToolInput, parsed.issues);
+    if (malformed.length === 0) return { ...id, status: 'rejected', error: parsed.error };
+    trace.idBearing = true;
+    trace.rejection = 'malformed_id';
+    // Only entity arguments at fault: the model needs the handle hint; with others, every field is listed.
+    const error =
+      malformed.length === parsed.issues.length
+        ? malformedHandleError('unknown_handle', malformed)
+        : malformedHandleError('invalid_args', parsed.error.fields ?? malformed);
+    return { ...id, status: 'rejected', error };
+  }
 
   return deps.db.withTenant(turn.session, async (tx) => {
+    const resolved = await resolveHandles(tool.input as ToolInput, parsed.value, handles, tx);
+    if (!resolved.ok) {
+      trace.idBearing = true;
+      trace.rejection = resolved.rejection;
+      return { ...id, status: 'rejected', error: resolved.error };
+    }
+    trace.idBearing = resolved.entities.length > 0;
+    trace.args = resolved.entities;
+    const input = resolved.value as Input;
+    const risk = riskOf(tool, input, { workspaceId: turn.workspaceId });
+    const tierRefused = checkTier(tool, risk, turn);
+    if (tierRefused) return { ...id, status: 'rejected', error: tierRefused };
+    // The result shows what the call read or wrote; in a tainted turn its new handles are tainted (02 §9.3.1). Per-result
+    // taint (T3.2-16) narrows this to the results that project external content.
+    const shown = async (projection: Json) => {
+      const { value, entities } = await withHandles(projection, handles, tx, {
+        tainted: turn.tainted,
+      });
+      trace.result = entities;
+      return value;
+    };
+
     const repo = createRepo(tx, turn.session.tenantId, agentActor(turn), turn.session.userId);
     if (turn.workspaceId !== null) {
       const workspace = await repo.get('workspaces', turn.workspaceId);
@@ -145,12 +227,22 @@ export async function executeToolCall(
         status: 'executed',
         risk,
         input,
-        result: await withHandles(tool.project(rows, input), turn.handles),
+        result: await shown(tool.project(rows, input)),
         actionGroupId: undefined,
         replayed: false,
       };
     }
-    const write = { tool, input, risk, id, toolCallId, conversationId: call.conversationId };
+    const write = {
+      tool,
+      input,
+      risk,
+      id,
+      toolCallId,
+      conversationId: call.conversationId,
+      // A handle first shown in external content is never a write target without the owner (Behavior 3a "Taint").
+      taintedTarget: resolved.tainted,
+      shown,
+    };
     return runWrite(tx, write, turn, deps);
   });
 }
@@ -162,6 +254,9 @@ interface WriteCall {
   id: Identity;
   toolCallId: string;
   conversationId: string;
+  taintedTarget: boolean;
+  /** The projection as the model reads it, with handles. */
+  shown: (projection: Json) => Promise<Json>;
 }
 
 /** Thrown inside the savepoint to roll the changes back when they show a reason to ask the owner. */
@@ -176,7 +271,7 @@ class HoldForOwner extends Error {
 
 async function runWrite(
   tx: Transaction,
-  { tool, input, risk, id, toolCallId, conversationId }: WriteCall,
+  { tool, input, risk, id, toolCallId, conversationId, taintedTarget, shown }: WriteCall,
   turn: TurnContext,
   deps: ExecutorDependencies,
 ): Promise<ToolCallOutcome> {
@@ -205,7 +300,7 @@ async function runWrite(
       status: 'executed',
       risk,
       input,
-      result: await withHandles(tool.project({ changes: previous.changes }, input), turn.handles),
+      result: await shown(tool.project({ changes: previous.changes }, input)),
       actionGroupId: previous.groupId,
       replayed: true,
     };
@@ -232,7 +327,7 @@ async function runWrite(
 
   const { approval } = turn;
   const known = [
-    ...escalationsBefore(risk, turn),
+    ...escalationsBefore(risk, { tainted: turn.tainted || taintedTarget }),
     ...(tool.confirm ? [tool.confirm.escalation] : []),
   ];
   const now = deps.now();
@@ -292,7 +387,7 @@ async function runWrite(
       status: 'executed',
       risk,
       input,
-      result: await withHandles(tool.project({ changes: run.changes }, input), turn.handles),
+      result: await shown(tool.project({ changes: run.changes }, input)),
       actionGroupId: run.groupId,
       replayed: false,
     };
