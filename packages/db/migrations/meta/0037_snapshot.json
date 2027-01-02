@@ -1,5 +1,5 @@
 {
-  "id": "d90165c7-2275-48f0-938c-226d2ad047ab",
+  "id": "58d8571b-b528-4313-9713-5177b9bb274e",
   "prevId": "a8ba4258-3d5e-42bc-8da7-33ebcf314882",
   "version": "7",
   "dialect": "postgresql",
@@ -9145,6 +9145,27 @@
           "isUnique": false,
           "concurrently": false,
           "method": "gin",
+          "with": {}
+        },
+        "person_merges_tenant_id_into_id_idx": {
+          "name": "person_merges_tenant_id_into_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "into_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
           "with": {}
         }
       },

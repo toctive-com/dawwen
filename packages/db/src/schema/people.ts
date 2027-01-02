@@ -160,6 +160,8 @@ export const person_merges = pgTable(
     }),
     // The undo and the redo look up the latest merge of a person that went.
     index('person_merges_tenant_id_person_ids_idx').using('gin', table.person_ids),
+    // The erasure of a person finds the merges they stayed in (`erasePersonMemory`).
+    index('person_merges_tenant_id_into_id_idx').on(table.tenant_id, table.into_id),
     check('person_merges_person_ids_check', sql`cardinality(${table.person_ids}) >= 1`),
   ],
 );

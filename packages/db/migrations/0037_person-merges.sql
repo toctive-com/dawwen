@@ -22,5 +22,6 @@ ALTER TABLE "person_merges" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "person_merges" ADD CONSTRAINT "person_merges_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "person_merges" ADD CONSTRAINT "person_merges_into_fk" FOREIGN KEY ("tenant_id","into_id") REFERENCES "public"."people"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "person_merges_tenant_id_person_ids_idx" ON "person_merges" USING gin ("person_ids");--> statement-breakpoint
+CREATE INDEX "person_merges_tenant_id_into_id_idx" ON "person_merges" USING btree ("tenant_id","into_id");--> statement-breakpoint
 CREATE POLICY "tenant" ON "person_merges" AS PERMISSIVE FOR ALL TO "dawwen_app", "dawwen_auth", "dawwen_ops" USING ("person_merges"."tenant_id" = current_setting('app.tenant_id')::uuid) WITH CHECK ("person_merges"."tenant_id" = current_setting('app.tenant_id')::uuid);--> statement-breakpoint
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON person_merges FOR EACH ROW EXECUTE FUNCTION set_updated_at();

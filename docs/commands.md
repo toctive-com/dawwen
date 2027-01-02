@@ -164,7 +164,10 @@ Rules for `run`:
   fix-up and kept in its record; a synced one (`delegations`, `meeting_people`) in the command. The facts of
   `memory_facts` (written by the server only) about the people that go move to `into` in the fix-up, whatever their
   status or sensitivity, and go back by id with the undo. The merge and its undo send no `people.interaction`: moving
-  a link is no interaction. A deleted person learns no alias (`learnAlias`), and `person.erase` purges the records of
+  a link is no interaction, and a link the merge makes for `into` keeps the moment the other person was put on the
+  item, so a later interaction job never takes the merge for one. Chained merges (A into B, then B into C) undo newest
+  first: while a later merge that took in one of the same people is not undone, `people.unmerge` refuses with
+  `E_PERSON_MERGED`, and nothing of that undo is written. A deleted person learns no alias (`learnAlias`), and `person.erase` purges the records of
   the merges a person took part in (`erasePersonMemory`, counted in its preview). `PERSON_REFERENCES` of `person-merge.ts` and its test make a
   new table that names a person say how a merge re-points it.
 - The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,

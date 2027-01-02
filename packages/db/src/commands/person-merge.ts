@@ -19,7 +19,7 @@ import {
   type Session,
   unmergePerson,
 } from '@dawwen/core';
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Transaction } from '../database.js';
 import {
   entity_aliases,
@@ -283,6 +283,30 @@ async function restoreMerge(context: FixupContext, personId: string): Promise<vo
   const record = await latestMerge(tx, personId, false);
   if (!record) return;
   const everyone = [record.into_id, ...record.person_ids];
+  // A later merge that is not undone and that took in one of these people (such as the person that stayed, merged into
+  // a third since) recorded their aliases as this merge left them. Undone first, this merge would write rows back that
+  // the later one moved, and the later undo would then move them to the wrong person. So the later merge is undone
+  // first (the usual order of undo, newest first), and until then this undo is refused: nothing of it is written.
+  const later = await tx
+    .select({ id: person_merges.id })
+    .from(person_merges)
+    .where(
+      and(
+        isNull(person_merges.undone_at),
+        ne(person_merges.id, record.id),
+        // Compared in SQL: a JS Date would drop the microseconds of the stored moment.
+        sql`(${person_merges.created_at}, ${person_merges.id}) > (SELECT m.created_at, m.id FROM person_merges m WHERE m.id = ${record.id})`,
+        or(
+          inArray(person_merges.into_id, everyone),
+          sql`${person_merges.person_ids} && ${sql`ARRAY[${sql.join(
+            everyone.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )}]`}`,
+        ),
+      ),
+    )
+    .limit(1);
+  if (later.length > 0) throw new CommandError('E_PERSON_MERGED', ['id']);
   const before = record.aliases.map(fromRow);
   const known = new Set(before.map((row) => row.id));
   const made = new Set(record.created_alias_ids);
@@ -356,6 +380,30 @@ async function restoreMerge(context: FixupContext, personId: string): Promise<vo
   await tx.update(person_merges).set({ undone_at: now }).where(eq(person_merges.id, record.id));
 }
 
+/**
+ * A link of an item that the merge made for the person that stays is the link of a person that went, moved: it keeps
+ * the moment that person was put on the item (the earliest, when several were), not the moment of the merge. The
+ * interactions (`INTERACTION_SOURCES` of interactions.ts) read that moment, so a later `people.interaction` job, such
+ * as one that the redo of the merge sends when it puts the link back, never takes the merge for an interaction.
+ */
+async function dateMovedLinks(
+  tx: Transaction,
+  changes: readonly Change[],
+  merged: readonly string[],
+): Promise<void> {
+  for (const { entity_type, entity_id, before } of changes) {
+    if (entity_type !== 'item_people' || before !== null) continue;
+    await tx.execute(sql`
+      UPDATE item_people AS kept SET created_at = moved.at
+      FROM (
+        SELECT min(old.created_at) AS at FROM item_people AS old, item_people AS made
+        WHERE made.id = ${entity_id} AND old.item_id = made.item_id AND old.role = made.role
+          AND old.person_id IN ${merged}
+      ) AS moved
+      WHERE kept.id = ${entity_id} AND moved.at IS NOT NULL`);
+  }
+}
+
 /** The people that a change of `people` deleted, or brought back. */
 const peopleWhere = (changes: readonly Change[], deleted: boolean) =>
   changes
@@ -372,7 +420,11 @@ const PERSON_FIXUPS: Readonly<Record<string, Prepare>> = {
     const merged = peopleWhere(changes, true);
     if (merged.length === 0) return undefined;
     const { into } = parseArgs(mergePeople, context.args);
-    return prepareMerge(context, into, merged);
+    const fixup = await prepareMerge(context, into, merged);
+    return async () => {
+      await fixup();
+      await dateMovedLinks(context.tx, changes, merged);
+    };
   },
   [unmergePerson.name]: (changes, context) => {
     const [personId] = peopleWhere(changes, false);

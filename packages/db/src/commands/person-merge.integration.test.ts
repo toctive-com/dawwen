@@ -34,6 +34,7 @@ import {
   tenants,
   users,
 } from '../schema/index.js';
+import { touchLastInteraction } from '../interactions.js';
 import type { Job, JobQueue } from '../jobs.js';
 import { createRepo } from './repo.js';
 import { type CommandOrigin, runCommand } from './run.js';
@@ -612,5 +613,59 @@ describe('people.merge on the server (T4.4-07)', () => {
     expect(sent.some(({ data }) => (data as { person_id?: string }).person_id === into)).toBe(
       false,
     );
+  });
+
+  test('chained merges (A into B, then B into C): the older undo is refused until the newer one is undone, then both are exact', async () => {
+    const { into, merged, third } = await given();
+    const everyone = [into, merged, third];
+    const before = await snapshot(everyone);
+    const first = await run(mergePeople, { into, ids: [merged] });
+    const second = await run(mergePeople, { into: third, ids: [into] });
+    const chained = await snapshot(everyone);
+    // Oldest first: refused as a whole, nothing of it written.
+    await expect(undo([first])).rejects.toMatchObject({ code: 'E_PERSON_MERGED' });
+    expect(await snapshot(everyone)).toEqual(chained);
+    // Newest first, as the undo goes: each gives back what it changed, and the names of A route to A again.
+    await undo([second]);
+    await undo([first]);
+    expect(await snapshot(everyone)).toEqual(before);
+    expect((await routing(merged)).length).toBeGreaterThan(0);
+  });
+
+  test('chained merges undone newest first, in one undo of both groups, give everything back', async () => {
+    const { into, merged, third } = await given();
+    const everyone = [into, merged, third];
+    const before = await snapshot(everyone);
+    const first = await run(mergePeople, { into, ids: [merged] });
+    const second = await run(mergePeople, { into: third, ids: [into] });
+    // `undo` takes the last group first.
+    await undo([first, second]);
+    expect(await snapshot(everyone)).toEqual(before);
+  });
+
+  test('merge, undo and redo leave the last interaction of the person that stays at their real latest interaction', async () => {
+    const { into, merged } = await given();
+    const links = await db.withTenant(session, (tx) =>
+      tx
+        .select({ at: item_people.created_at })
+        .from(item_people)
+        .where(and(inArray(item_people.person_id, [into, merged]), isNull(item_people.deleted_at))),
+    );
+    const latest = new Date(Math.max(...links.map(({ at }) => at.getTime())));
+    const group = await run(mergePeople, { into, ids: [merged] });
+    // The link made for the person that stays keeps the moment the other one was put on the item.
+    const made = await db.withTenant(session, (tx) =>
+      tx
+        .select({ at: item_people.created_at })
+        .from(item_people)
+        .where(and(eq(item_people.person_id, into), isNull(item_people.deleted_at))),
+    );
+    expect(made.every(({ at }) => at.getTime() <= latest.getTime())).toBe(true);
+    const undone = await undo([group]);
+    await undo(undone);
+    // The job that the redo's relink sends for the person that stays.
+    const far = new Date('2030-01-01T00:00:00.000Z');
+    const touched = await db.withTenant(session, (tx) => touchLastInteraction(tx, into, far));
+    expect(touched.lastInteractionAt).toEqual(latest);
   });
 });
