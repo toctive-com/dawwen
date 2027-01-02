@@ -946,6 +946,11 @@
       "updated": "2026-12-29",
       "note": "The header's scope chip opens the switcher: a Sheet on phones, the new @dawwen/ui Popover (Menu now uses it) on web and desktop. «كل الشركات» pinned first, then live workspaces by sort_key; a search field from 8 workspaces matches name and name_alt with normalizeArabic. Ctrl/Cmd+0 portfolio, Ctrl/Cmd+1…9 by place (switch-keys.ts, SWITCH_KEYS for T4.7-15 to adopt; shortcut text shown per row). The list (RadioList from @dawwen/ui/radio-list) and the keys load with import(), off the first web route. Jest (ar/en sheet, search, keys) and Playwright (popover, search, reload, keys) in ar/en."
     },
+    "T4.1-09": {
+      "status": "done",
+      "updated": "2027-01-02",
+      "note": "workspaces.list, workspaces.switch (read, no action group) and workspaces.unarchive (write, new F3.2 row) in agent-tools. The switch resolves the spoken name with core suggest over names, name_alt and trusted aliases (best tier only: one match switches, several are up to 5 choices, an archived one is the unarchive offer). The set_scope envelope is clientActionSchema in core; executed outcomes carry clientAction and ui (real ids); applyClientAction in api-client applies it. WorkspaceChoices chips in @dawwen/ui. The runner setting agent_conversations.workspace_id from clientAction and the chat rendering of the chips wait for T3.1-01/T3.1-06."
+    },
     "T4.2-01": {
       "status": "done",
       "updated": "2026-12-29",
