@@ -243,9 +243,9 @@ Rules for `run`:
   command's `issuedAt`, never an argument, and the session's device is `CommandContext.deviceId`, from the device's
   credential on the server; a run with no device is `E_INVALID_ARGS device_id`, so a server-side caller (agent tools)
   passes `RunOptions.deviceId`. The pure state machine and clock are `focus/machine.ts`: a second pause or resume
-  changes nothing, an ended session refuses every step (`E_STATUS_TRANSITION`), a pause, resume, stop or move dated
-  before the session's last transition is stale and changes nothing, and an extend or next-step edit dated so happens at
-  the clock. Every pause and the end insert the active stretch before it as a `time_entries` row (`source` `focus`, or
+  changes nothing, an ended session refuses every step (`E_STATUS_TRANSITION`), a pause, resume or move dated more than
+  2 minutes (`FOCUS_STALE_MS`, the skew of two clocks) before the session's last transition is stale and changes
+  nothing, and within it, like a stop or an edit, happens at that transition. A stop is never dropped. Every pause and the end insert the active stretch before it as a `time_entries` row (`source` `focus`, or
   `manual` for a timer), with the id `deterministicId(tenant, 'time_entries', session, stretch start)`; `paused_at`
   holds the running pause and a resume adds it to `paused_ms`. `timer.start` ends the open session at its start in the
   same action group; when the open one started after the new one was issued (two devices offline), the new one is
@@ -253,7 +253,8 @@ Rules for `run`:
   owner's sessions, so logged time never overlaps, and a span left empty logs nothing. A step that finds its session
   forgotten (more than 2 h past the later of its planned end and the last interaction, or open-ended across the
   `day_rollover` of the last interaction's day) only ends it as `abandoned`, at that moment, logged with confidence
-  0.5. A `timer.stop` after that grace still ends it with the given outcome and note, at the stop, with confidence 0.5.
+  0.5. A `timer.stop` after that grace still ends it with the given outcome and note, at that same moment, with
+  confidence 0.5; whether a step is overdue is judged at its `issuedAt`.
   Ending another device's session, an auto-end, a moved start and a stale step call `context.reconcile()`, so the
   server answers `reconciled` (§3.4 rule 4). `timer.stop` appends its note to the item's body (or keeps it on the entry
   of a timer on a workspace) and does not complete the item: the end dialog sends `items.complete` with it. None has an

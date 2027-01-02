@@ -45,6 +45,7 @@ CREATE INDEX "time_entries_tenant_id_user_id_started_at_idx" ON "time_entries" U
 CREATE INDEX "time_entries_tenant_id_focus_session_id_idx" ON "time_entries" USING btree ("tenant_id","focus_session_id") WHERE "time_entries"."focus_session_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "time_entries_tenant_id_item_id_idx" ON "time_entries" USING btree ("tenant_id","item_id") WHERE "time_entries"."item_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "time_entries_tenant_id_calendar_link_id_idx" ON "time_entries" USING btree ("tenant_id","calendar_link_id") WHERE "time_entries"."calendar_link_id" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "focus_sessions_tenant_id_user_id_ended_at_idx" ON "focus_sessions" USING btree ("tenant_id","user_id","ended_at") WHERE "focus_sessions"."state" = 'ended';--> statement-breakpoint
 ALTER TABLE "focus_sessions" ADD CONSTRAINT "focus_sessions_paused_at_check" CHECK (("focus_sessions"."state" = 'paused') = ("focus_sessions"."paused_at" IS NOT NULL) AND "focus_sessions"."paused_at" >= "focus_sessions"."started_at");--> statement-breakpoint
 CREATE POLICY "tenant" ON "time_entries" AS PERMISSIVE FOR ALL TO "dawwen_app", "dawwen_auth", "dawwen_ops" USING ("time_entries"."tenant_id" = current_setting('app.tenant_id')::uuid) WITH CHECK ("time_entries"."tenant_id" = current_setting('app.tenant_id')::uuid);--> statement-breakpoint
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON time_entries FOR EACH ROW

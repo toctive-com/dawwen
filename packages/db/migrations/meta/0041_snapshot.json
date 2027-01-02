@@ -1,5 +1,5 @@
 {
-  "id": "e999b39e-7908-4187-bf2b-f1019d912e29",
+  "id": "ba641e46-503e-48d5-96ed-bd0552c8ca30",
   "prevId": "18c996b3-ad8f-4407-9de1-b288b076c70c",
   "version": "7",
   "dialect": "postgresql",
@@ -4130,6 +4130,34 @@
           ],
           "isUnique": true,
           "where": "\"focus_sessions\".\"state\" <> 'ended'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "focus_sessions_tenant_id_user_id_ended_at_idx": {
+          "name": "focus_sessions_tenant_id_user_id_ended_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ended_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"focus_sessions\".\"state\" = 'ended'",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -106,6 +106,10 @@ export const focus_sessions = pgTable(
       .on(table.tenant_id, table.user_id)
       .where(sql`${table.state} <> 'ended'`),
     // "اتعلمت خلصت — تقفل الـ focus؟" when the item is completed elsewhere (F5.7 edge cases).
+    // `timer.start` reads the latest end among the owner's sessions: no session starts before it (T5.7-02).
+    index('focus_sessions_tenant_id_user_id_ended_at_idx')
+      .on(table.tenant_id, table.user_id, table.ended_at)
+      .where(sql`${table.state} = 'ended'`),
     index('focus_sessions_tenant_id_item_id_idx')
       .on(table.tenant_id, table.item_id)
       .where(sql`${table.item_id} IS NOT NULL`),

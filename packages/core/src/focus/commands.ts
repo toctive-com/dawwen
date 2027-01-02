@@ -5,10 +5,11 @@
 // again against its state, where `timer.start` ends the open session of another device (`reconciled`, rule 4).
 //
 // Moments come from the command, never from the arguments: `issuedAt` (when the owner acted, as the device knew it, never
-// after the server's clock) and the device from its credential. A session's clock never runs backwards: a pause, resume,
-// stop or move dated before the session's last transition (another device acted later, and synced first) is stale and
-// changes nothing; an edit dated so happens at that moment. Time logged never overlaps: a session never starts before
-// the latest end among the owner's sessions.
+// after the server's clock) and the device from its credential. A session's clock never runs backwards: a pause, resume
+// or move dated more than `FOCUS_STALE_MS` before the session's last transition (another device acted later, and synced
+// first) is stale and changes nothing; within it (clocks of two devices), and for a stop or an edit, the step happens
+// at that transition. Time logged never overlaps: a session never starts before the latest end among the owner's
+// sessions.
 //
 // Lock order: the owner's settings first (they serialize the timer commands of one user, so the open-session index is
 // never what refuses a start), then the sessions in id order, then the item of a note.
@@ -23,7 +24,6 @@ import { CAIRO, prayerTimesAt } from '../time/prayer.js';
 import type { UserDayContext } from '../time/relative.js';
 import { DEFAULT_ZONE, isZone } from '../time/zone.js';
 import {
-  AUTO_END_CONFIDENCE,
   type AutoEnd,
   autoEndOf,
   closingStretch,
@@ -37,6 +37,12 @@ import {
   stretchStart,
 } from './machine.js';
 import { FOCUS_NEXT_STEP_MAX, TIME_ENTRY_NOTE_MAX } from './row.js';
+
+/**
+ * How far before a session's last transition a pause, resume or move may be dated and still happen (at that
+ * transition): the skew of two devices' clocks. Older, it is stale.
+ */
+export const FOCUS_STALE_MS = 2 * 60_000;
 
 /** The longest session that can be planned, in minutes: presets are 25, 50 and 90 (F5.7 Behavior 1). */
 export const FOCUS_MINUTES_MAX = 12 * 60;
@@ -219,21 +225,24 @@ async function autoEnd(context: Context, open: Open, auto: AutoEnd): Promise<voi
   context.reconcile();
 }
 
-/** The steps that change the state, and so are ordered by time: an older one after a newer one is stale. */
-const TRANSITIONS: ReadonlySet<FocusStep> = new Set(['pause', 'resume', 'stop', 'move']);
+/**
+ * The steps that are ordered by time: one older than the session's last transition is stale. A stop is not among
+ * them: it is the owner's end of the session, with an outcome and a note, and is never dropped.
+ */
+const ORDERED: ReadonlySet<FocusStep> = new Set(['pause', 'resume', 'move']);
 
 /**
  * The session of the owner for a step, locked after the owner's settings. Another user's is as unknown as a missing one.
  * Null, with the run `reconciled`, when the step changes nothing: it found the session forgotten and auto-ended it, or
- * it is a transition older than the session's last one (a pause issued offline before a resume of another device that
- * synced first). A stop is the owner's own end, so a forgotten session still ends by it: `overdue` says it came after
- * the auto-end's grace, and the time it logs has the confidence of a guess.
+ * it is a pause, resume or move older than the session's last transition by more than `FOCUS_STALE_MS` (a pause issued
+ * offline before a resume of another device that synced first). A stop is the owner's own end, so a forgotten session
+ * still ends by it: `overdue` is the auto-end it came after, where it ends, with the confidence of a guess.
  */
 async function sessionFor(
   context: Context,
   id: string,
   step: FocusStep,
-): Promise<{ open: Open; next: FocusState; overdue: boolean } | null> {
+): Promise<{ open: Open; next: FocusState; overdue: AutoEnd | null } | null> {
   const day = await ownerDayOf(context);
   const row = await context.lock('focus_sessions', id);
   if (!row || row['user_id'] !== context.session.userId) {
@@ -243,22 +252,22 @@ async function sessionFor(
   const open = await openOf(context, row);
   const last = lastInteractionOf(open);
   const auto = autoEndOf(open.clock, open.at, last, day);
-  const stale = TRANSITIONS.has(step) && ms(context.issuedAt) < ms(last);
-  if (auto && (step !== 'stop' || stale)) {
+  if (auto && step !== 'stop') {
     await autoEnd(context, open, auto);
     return null;
   }
-  if (stale) {
+  if (ORDERED.has(step) && ms(context.issuedAt) < ms(last) - FOCUS_STALE_MS) {
     context.reconcile();
     return null;
   }
-  return { open, next, overdue: auto !== null };
+  return { open, next, overdue: auto };
 }
 
 /**
  * The latest end among the owner's ended sessions, or null: no session starts before it, so the time they log never
  * overlaps (a stop synced before an older offline start, or a start ended at once by a later one). The Repo compares
- * by equality only, so this reads the owner's ended sessions; ended sessions are final, so they are not locked.
+ * by equality only, so this reads the owner's ended sessions (on the server by the partial index
+ * `focus_sessions_tenant_id_user_id_ended_at_idx`); ended sessions are final, so they are not locked.
  */
 async function lastEndOf(context: Context): Promise<number | null> {
   const ended = await context.find('focus_sessions', {
@@ -429,8 +438,11 @@ export const resumeTimer = defineCommand({
  * Ends a session from the end dialog (F5.7 Behavior 6): `done` (خلصت) or `partial` (وقف). Its last stretch becomes a time
  * entry. `note` («وقفت عند…») is appended to the item's body, or kept on the entry of a timer on a workspace. Completing
  * the item is `items.complete`, sent with it by the screen, so that its own undo and its effects stay as they are. A
- * stop that comes after the auto-end's grace is still the owner's: the session ends at the stop, with the outcome and
- * note given, and the time logged has the confidence of a guess.
+ * stop dated before the session's last transition (a resume of another device that synced first) still ends it, at
+ * that transition, with the outcome and note given: `reconciled`, since the time it closes is not the device's. A stop
+ * that comes after the auto-end's grace is still the owner's too: the session ends where the auto-end would have ended
+ * it (the later of the planned end and the last interaction), with the outcome and note given, and the time logged
+ * has the confidence of a guess.
  */
 export const stopTimer = defineCommand({
   name: 'timer.stop',
@@ -446,10 +458,11 @@ export const stopTimer = defineCommand({
     const found = await sessionFor(context, id, 'stop');
     if (!found) return;
     const { open, overdue } = found;
+    if (ms(context.issuedAt) < ms(open.at)) context.reconcile();
     const itemId = text(open.row['item_id']);
-    await endSession(context, open, open.at, outcome, {
+    await endSession(context, open, overdue?.ended_at ?? open.at, outcome, {
       note: itemId === null ? (note ?? null) : null,
-      ...(overdue ? { confidence: AUTO_END_CONFIDENCE } : {}),
+      ...(overdue ? { confidence: overdue.confidence } : {}),
     });
     if (note === undefined || itemId === null) return;
     const item = await context.lock('items', itemId);
