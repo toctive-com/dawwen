@@ -6,7 +6,7 @@ import { tagNameSchema } from '@dawwen/core';
 import { z } from 'zod';
 import { defineToolSchema } from './define.js';
 import { handleOf } from './handle.js';
-import { bulkAbove } from './risk.js';
+import { bulkAbove, distinctCount } from './risk.js';
 
 /** The most items one tag call changes. More than `BULK_THRESHOLD` of them is bulk. */
 export const TAG_ITEMS_MAX = 50;
@@ -23,9 +23,9 @@ export const applyTagSchema = defineToolSchema({
     'business when there is none. e.g. «حط وسم ضرايب على التاسكات دي»',
   input,
   tier: 'write',
-  risk: ({ item_ids }) => bulkAbove(item_ids.length),
+  risk: ({ item_ids }) => bulkAbove(distinctCount(item_ids)),
   describe: ({ item_ids, tag }, { t }) =>
-    t('tools.tags.apply', { count: item_ids.length, tag: tagNameOf(tag) }),
+    t('tools.tags.apply', { count: distinctCount(item_ids), tag: tagNameOf(tag) }),
   scope: 'workspace',
 });
 
@@ -35,9 +35,9 @@ export const removeTagSchema = defineToolSchema({
     'Take a tag off items. The tag stays for other items. e.g. «شيل وسم موردين من التاسك ده»',
   input,
   tier: 'write',
-  risk: ({ item_ids }) => bulkAbove(item_ids.length),
+  risk: ({ item_ids }) => bulkAbove(distinctCount(item_ids)),
   describe: ({ item_ids, tag }, { t }) =>
-    t('tools.tags.remove', { count: item_ids.length, tag: tagNameOf(tag) }),
+    t('tools.tags.remove', { count: distinctCount(item_ids), tag: tagNameOf(tag) }),
   scope: 'workspace',
 });
 

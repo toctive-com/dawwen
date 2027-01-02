@@ -96,12 +96,15 @@ export const updateProjectSchema = defineToolSchema({
   tier: 'write',
   // Archiving takes the project and its items out of every list (02 §5.3, F3.2 Behavior 2): the owner confirms it.
   risk: ({ status }): Risk => (status === 'archived' ? 'bulk' : 'write'),
-  describe: (input, { t }) =>
-    input.status === null
-      ? t('tools.projects.update', {
-          count: PROJECT_UPDATE_FIELDS.filter((field) => input[field] !== null).length,
-        })
-      : t('tools.projects.set_status', { status: t(`projects.status_${input.status}`) }),
+  // The card names everything the call changes: an archive held as bulk must not carry a rename the owner never saw.
+  describe: (input, { t }) => {
+    const count = PROJECT_UPDATE_FIELDS.filter((field) => input[field] !== null).length;
+    if (input.status === null) return t('tools.projects.update', { count });
+    const status = t(`projects.status_${input.status}`);
+    return count === 0
+      ? t('tools.projects.set_status', { status })
+      : t('tools.projects.update_and_set_status', { count, status });
+  },
   scope: 'workspace',
 });
 

@@ -164,6 +164,13 @@ describe('[T4.2-11] the F4.2 tools in the catalog', () => {
     const status = (n: number) => ({ item_ids: handles('I', n), status: 'done' });
     expect(risk(setItemStatusTool, status(5))).toBe('write');
     expect(risk(setItemStatusTool, status(6))).toBe('bulk');
+    // A handle given twice is one item: six copies of one handle are not bulk.
+    const same = { item_ids: Array.from({ length: 6 }, () => 'I1'), status: 'done' };
+    expect(risk(setItemStatusTool, same)).toBe('write');
+    expect(risk(applyTagTool, { item_ids: ['I1', 'I1', 'I1', 'I1', 'I1', 'I1'], tag: 'س' })).toBe(
+      'write',
+    );
+    expect(risk(removeTagTool, { item_ids: [...handles('I', 5), 'I1'], tag: 'س' })).toBe('write');
     const tagged = (n: number) => ({ item_ids: handles('I', n), tag: 'ضرايب' });
     expect(risk(applyTagTool, tagged(1))).toBe('write');
     expect(risk(applyTagTool, tagged(6))).toBe('bulk');
@@ -184,6 +191,10 @@ describe('[T4.2-11] ar/en previews', () => {
       ar: 'tools.items.set_status{"count":3,"status":"items.status_in_progress"}',
       en: 'tools.items.set_status{"count":3,"status":"items.status_in_progress"}',
     });
+    // A handle given twice is counted once.
+    expect(both(setItemStatusTool, { item_ids: ['I1', 'I1', 'I2'], status: 'done' }).en).toBe(
+      'tools.items.set_status{"count":2,"status":"items.status_done"}',
+    );
     // `inbox` is named by the chip's label, «مش متصنّف / Unfiled», never by the tab's (F4.2 Behavior 3).
     expect(preview(1, 'inbox').ar).toBe(
       'tools.items.set_status{"count":1,"status":"items.status_inbox"}',
@@ -210,13 +221,18 @@ describe('[T4.2-11] ar/en previews', () => {
     expect(
       both(updateProjectTool, { ...update, name: 'الحملة', target_date: '', status: null }).en,
     ).toBe('tools.projects.update{"count":2}');
+    // An archive held as bulk names the rename that comes with it: the owner approves all of it.
+    expect(both(updateProjectTool, { ...update, name: 'الحملة', status: 'archived' })).toEqual({
+      ar: 'tools.projects.update_and_set_status{"count":1,"status":"projects.status_archived"}',
+      en: 'tools.projects.update_and_set_status{"count":1,"status":"projects.status_archived"}',
+    });
     expect(both(moveProjectTool, { project_id: 'J1', workspace_id: 'W2' }).en).toBe(
       'tools.projects.move',
     );
   });
 
   test('the tag tools count the items and name the tag without its #', () => {
-    expect(both(applyTagTool, { item_ids: ['I1', 'I2'], tag: '#ضرايب' }).ar).toBe(
+    expect(both(applyTagTool, { item_ids: ['I1', 'I2', 'I2'], tag: '#ضرايب' }).ar).toBe(
       'tools.tags.apply{"count":2,"tag":"ضرايب"}',
     );
     expect(both(removeTagTool, { item_ids: handles('I', 3), tag: 'موردين' }).en).toBe(
@@ -240,6 +256,10 @@ describe('[T4.2-11] ar/en previews', () => {
         updateProjectTool,
         { project_id: 'J1', name: null, description: null, target_date: null, status },
       ]),
+      [
+        updateProjectTool,
+        { project_id: 'J1', name: 'س', description: null, target_date: null, status: 'archived' },
+      ],
       ...['inbox', 'todo', 'in_progress', 'waiting', 'done', 'cancelled', 'someday'].map(
         (status): [AnyTool, object] => [setItemStatusTool, { item_ids: ['I1'], status }],
       ),
@@ -529,7 +549,7 @@ describe('[T4.2-11] projects.move', () => {
     ).toMatchObject({ items: 0 });
   });
 
-  test('the result counts the items that moved', () => {
+  test('the result names the project and the business, with no count the changes could not tell', () => {
     const moved = (id: string) => ({
       entity_type: 'items',
       entity_id: id,
@@ -544,7 +564,6 @@ describe('[T4.2-11] projects.move', () => {
     ).toEqual({
       moved: { $handle: 'project', id: testId(1) },
       to: { $handle: 'workspace', id: shop },
-      items: 2,
     });
   });
 });

@@ -359,6 +359,27 @@ describe('[T4.2-11] projects.update', () => {
     expect(await projectRow(id)).toMatchObject({ status: 'archived' });
   });
 
+  test('a rename with an archive is held with a preview that names both, and writes neither', async () => {
+    const { id } = await projectOf(office(), { name: 'قبل' });
+    const handles = memoryHandleMap();
+    const card = held(
+      await run(handles, 'projects__update', {
+        project_id: await handles.issue('project', id),
+        name: 'بعد',
+        description: null,
+        target_date: null,
+        status: 'archived',
+      }),
+    );
+    expect(card).toMatchObject({
+      risk: 'bulk',
+      preview: {
+        en: 'en:tools.projects.update_and_set_status{"count":1,"status":"en:projects.status_archived"}',
+      },
+    });
+    expect(await projectRow(id)).toMatchObject({ name: 'قبل', status: 'active' });
+  });
+
   test('a transition the project cannot make is refused, and the rename with it is rolled back', async () => {
     const { id } = await projectOf(office(), { name: 'الاسم الأول' });
     await seed(session, (repo) => repo.update('projects', id, { status: 'paused' }));
@@ -382,9 +403,11 @@ describe('[T4.2-11] projects.update', () => {
 });
 
 describe('[T4.2-11] projects.move (bulk)', () => {
-  test('[F4.2-AC3] a project with 12 items waits with the count on the card, then moves them all in one group', async () => {
-    const { id, taskIds } = await projectOf(office(), { tasks: 12 });
-    const [tagged = ''] = taskIds;
+  test('[F4.2-AC3] a project with 12 items (and a deleted one) waits with the count on the card, then moves them all in one group', async () => {
+    const { id, taskIds } = await projectOf(office(), { tasks: 13 });
+    const [tagged = '', deleted = ''] = taskIds;
+    // In Recently deleted: it goes with its project, but the owner does not count it.
+    await seed(session, (repo) => repo.update('items', deleted, { deleted_at: now.toISOString() }));
     const officeTag = await tagOf(`مكتب ${count}`, office());
     const everywhere = await tagOf(`عام ${count}`, null);
     const handles = memoryHandleMap();
@@ -417,7 +440,7 @@ describe('[T4.2-11] projects.move (bulk)', () => {
     const moved = executed(
       await executeToolCall(call, turnOf(handles, { approval: approvalOf(card) }), deps),
     );
-    expect(moved.result).toEqual({ moved: J, to: W, items: 12 });
+    expect(moved.result).toEqual({ moved: J, to: W });
     expect(await projectRow(id)).toMatchObject({ workspace_id: shop() });
     expect((await itemRows(taskIds)).every((row) => row.workspace_id === shop())).toBe(true);
     // The office's tag stays behind (F4.2 Behavior 5); the tenant-wide one goes with the item.
@@ -428,7 +451,7 @@ describe('[T4.2-11] projects.move (bulk)', () => {
     const again = executed(
       await executeToolCall(call, turnOf(handles, { approval: approvalOf(card) }), deps),
     );
-    expect(again).toMatchObject({ replayed: true, result: { moved: J, to: W, items: 12 } });
+    expect(again).toMatchObject({ replayed: true, result: { moved: J, to: W } });
     expect(await groupsOf(moved.toolCallId)).toHaveLength(1);
   });
 });

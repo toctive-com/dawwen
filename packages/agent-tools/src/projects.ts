@@ -185,17 +185,13 @@ export const updateProjectTool = defineTool(updateProjectSchema, {
 export const moveProjectTool = defineTool(moveProjectSchema, {
   command: moveProject,
   args: ({ project_id, workspace_id }) => [{ id: project_id, workspace_id }],
-  project: ({ changes }, { project_id, workspace_id }) => ({
+  // No count of items: the changes, which a replay projects again, hold only the moved column, so they cannot tell the
+  // deleted items (which go too, staying in their project) from the live ones. The card counted the live ones.
+  project: (_result, { project_id, workspace_id }) => ({
     moved: entityRef('project', project_id),
     to: entityRef('workspace', workspace_id),
-    items: new Set(
-      changes
-        .filter(({ entity_type }) => entity_type === 'items')
-        .map(({ entity_id }) => entity_id),
-    ).size,
   }),
-  // F4.2-AC3: "12 حاجة هتتنقل". The deleted items go too (they stay in their project), but the owner counts the
-  // ones they see.
+  // F4.2-AC3: "12 حاجة هتتنقل". The deleted items go too, but the owner counts the ones they see.
   card: async ({ get, find }, { project_id, workspace_id }) => {
     const project = await get('projects', project_id);
     const items = isLive(project)

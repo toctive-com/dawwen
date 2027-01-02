@@ -31,3 +31,6 @@ export const maxRisk = (first: Risk, ...rest: readonly Risk[]): Risk =>
 /** `bulk` for a count of items above `BULK_THRESHOLD`, otherwise `base`. */
 export const bulkAbove = (count: number, base: Risk = 'write'): Risk =>
   count > BULK_THRESHOLD ? maxRisk(base, 'bulk') : base;
+
+/** How many different entities a list of handles names: a handle given twice is one item, for the risk and the preview. */
+export const distinctCount = (handles: readonly string[]): number => new Set(handles).size;

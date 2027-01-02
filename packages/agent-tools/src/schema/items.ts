@@ -6,7 +6,7 @@ import { itemStatusSchema } from '@dawwen/core';
 import { z } from 'zod';
 import { defineToolSchema } from './define.js';
 import { handleOf } from './handle.js';
-import { bulkAbove } from './risk.js';
+import { bulkAbove, distinctCount } from './risk.js';
 
 /** The most items one status call changes. More than `BULK_THRESHOLD` of them is bulk. */
 export const STATUS_ITEMS_MAX = 50;
@@ -21,10 +21,13 @@ export const setItemStatusSchema = defineToolSchema({
     status: itemStatusSchema,
   }),
   tier: 'write',
-  risk: ({ item_ids }) => bulkAbove(item_ids.length),
+  risk: ({ item_ids }) => bulkAbove(distinctCount(item_ids)),
   // The label of the chips (MSA, D-061): «مش متصنّف / Unfiled» for `inbox`, never "Inbox" (F4.2 Behavior 3).
   describe: ({ item_ids, status }, { t }) =>
-    t('tools.items.set_status', { count: item_ids.length, status: t(`items.status_${status}`) }),
+    t('tools.items.set_status', {
+      count: distinctCount(item_ids),
+      status: t(`items.status_${status}`),
+    }),
   scope: 'workspace',
 });
 

@@ -43,6 +43,16 @@ test('[T4.2-11] the project tools', () => {
   expect(en.t('tools.projects.set_status', { status: en.t('projects.status_paused') })).toBe(
     'Set a project to “Paused”',
   );
+  const archived = { status: ar.t('projects.status_archived') };
+  expect(ar.t('tools.projects.update_and_set_status', { count: 1, ...archived })).toBe(
+    'تعديل خانة في بيانات مشروع وتغيير حالته إلى «مؤرشف»',
+  );
+  expect(
+    en.t('tools.projects.update_and_set_status', {
+      count: 2,
+      status: en.t('projects.status_archived'),
+    }),
+  ).toBe('Edit 2 fields of a project and set it to “Archived”');
   expect([ar.t('tools.projects.move'), en.t('tools.projects.move')]).toEqual([
     'نقل مشروع بكل حاجاته لنشاط تاني',
     'Move a project and its items to another business',
