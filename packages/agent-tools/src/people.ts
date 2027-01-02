@@ -259,26 +259,24 @@ export const createPersonTool = defineTool(createPersonSchema, {
   },
   // D-050: a new person is never made without the owner's tap, even when they asked for it. The card offers "add"
   // and "the same as…" with the people most like the name, in every business.
-  confirm: {
-    escalation: 'new_person',
-    card: async (context, { display_name, name_alt }) => ({
-      kind: 'create_or_merge',
-      name: display_name,
-      similar: (
-        await searchPeople(
-          context,
-          [display_name, ...(name_alt === null ? [] : [name_alt])],
-          null,
-          SIMILAR_PEOPLE,
-        )
-      ).map((person) => ({
-        person_id: person.id,
-        display_name: person.name,
-        matched: person.matched,
-        match: person.tier,
-      })),
-    }),
-  },
+  confirm: { escalation: 'new_person' },
+  card: async (context, { display_name, name_alt }) => ({
+    kind: 'create_or_merge',
+    name: display_name,
+    similar: (
+      await searchPeople(
+        context,
+        [display_name, ...(name_alt === null ? [] : [name_alt])],
+        null,
+        SIMILAR_PEOPLE,
+      )
+    ).map((person) => ({
+      person_id: person.id,
+      display_name: person.name,
+      matched: person.matched,
+      match: person.tier,
+    })),
+  }),
 });
 
 export const updatePersonTool = defineTool(updatePersonSchema, {

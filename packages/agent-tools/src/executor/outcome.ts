@@ -2,7 +2,7 @@
 // What the executor answers: an outcome for the runner, which persists it (`agent_tool_calls`, F3.1/F3.4), and the
 // JSON the model reads as the tool result. The model's text never carries ids of rows, values of the owner's data or
 // stack traces: codes, field paths and one English hint, so a model can correct itself and nothing leaks.
-import type { Json } from '@dawwen/core';
+import type { ClientAction, Json } from '@dawwen/core';
 import type { Risk } from '../schema/index.js';
 
 export const MODEL_ERROR_CODES = Object.freeze([
@@ -82,7 +82,7 @@ export type ToolCallOutcome = Identified &
         lockedFields: readonly string[];
         preview: { ar: string; en: string };
         /**
-         * What the card shows besides the preview, from the tool's `confirm.card` (the similar people of a new person,
+         * What the card shows besides the preview, from the tool's `card` (the similar people of a new person,
          * D-050), read when the call was held. For the owner, not the model: ids are ids. Null: the tool has none.
          */
         card: Json | null;
@@ -94,6 +94,13 @@ export type ToolCallOutcome = Identified &
         result: Json;
         actionGroupId: string | undefined;
         replayed: boolean;
+        /**
+         * The directive the device applies (`set_scope` of `workspaces.switch`), with real ids; the runner sends it to
+         * the client and keeps the conversation's workspace in step. Null for every write and most reads.
+         */
+        clientAction: ClientAction | null;
+        /** What the screens show besides the text (chips of a question), with real ids. Null: nothing. */
+        ui: Json | null;
       }
   );
 

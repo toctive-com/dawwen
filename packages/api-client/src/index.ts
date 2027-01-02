@@ -7,4 +7,9 @@ export {
   createApiClient,
   RequestError,
 } from './client.js';
+export {
+  applyClientAction,
+  type ClientActionHandlers,
+  type ClientActionResult,
+} from './client-action.js';
 export type { components, paths } from './schema.gen.js';

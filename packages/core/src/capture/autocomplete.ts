@@ -36,6 +36,11 @@ export interface AutocompleteSuggestion {
   tier: AutocompleteTier;
   /** The name that matched: `entity.name`, or an other name the UI may show next to it ("حسن · 7assan"). */
   matched: string;
+  /**
+   * The query is the whole of that name, or of its words from one on, not only their start: always for `exact`, never
+   * for `prefix`; for `fuzzy`, when it sounds like all of it ("mat3am" and «المطعم», not «مطعم التجمع»).
+   */
+  whole: boolean;
 }
 
 /**
@@ -77,6 +82,34 @@ const withoutArticle = (word: string): string | null => {
   const article = ARTICLES.find((a) => word.startsWith(a) && word.length - a.length >= MIN_REST);
   return article ? word.slice(article.length) : null;
 };
+
+/**
+ * An article said as a word of its own before a name: "el mat3am", "il nour", "the agency", «ال مطعم». The Arabic one
+ * written onto the word is dropped by `withoutArticle`; this is the same for the way Franco and English write it.
+ */
+const SPOKEN_ARTICLES: ReadonlySet<string> = new Set(['el', 'al', 'il', 'the', 'ال']);
+
+/** A folded query without the article word it starts with, when a name follows it. */
+const withoutSpokenArticle = (plain: string): string => {
+  const space = plain.indexOf(' ');
+  if (space < 0 || !SPOKEN_ARTICLES.has(plain.slice(0, space))) return plain;
+  return plain.slice(space + 1).trimStart();
+};
+
+const LETTER = /[\p{L}\p{N}]/gu;
+
+/**
+ * How many letters of a query name something: without its article, as a word ("el", "the") or written on ("ال" of
+ * «الم»). «ال», "الـ" and "el" name nothing (0), «م» one letter. A caller that acts on a guess (the agent's
+ * `workspaces.switch`) trusts a prefix or a near match only for a query of a few letters.
+ */
+export function queryLetters(query: string): number {
+  const plain = withoutSpokenArticle(plainFold(query.trim()));
+  if (SPOKEN_ARTICLES.has(plain)) return 0;
+  const article = ARTICLES.find((a) => plain.startsWith(a));
+  const rest = article ? plain.slice(article.length) : plain;
+  return rest.match(LETTER)?.length ?? 0;
+}
 
 /** `_` joins the words of a token ("@حسن_علي"), so it reads as a space here. */
 const unjoin = (text: string): string => (text.includes('_') ? text.replace(/_+/gu, ' ') : text);
@@ -259,13 +292,13 @@ const TIER_ORDER: Readonly<Record<AutocompleteTier, number>> = { exact: 0, prefi
 
 interface Match {
   tier: AutocompleteTier;
-  /** [tier, other name, place]: lower is better. */
-  rank: readonly [number, number, number];
+  /** [tier, not whole, other name, place]: lower is better. */
+  rank: readonly [number, number, number, number];
   name: number;
 }
 
 const compareRank = (a: Match['rank'], b: Match['rank']): number =>
-  a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3];
 
 /** Whether the entity may be suggested in the workspace that the capture goes to (`null`: the portfolio, all of them). */
 const isInScope = (entity: AutocompleteEntity, workspaceId: string | null): boolean =>
@@ -300,9 +333,9 @@ export function suggest(
   const scope = options.kind === 'workspace' ? null : options.workspaceId;
   const inScope = kind.entities.map((entity) => isInScope(entity, scope));
   const matches = new Map<number, Match>();
-  const record = (key: Key, tier: AutocompleteTier, place: number) => {
+  const record = (key: Key, tier: AutocompleteTier, place: number, whole = tier === 'exact') => {
     if (!inScope[key.entity]) return;
-    const rank = [TIER_ORDER[tier], key.name === 0 ? 0 : 1, place] as const;
+    const rank = [TIER_ORDER[tier], whole ? 0 : 1, key.name === 0 ? 0 : 1, place] as const;
     const best = matches.get(key.entity);
     if (!best || compareRank(rank, best.rank) < 0) {
       matches.set(key.entity, { tier, rank, name: key.name });
@@ -312,7 +345,7 @@ export function suggest(
   const folds = foldsOf(options.kind, options.query.trim());
   if (folds.length === 0) {
     kind.entities.forEach((_, entity) => {
-      if (inScope[entity]) matches.set(entity, { tier: 'prefix', rank: [1, 0, 0], name: 0 });
+      if (inScope[entity]) matches.set(entity, { tier: 'prefix', rank: [1, 1, 0, 0], name: 0 });
     });
   }
   for (const fold of folds) {
@@ -323,11 +356,17 @@ export function suggest(
   }
   if (folds.length > 0 && matches.size < limit) {
     // By sound: "7as" and «حسن», "hassan" and «حسن», "mat3am" and «مطعم». Two signs at least, so "@7a" is not everyone.
-    const sound = soundsOf(plainFold(options.query))[0] ?? '';
+    // A spoken article is no part of the name: "el mat3am" sounds like «المطعم», whose sound keys drop «ال».
+    const bare = withoutSpokenArticle(plainFold(options.query.trim()));
+    const sound = soundsOf(bare)[0] ?? '';
     if ([...sound].length >= 2) {
-      for (const key of startingWith(kind.sounds, sound)) record(key, 'fuzzy', key.place);
+      for (const key of startingWith(kind.sounds, sound)) {
+        record(key, 'fuzzy', key.place, key.key === sound);
+      }
     }
-    for (const fold of folds) {
+    const typoFolds =
+      bare === folds[0] ? folds : [...new Set([...folds, ...foldsOf(options.kind, bare)])];
+    for (const fold of typoFolds) {
       const letters = [...fold];
       const typos = typosFor(letters.length);
       if (typos === 0 || letters[0] === undefined) continue;
@@ -364,6 +403,7 @@ export function suggest(
       entity,
       tier: match.tier,
       matched: names[match.name] ?? entity.name,
+      whole: match.rank[1] === 0,
     }));
 }
 

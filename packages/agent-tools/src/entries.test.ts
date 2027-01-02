@@ -60,6 +60,7 @@ describe('[F3.2] client and server entries', () => {
       'MODEL_ERROR_CODES',
       'TOOLS',
       'argsHashOf',
+      'callOf',
       'defineTool',
       'entityRef',
       'executeToolCall',

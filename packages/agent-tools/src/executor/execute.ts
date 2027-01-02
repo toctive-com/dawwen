@@ -47,7 +47,7 @@ import {
   runCommands,
   type Transaction,
 } from '@dawwen/db';
-import type { AnyTool, CommandTool, QueryContext } from '../define.js';
+import { type AnyTool, type CommandTool, commandCallsOf, type QueryContext } from '../define.js';
 import type { Catalog, PreviewContext, PreviewLocale, Risk, ToolInput } from '../schema/index.js';
 import { riskOf } from '../schema/index.js';
 import {
@@ -132,14 +132,20 @@ export async function executeToolCall(
 
   return deps.db.withTenant(turn.session, async (tx) => {
     const repo = createRepo(tx, turn.session.tenantId, agentActor(turn), turn.session.userId);
+    // The conversation's workspace may have been deleted since it began. Only a tool that leads out of it runs then,
+    // and it runs in the portfolio.
+    let scoped = turn;
     if (turn.workspaceId !== null) {
       const workspace = await repo.get('workspaces', turn.workspaceId);
       if (!workspace || workspace['deleted_at'] !== null) {
-        return { ...id, status: 'rejected', error: notFound(['workspaces']) };
+        if (tool.kind !== 'query' || tool.runsWithoutWorkspace !== true) {
+          return { ...id, status: 'rejected', error: notFound(['workspaces']) };
+        }
+        scoped = { ...turn, workspaceId: null };
       }
     }
     if (tool.kind === 'query') {
-      const rows: unknown = await tool.query(queryContext(tx, turn, deps), input);
+      const rows: unknown = await tool.query(queryContext(tx, scoped, deps), input);
       return {
         ...id,
         status: 'executed',
@@ -148,6 +154,8 @@ export async function executeToolCall(
         result: await withHandles(tool.project(rows, input), turn.handles),
         actionGroupId: undefined,
         replayed: false,
+        clientAction: tool.clientAction?.(rows, input) ?? null,
+        ui: tool.ui?.(rows, input) ?? null,
       };
     }
     const write = { tool, input, risk, id, toolCallId, conversationId: call.conversationId };
@@ -208,6 +216,8 @@ async function runWrite(
       result: await withHandles(tool.project({ changes: previous.changes }, input), turn.handles),
       actionGroupId: previous.groupId,
       replayed: true,
+      clientAction: null,
+      ui: null,
     };
   }
 
@@ -227,7 +237,7 @@ async function runWrite(
     input,
     lockedFields,
     preview,
-    card: tool.confirm ? await tool.confirm.card(queryContext(tx, turn, deps), input) : null,
+    card: tool.card ? await tool.card(queryContext(tx, turn, deps), input) : null,
   });
 
   const { approval } = turn;
@@ -248,18 +258,16 @@ async function runWrite(
     if (cap) return { ...id, status: 'rejected', error: cap };
   }
 
-  const calls = tool
-    .args(input, {
-      workspaceId: turn.workspaceId,
-      session,
-      now: now.toISOString(),
-      newId: deps.newId,
-    })
-    .map((args: unknown) => ({ command: tool.command, args }));
   // The commands always run in a savepoint, also for a call held before running (a dry run, always rolled back): the
   // changes show what the preview must tell the owner (locked fields, other workspaces), and an approved call is
   // checked again against what its preview showed.
   try {
+    // Read before the savepoint: a tag of that name, the end of a list. A refusal here (no such tag) is the model's.
+    const calls = await commandCallsOf(tool, input, {
+      ...queryContext(tx, turn, deps),
+      now: now.toISOString(),
+      newId: deps.newId,
+    });
     const run = await tx.transaction(async (savepoint) => {
       const done = await runCommands(savepoint, calls, {
         session,
@@ -297,6 +305,8 @@ async function runWrite(
       result: await withHandles(tool.project({ changes: run.changes }, input), turn.handles),
       actionGroupId: run.groupId,
       replayed: false,
+      clientAction: null,
+      ui: null,
     };
   } catch (error) {
     if (error instanceof HoldForOwner) return await hold(error.escalations, error.lockedFields);
