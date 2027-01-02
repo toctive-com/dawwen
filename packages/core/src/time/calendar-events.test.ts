@@ -310,7 +310,6 @@ describe('R16: Hijri events', () => {
   });
 
   test.each([
-    [{ time: { hour: 5, minute: 0, clock: '12h_spoken' as const } }, 'hijri_event_with_time'],
     [
       {
         recurrence: {
@@ -337,6 +336,146 @@ describe('R16: Hijri events', () => {
       context(NOW),
     );
     expect(result).toEqual({ ok: false, reason: 'not_implemented', feature });
+  });
+
+  describe('a clock time on the event day (R16 × R03)', () => {
+    const FIRST_DAY = '2027-02-08';
+    const cairo = (time: string) => new Date(`${FIRST_DAY}T${time}:00+02:00`).toISOString();
+    const at = (time: string) => ({ kind: 'instant', at: cairo(time) });
+    const clock = (hour: number) => ({ time: { hour, minute: 0, clock: '12h_spoken' as const } });
+    const firstDay = (raw: string, fields: Partial<WhenSpec> = {}) =>
+      spec(raw, { role: 'remind', hijri_event: 'ramadan_start', ...fields });
+
+    test('the hour in the words applies when the model left `time` empty', () => {
+      const resolution = resolved(
+        resolveEgyptianExpression(firstDay('أول يوم رمضان الساعة 5'), context(NOW)),
+      );
+      expect(resolution).toMatchObject({
+        value: at('17:00'),
+        precision: 'exact',
+        rule: 'R16',
+        ambiguity: null,
+        calendar_unconfirmed: 'computed',
+      });
+    });
+
+    test('the model’s `time` applies too, and the words win over it (T2.4-04)', () => {
+      expect(
+        resolved(
+          resolveEgyptianExpression(firstDay('أول يوم رمضان الساعة 5', clock(5)), context(NOW)),
+        ).value,
+      ).toEqual(at('17:00'));
+      expect(
+        resolved(
+          resolveEgyptianExpression(firstDay('أول يوم رمضان الساعة 4', clock(5)), context(NOW)),
+        ).value,
+      ).toEqual(at('16:00'));
+    });
+
+    test('a bare 7–11 far ahead is its morning reading; `ask` asks which half', () => {
+      expect(
+        resolved(resolveEgyptianExpression(firstDay('أول يوم رمضان الساعة 8'), context(NOW))),
+      ).toMatchObject({ value: at('08:00'), ambiguity: null, confidence: 1 });
+      const ask = context(NOW, { time_prefs: { bare_hour_policy: 'ask' } });
+      expect(
+        resolved(resolveEgyptianExpression(firstDay('أول يوم رمضان الساعة 8'), ask)),
+      ).toMatchObject({
+        value: at('08:00'),
+        confidence: 0.6,
+        ambiguity: {
+          options: [
+            { key: 'am', value: at('08:00') },
+            { key: 'pm', value: at('20:00') },
+          ],
+        },
+      });
+    });
+
+    test('said on the day: both readings asked within 18 h; once the first is over, refused', () => {
+      expect(
+        resolved(
+          resolveEgyptianExpression(
+            firstDay('أول يوم رمضان الساعة 8'),
+            context(`${FIRST_DAY}T07:00:00+02:00`),
+          ),
+        ),
+      ).toMatchObject({
+        value: at('08:00'),
+        confidence: 0.6,
+        ambiguity: { options: [{ key: 'am' }, { key: 'pm' }] },
+      });
+      // 08:00 is over and 20:00 is still ahead: the hour is not re-read as 20:00 without asking (R06's rule).
+      expect(
+        resolveEgyptianExpression(
+          firstDay('أول يوم رمضان الساعة 8'),
+          context(`${FIRST_DAY}T09:00:00+02:00`),
+        ),
+      ).toEqual({ ok: false, reason: 'not_implemented', feature: 'hijri_event_time_passed' });
+    });
+
+    test('a time already over on the event day is refused, never a past instant', () => {
+      expect(
+        resolveEgyptianExpression(
+          firstDay('أول يوم رمضان الساعة 5'),
+          context(`${FIRST_DAY}T18:00:00+02:00`),
+        ),
+      ).toEqual({ ok: false, reason: 'not_implemented', feature: 'hijri_event_time_passed' });
+    });
+
+    test('a count of days is not read as an hour: «بعد العيد بـ 3 أيام الصبح» is 09:00', () => {
+      for (const [raw, relation, days] of [
+        ['بعد العيد بـ 3 أيام الصبح', 'after', 3],
+        ['عيد الفطر بـ 3 ايام الصبح', 'on', 3],
+      ] as const) {
+        const resolution = resolved(
+          resolveEgyptianExpression(
+            spec(raw, {
+              role: 'remind',
+              relation,
+              hijri_event: 'eid_fitr',
+              part_of_day: 'morning',
+              offset: offset({ days }),
+            }),
+            context(NOW),
+          ),
+        );
+        expect(resolution.value.kind).toBe('instant');
+        if (resolution.value.kind === 'instant') {
+          const hour = new Date(resolution.value.at).toLocaleString('en-GB', {
+            timeZone: 'Africa/Cairo',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          expect(hour).toBe('09:00');
+        }
+      }
+    });
+
+    test('a time log, a range or «بعد العيد» with a time is not built yet: F2.9 asks', () => {
+      const refused = { ok: false, reason: 'not_implemented', feature: 'hijri_event_with_time' };
+      expect(
+        resolveEgyptianExpression(
+          firstDay('فطرت أول يوم رمضان الساعة 5', { role: 'log' }),
+          context(NOW),
+        ),
+      ).toEqual(refused);
+      expect(
+        resolveEgyptianExpression(
+          firstDay('من أول يوم رمضان الساعة 5 للعيد', {
+            relation: 'range',
+            range_end: point('للعيد', { hijri_event: 'eid_fitr' }),
+          }),
+          context(NOW),
+        ),
+      ).toEqual(refused);
+      // «بعد العيد» is a loose week, not one day.
+      expect(
+        resolveEgyptianExpression(
+          spec('بعد العيد الساعة 5', { role: 'remind', relation: 'after', hijri_event: 'eid' }),
+          context(NOW),
+        ),
+      ).toEqual(refused);
+    });
   });
 
   test('beyond the calendar', () => {

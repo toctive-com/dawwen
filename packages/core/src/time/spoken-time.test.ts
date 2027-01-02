@@ -160,6 +160,24 @@ describe('parseSpokenTime: the words of a time', () => {
     }
   });
 
+  test('a count of days, weeks, months or hours is not an hour, even before a part of the day', () => {
+    for (const raw of [
+      'بعد العيد بـ 3 أيام الصبح',
+      'قبل رمضان ب 3 ايام بالليل',
+      'بعد 3 ايام الصبح',
+      'بعد 2 اسبوع الصبح',
+      'بعد 2 شهر بالليل',
+      'كمان 3 ساعات بالليل',
+      'ba3d 3 ayam el sob7',
+      'in 3 days in the morning',
+      'after 2 weeks at night',
+    ]) {
+      expect(parseSpokenTime(raw), raw).toBeNull();
+    }
+    // A marked hour after the count still counts.
+    expect(parseSpokenTime('بعد 3 ايام الساعة 5')).toMatchObject({ hour: 5 });
+  });
+
   test('«نص الليل» and «آخر الليل» are parts of the day of their own (R02), not a qualifier', () => {
     expect(parseSpokenTime('الساعة 9 نص الليل')?.qualifier).toBeNull();
     expect(parseSpokenTime('الساعة 3 آخر الليل')?.qualifier).toBeNull();
