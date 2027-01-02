@@ -539,6 +539,80 @@ export const TABLES = {
     content: { script: { redactAfterDays: 90 } },
     structural: ['script_hash', 'voice', 'audio_object_key'],
   },
+  // Connected external calendars (F4.6, §2.10). Server-only: the account and its credentials, which are in
+  // `tenant_secrets` (never synced). The archive keeps the account so the owner knows what was connected; the import
+  // does not connect it again, which needs a fresh consent.
+  calendar_accounts: {
+    ...onServer,
+    export: { import: 'none', omit: ['secret_id'] },
+    owner: 'user_id',
+    content: { account_email: 'row' },
+    structural: ['last_error'],
+  },
+  // The calendars of an account. Devices get all of them and change only the mapping (`workspace_id`, `color`); the
+  // sync worker writes the rest, and the owner-only online commands `calendar.setTarget` and `calendar.setWriteAccess`
+  // move `is_dawwen_target` and `sync_direction` (D-068, D-081). The cursor and the push channel stay here.
+  calendars: {
+    ...onServer,
+    // The provider's cursor and the push channel are bookkeeping of this instance.
+    export: { import: 'none', omit: ['sync_token', 'push_channel_id', 'push_expires_at'] },
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: [
+        'account_id',
+        'external_id',
+        'name',
+        'sync_direction',
+        'is_dawwen_target',
+        'sync_token',
+        'push_channel_id',
+        'push_token_hash',
+        'push_expires_at',
+        'created_at',
+        'updated_at',
+      ],
+      onlyOnServer: [
+        'external_id',
+        'sync_token',
+        'push_channel_id',
+        'push_token_hash',
+        'push_expires_at',
+      ],
+    },
+    owner: 'user_id',
+    workspace: 'direct',
+    content: { name: 'row' },
+    structural: ['external_id', 'sync_token', 'push_channel_id'],
+  },
+  // Imported events (F4.6 Behavior 4): other people's text, so they leave with the window and the account and are never
+  // exported (the provider keeps them; an import connects again). Devices get −60 … +60 days of them; a deleted event is
+  // a tombstone until the sync worker hard-deletes it.
+  calendar_events: {
+    ...onServer,
+    export: 'excluded',
+    sync: {
+      direction: 'down',
+      bucket: 'user',
+      serverOwned: 'all',
+      window: { column: 'start_at', days: 60, ahead: 60 },
+    },
+    owner: 'user_id',
+    workspace: 'direct',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { title: 'row', description: 'row', location: 'row' },
+    structural: ['provider_event_id', 'ical_uid', 'recurring_event_id', 'source_tz', 'etag'],
+  },
+  // Which item a provider event is (F4.6 Behavior 4 and 5), written by the server only. Excluded like the events:
+  // after an import, connecting again links nothing until the owner promotes or Dawwen writes again.
+  calendar_links: {
+    ...onServer,
+    export: 'excluded',
+    sync: { direction: 'down', bucket: 'user', serverOwned: 'all' },
+    owner: 'user_id',
+    structural: ['external_event_id', 'recurring_event_id', 'etag'],
+  },
   // Facts about people (F3.6). Devices get a projection: the user's normal facts that are suggested or accepted and not
   // deleted, with the columns of §2.13 and the `tenant_id` that every stream filters by. Sensitive facts stay here.
   memory_facts: {

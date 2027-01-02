@@ -88,6 +88,18 @@ streams:
         FROM "briefs"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
+        SELECT "id", "tenant_id", "user_id", "calendar_id", "workspace_id", "provider_event_id", "ical_uid", "recurring_event_id", "original_start", "title", "description", "location", "start_at", "end_at", "all_day", "source_tz", "status", "my_response", "attendee_count", "organizer_is_self", "etag", "promoted_item_id", "in_window", "created_at", "updated_at", "deleted_at"
+        FROM "calendar_events"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
+        SELECT "id", "tenant_id", "user_id", "calendar_id", "item_id", "external_event_id", "recurring_event_id", "instance_key", "etag", "last_synced_at", "origin", "created_at", "updated_at"
+        FROM "calendar_links"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id')
+      - >-
+        SELECT "id", "tenant_id", "user_id", "account_id", "name", "workspace_id", "sync_direction", "is_dawwen_target", "color", "created_at", "updated_at"
+        FROM "calendars"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id')
+      - >-
         SELECT "id", "tenant_id", "user_id", "capture_id", "kind", "from_stage", "command_id", "status", "in_window", "created_at", "updated_at"
         FROM "capture_requests"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
