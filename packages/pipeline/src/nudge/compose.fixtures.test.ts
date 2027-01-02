@@ -38,13 +38,13 @@ const catalog = new Map(readSnapshot().models.map((model) => [model.id, model]))
 const task = resolveTask('nudge.compose', {}, { catalog, now: new Date('2027-01-01') }).task;
 const tenantId = '00000000-0000-4000-8000-000000000001';
 
-/** A client whose only "provider" answers with the recorded content. */
-function replay(content: string, model: string) {
+/** A client whose only "provider" answers with the recorded content, on `models` (the snapshot by default). */
+function replay(content: string, model: string, models: typeof catalog = catalog) {
   const bodies: { messages: { role: string; content: string }[]; provider?: { zdr?: boolean } }[] =
     [];
   const client = createAiClient({
     apiKey: 'test-key',
-    catalog: () => catalog,
+    catalog: () => models,
     log: { record: () => Promise.resolve(), complete: () => Promise.resolve() },
     onError: (error) => {
       throw error;
@@ -129,5 +129,45 @@ describe(`nudge.compose v${NUDGE_PROMPT_VERSION} recorded fixtures`, () => {
     for (const run of fixture.expect.isolated ?? []) {
       expect(nudge.title + nudge.body).toContain(`${FSI}${run}${PDI}`);
     }
+  });
+});
+
+describe('no route that keeps nothing (D-027, 03-ai §7.5)', () => {
+  // The same chain, in a catalog where none of its models has a ZDR endpoint.
+  const keeping = new Map([...catalog].map(([id, model]) => [id, { ...model, hasZdr: false }]));
+  const external = recording.cases.filter(
+    ({ input }) => input.trigger.kind === 'postponement' && input.item?.provenance === 'external',
+  );
+
+  test('the recording has an external postponement case to run', () => {
+    expect(external.length).toBeGreaterThan(0);
+  });
+
+  test.each(external)(
+    '$id: nothing is sent and the template words it, in the reader’s language',
+    async (fixture) => {
+      const { client, bodies } = replay(fixture.response.content, fixture.response.model, keeping);
+      const nudge = await composeNudge(fixture.input, { client, task, budget: 'ok', tenantId });
+      expect(bodies).toHaveLength(0);
+      expect(nudge).toEqual({
+        ...renderNudgeTemplate(fixture.input),
+        source: 'template',
+        fallback: 'no_zdr',
+      });
+    },
+  );
+
+  test('the owner’s own title still goes to the chain', async () => {
+    const own = recording.cases.find(
+      ({ input, expect: wanted }) =>
+        input.trigger.kind === 'postponement' &&
+        input.item?.provenance === 'self' &&
+        wanted.source === 'model',
+    );
+    if (!own) throw new Error('the recording has no own postponement case the model words');
+    const { client, bodies } = replay(own.response.content, own.response.model, keeping);
+    const nudge = await composeNudge(own.input, { client, task, budget: 'ok', tenantId });
+    expect(bodies).toHaveLength(1);
+    expect(nudge.source).toBe('model');
   });
 });

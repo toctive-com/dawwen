@@ -25,7 +25,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { z } from 'zod';
-import { defineTool } from '../define.js';
+import { callOf as commandCall, defineTool } from '../define.js';
 import { toolRegistry } from '../registry.js';
 import { bulkAbove, defineToolSchema, type PreviewLocale } from '../schema/index.js';
 import { type ExecutorDependencies, executeToolCall, type TurnContext } from './execute.js';
@@ -69,34 +69,28 @@ const createNotes = defineTool(
   },
 );
 
-const rename = defineTool(
+// The shape of F3.2's `items.update` (T3.2-04): one patch, a priority through the command that locks it. There is no
+// `items.set_priority` (retired by T4.2-11).
+const update = defineTool(
   defineToolSchema({
     name: 'items.update',
-    description: 'Rename an item. e.g. «غيّر اسم التاسك»',
-    input: z.strictObject({ item_id: z.uuid(), title: z.string().min(1) }),
+    description: 'Rename an item or set its priority. e.g. «خليها مهمة»',
+    input: z.strictObject({
+      item_id: z.uuid(),
+      title: z.string().min(1).nullable(),
+      priority: itemPrioritySchema.nullable(),
+    }),
     tier: 'write',
     describe: (_input, { t }) => t('tools.items.update'),
     scope: 'workspace',
   }),
   {
     command: updateItem,
-    args: ({ item_id, title }) => [{ id: item_id, patch: { title } }],
-    project: ({ changes }) => ({ changed: changes.length }),
-  },
-);
-
-const prioritize = defineTool(
-  defineToolSchema({
-    name: 'items.set_priority',
-    description: 'Set the priority of an item. e.g. «خليها مهمة»',
-    input: z.strictObject({ item_id: z.uuid(), priority: itemPrioritySchema }),
-    tier: 'write',
-    describe: (_input, { t }) => t('tools.items.set_priority'),
-    scope: 'workspace',
-  }),
-  {
-    command: setPriority,
-    args: ({ item_id, priority }) => [{ id: item_id, priority }],
+    also: [setPriority],
+    args: ({ item_id, title, priority }) => [
+      ...(title === null ? [] : [{ id: item_id, patch: { title } }]),
+      ...(priority === null ? [] : [commandCall(setPriority, { id: item_id, priority })]),
+    ],
     project: ({ changes }) => ({ changed: changes.length }),
   },
 );
@@ -117,7 +111,7 @@ const getItem = defineTool(
 );
 
 // The registry checks that every tool runs a registered command of core.
-const tools = toolRegistry([createNotes, rename, prioritize, getItem]);
+const tools = toolRegistry([createNotes, update, getItem]);
 
 let postgres: TestPostgres;
 let owner: pg.Client;
@@ -338,14 +332,14 @@ describe('[F3.2-AC4] idempotency', () => {
     const position = { messageId: newId(), index: 0 };
     const first = executed(
       await executeToolCall(
-        callOf('items__update', { item_id: id, title: 'الأول' }, position),
+        callOf('items__update', { item_id: id, title: 'الأول', priority: null }, position),
         turnOf(),
         deps,
       ),
     );
     for (const [name, args] of [
-      ['items__update', { item_id: id, title: 'التاني' }],
-      ['items__set_priority', { item_id: id, priority: 3 }],
+      ['items__update', { item_id: id, title: 'التاني', priority: null }],
+      ['items__create', { workspace_id: w1(), titles: ['التالت'] }],
     ] as const) {
       const other = await executeToolCall(callOf(name, args, position), turnOf(), deps);
       expect(other).toMatchObject({
@@ -356,6 +350,7 @@ describe('[F3.2-AC4] idempotency', () => {
       expect(modelResultOf(other)).not.toHaveProperty('result');
     }
     expect(await itemOf(id)).toMatchObject({ title: 'الأول', priority: null });
+    expect(await itemsTitled('التالت')).toBe(0);
     expect(await groupsOf(first.toolCallId)).toHaveLength(1);
   });
 
@@ -377,7 +372,7 @@ describe('[F3.2-AC5] the walls of the tenant', () => {
   test('an item of another tenant is not found, for writes and reads, and nothing is written', async () => {
     const theirs = await noteOf(other, place[B]?.w1);
     const write = await executeToolCall(
-      callOf('items__update', { item_id: theirs, title: 'مسروق' }),
+      callOf('items__update', { item_id: theirs, title: 'مسروق', priority: null }),
       turnOf(),
       deps,
     );
@@ -477,14 +472,14 @@ const itemsTitled = (title: string, scope = session) =>
 describe('[F3.2] asking the owner instead of writing', () => {
   test('a write of a field the owner locked waits, changes nothing, and runs once approved', async () => {
     const id = await noteOf(session, w1(), 2);
-    const call = callOf('items__set_priority', { item_id: id, priority: 1 });
+    const call = callOf('items__update', { item_id: id, title: null, priority: 1 });
     const held = await executeToolCall(call, turnOf(), deps);
     expect(held).toMatchObject({
       status: 'awaiting_confirmation',
       escalations: ['locked_field'],
       lockedFields: [`${id}:priority`],
-      input: { item_id: id, priority: 1 },
-      preview: { ar: 'ar:tools.items.set_priority', en: 'en:tools.items.set_priority' },
+      input: { item_id: id, title: null, priority: 1 },
+      preview: { ar: 'ar:tools.items.update', en: 'en:tools.items.update' },
     });
     expect(modelResultOf(held)).toMatchObject({ ok: true, status: 'awaiting_confirmation' });
     expect(await itemOf(id)).toMatchObject({ priority: 2 });
@@ -501,7 +496,7 @@ describe('[F3.2] asking the owner instead of writing', () => {
     const id = await noteOf(session, w1(), 2);
     executed(
       await executeToolCall(
-        callOf('items__update', { item_id: id, title: 'عنوان جديد' }),
+        callOf('items__update', { item_id: id, title: 'عنوان جديد', priority: null }),
         turnOf(),
         deps,
       ),
@@ -511,7 +506,7 @@ describe('[F3.2] asking the owner instead of writing', () => {
     );
     executed(
       await executeToolCall(
-        callOf('items__set_priority', { item_id: id, priority: 4 }),
+        callOf('items__update', { item_id: id, title: null, priority: 4 }),
         turnOf(),
         deps,
       ),
@@ -551,7 +546,7 @@ describe('[F3.2] asking the owner instead of writing', () => {
   test('a call held before running still shows the locked fields and workspaces its run would write', async () => {
     const id = await noteOf(session, w1(), 2);
     const held = await executeToolCall(
-      callOf('items__set_priority', { item_id: id, priority: 1 }),
+      callOf('items__update', { item_id: id, title: null, priority: 1 }),
       turnOf({ tainted: true }),
       deps,
     );
@@ -584,7 +579,7 @@ describe('[F3.2] asking the owner instead of writing', () => {
         tx.update(item_field_locks).set({ unlocked_at }).where(eq(item_field_locks.item_id, id)),
       );
     await unlock(now);
-    const call = callOf('items__set_priority', { item_id: id, priority: 1 });
+    const call = callOf('items__update', { item_id: id, title: null, priority: 1 });
     const held = await executeToolCall(call, turnOf({ tainted: true }), deps);
     expect(held).toMatchObject({ escalations: ['tainted'], lockedFields: [] });
     // The owner locks the priority again before approving the card, which did not mention it.
@@ -624,7 +619,7 @@ describe('[F3.2] calls the model got wrong run nothing', () => {
     [
       'a title instead of an id',
       'items__update',
-      { item_id: 'ورق طباعة', title: 'x' },
+      { item_id: 'ورق طباعة', title: 'x', priority: null },
       'invalid_args',
     ],
   ])('%s', async (_case, name, args, code) => {
