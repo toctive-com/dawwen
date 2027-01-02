@@ -525,6 +525,25 @@ export const TABLES = {
     subject: 'mixed',
     content: { next_step: 'row' },
   },
+  // Logged time (F6.5, F5.7 Behavior 6, §2.7): finished spans that the focus and timer commands insert, one per active
+  // stretch. Insert-only (§3.4 rule 7, trigger of migration 0041) with set-once `confirmed_at` and `deleted_at`; devices
+  // get 90 days by `started_at`, and `confidence` is the server's (it scores `inferred` rows, §2.13). The rows go with
+  // the account; an undone one 30 days after its tombstone.
+  time_entries: {
+    ...onServer,
+    export: { import: 'commands' },
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: ['confidence'],
+      window: { column: 'started_at', days: 90 },
+    },
+    owner: 'user_id',
+    workspace: 'direct',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { note: 'row' },
+  },
   // The morning brief (F5.2), one per user and day. The worker writes it; devices get the last 30 days and change only
   // `played_at` and `listened_ms` (`brief.markPlayed`). Its id is the UUIDv5 of tenant, user and date (§3.4 rule 11).
   // `retention.apply` empties the script at 90 days; the audio goes by the TTS lifecycle of the object store (§9.4.1).

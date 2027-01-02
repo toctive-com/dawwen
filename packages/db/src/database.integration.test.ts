@@ -42,8 +42,8 @@ import {
   item_people,
   item_postponements,
   item_tags,
-  memory_facts,
   items,
+  memory_facts,
   notification_deliveries,
   notifications,
   people,
@@ -57,6 +57,7 @@ import {
   tags,
   tenant_secrets,
   tenants,
+  time_entries,
   user_settings,
   users,
   workspaces,
@@ -198,6 +199,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     device_id: id,
     mode: 'focus',
     started_at: later,
+  });
+  await db.insert(time_entries).values({
+    id,
+    tenant_id,
+    user_id,
+    workspace_id: id,
+    item_id: id,
+    focus_session_id: id,
+    started_at: later,
+    ended_at: new Date(later.getTime() + 60_000),
+    source: 'focus',
   });
   await db.insert(scheduled_runs).values({ id, tenant_id, user_id, rule_id: id, kind: 'reminder' });
   await db.insert(captures).values({

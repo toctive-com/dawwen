@@ -45,12 +45,18 @@ import {
   reminderStatusSchema,
   reviewDecisionSchema,
   themeSchema,
+  timeEntrySourceSchema,
   uploadStateSchema,
   workspaceColorSchema,
   workspaceIconSchema,
   workspaceKindSchema,
 } from '../enums.js';
-import { FOCUS_NEXT_STEP_MAX, focusSessionHolds } from '../focus/row.js';
+import {
+  FOCUS_NEXT_STEP_MAX,
+  focusSessionHolds,
+  TIME_ENTRY_NOTE_MAX,
+  timeEntryHolds,
+} from '../focus/row.js';
 import {
   hasStatus,
   dayOccurrenceKey,
@@ -373,6 +379,7 @@ export const DEVICE_ROWS = {
       planned_end_at: instant.nullable().default(null),
       ended_at: instant.nullable().default(null),
       paused_ms: z.int().min(0).default(0),
+      paused_at: instant.nullable().default(null),
       state: focusStateSchema.default('active'),
       outcome: focusOutcomeSchema.nullable().default(null),
       next_step: z.string().min(1).max(FOCUS_NEXT_STEP_MAX).nullable().default(null),
@@ -382,8 +389,33 @@ export const DEVICE_ROWS = {
     // The CHECKs of `focus_sessions` (packages/db focus.ts).
     .refine(focusSessionHolds, {
       message:
-        'An ended session has ended_at and may have an outcome, after it started; it does not continue itself',
+        'An ended session has ended_at and may have an outcome, after it started; it does not continue itself; a paused one has paused_at',
       path: ['state'],
+    }),
+  // Insert-only (§3.4 rule 7): the focus and timer commands add finished spans; `confirmed_at` and `deleted_at` are set
+  // once. `confidence` is the server's for `inferred` rows (02 §2.13).
+  time_entries: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      workspace_id: z.uuid(),
+      item_id: z.uuid().nullable().default(null),
+      focus_session_id: z.uuid().nullable().default(null),
+      started_at: instant,
+      ended_at: instant,
+      source: timeEntrySourceSchema,
+      confidence: z.number().default(1),
+      note: z.string().min(1).max(TIME_ENTRY_NOTE_MAX).nullable().default(null),
+      confirmed_at: instant.nullable().default(null),
+      voids_entry_id: z.uuid().nullable().default(null),
+      in_window: z.boolean().default(true),
+      deleted_at: instant.nullable().default(null),
+    })
+    // The CHECKs of `time_entries` (packages/db time.ts).
+    .refine(timeEntryHolds, {
+      message:
+        'A time entry ends after it starts, its confidence is between 0 and 1, and it voids another entry',
+      path: ['ended_at'],
     }),
   // Written by the server; a device sets only `read_at` and `status` (read, dismissed).
   notifications: z
@@ -570,7 +602,12 @@ export const NORMALIZED_COLUMNS: Readonly<Record<string, Readonly<Record<string,
 };
 
 /** Tables whose rows belong to one user (`owner: 'user_id'` in the registry), whose `user_id` the Repo fills from the session. */
-export const OWNED_TABLES: readonly DeviceTable[] = ['captures', 'capture_requests'];
+export const OWNED_TABLES: readonly DeviceTable[] = [
+  'captures',
+  'capture_requests',
+  'focus_sessions',
+  'time_entries',
+];
 
 /** Whether a table holds who made a row, which the Repo fills from the session. */
 export const AUTHORED_TABLES: readonly DeviceTable[] = [

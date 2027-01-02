@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The running timer (02-architecture §2.7, E5 F5.7 focus mode, E6 F6.5 manual timers, T5.7-01). A normal LWW table that
-// devices write through the focus and timer commands; stopping a session inserts its `time_entries` rows (T5.7-02).
+// devices write through the focus and timer commands (core `focus/commands.ts`); each active stretch of a session becomes
+// a `time_entries` row (time.ts) when it pauses or ends (T5.7-02).
 // Devices get the open sessions and those that ended within 90 days (§2.13).
 import {
   FOCUS_NEXT_STEP_MAX,
@@ -58,6 +59,11 @@ export const focus_sessions = pgTable(
     ended_at: instant(),
     /** Time spent paused so far (prayer, F5.7 Behavior 5), excluded from the logged duration. */
     paused_ms: integer().notNull().default(0),
+    /**
+     * When the running pause began: set exactly when `state='paused'`. Resuming adds the pause to `paused_ms`; the active
+     * stretch before it is already a `time_entries` row (F5.7 Behavior 6).
+     */
+    paused_at: instant(),
     state: focusState().notNull().default('active'),
     outcome: focusOutcome(),
     /** The "next step" line of the focus screen (F5.7 Behavior 2): the owner's text. */
@@ -121,6 +127,10 @@ export const focus_sessions = pgTable(
     check(
       'focus_sessions_next_step_check',
       sql`char_length(${table.next_step}) BETWEEN 1 AND ${sql.raw(String(FOCUS_NEXT_STEP_MAX))}`,
+    ),
+    check(
+      'focus_sessions_paused_at_check',
+      sql`(${table.state} = 'paused') = (${table.paused_at} IS NOT NULL) AND ${table.paused_at} >= ${table.started_at}`,
     ),
   ],
 );

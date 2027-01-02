@@ -175,3 +175,19 @@ test('[F5.2] devices set only played_at and listened_ms of a brief, through brie
     window: { column: 'date', days: 30 },
   });
 });
+
+test('[F6.5] time entries are the user’s, insert-only with a server-owned confidence, and 90 days on devices (§2.13)', () => {
+  expect(TABLES.time_entries.sync).toEqual({
+    direction: 'both',
+    bucket: 'user',
+    serverOwned: ['confidence'],
+    window: { column: 'started_at', days: 90 },
+  });
+  expect(TABLES.time_entries).toMatchObject({
+    owner: 'user_id',
+    workspace: 'direct',
+    merge: 'reject',
+    retention: 'tombstone',
+    export: { import: 'commands' },
+  });
+});

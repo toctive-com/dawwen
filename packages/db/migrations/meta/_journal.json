@@ -281,6 +281,13 @@
       "when": 1798860150081,
       "tag": "0039_focus-sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798865625404,
+      "tag": "0041_time-entries",
+      "breakpoints": true
     }
   ]
 }

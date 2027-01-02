@@ -152,7 +152,7 @@ const open = (change: Partial<Session> = {}): Session =>
 const endAll = () =>
   db
     .update(focus_sessions)
-    .set({ state: 'ended', ended_at: minutes(60), outcome: 'abandoned' })
+    .set({ state: 'ended', ended_at: minutes(60), outcome: 'abandoned', paused_at: null })
     .where(ne(focus_sessions.state, 'ended'));
 
 describe('[§2.7] one open session per user', () => {
@@ -161,7 +161,7 @@ describe('[§2.7] one open session per user', () => {
     await db.insert(focus_sessions).values(open());
     await violates(db.insert(focus_sessions).values(open()), 'focus_sessions_open_key');
     await violates(
-      db.insert(focus_sessions).values(open({ state: 'paused' })),
+      db.insert(focus_sessions).values(open({ state: 'paused', paused_at: minutes(5) })),
       'focus_sessions_open_key',
     );
     await violates(
@@ -280,7 +280,9 @@ describe('[§2.7] the constraints of focus_sessions', () => {
       'focus_sessions_ended_check',
     );
     await violates(
-      db.insert(focus_sessions).values(open({ state: 'paused', ended_at: minutes(10) })),
+      db
+        .insert(focus_sessions)
+        .values(open({ state: 'paused', paused_at: minutes(5), ended_at: minutes(10) })),
       'focus_sessions_ended_check',
     );
   });
@@ -305,6 +307,33 @@ describe('[§2.7] the constraints of focus_sessions', () => {
     );
     // Stopped the moment it started, and open-ended.
     await db.insert(focus_sessions).values(session({ ended_at: START, planned_end_at: null }));
+  });
+
+  test('[T5.7-02] a session has paused_at exactly while it is paused, no earlier than its start', async () => {
+    await endAll();
+    await violates(
+      db.insert(focus_sessions).values(open({ state: 'paused' })),
+      'focus_sessions_paused_at_check',
+    );
+    await violates(
+      db.insert(focus_sessions).values(open({ paused_at: minutes(5) })),
+      'focus_sessions_paused_at_check',
+    );
+    await violates(
+      db.insert(focus_sessions).values(session({ paused_at: minutes(5) })),
+      'focus_sessions_paused_at_check',
+    );
+    await violates(
+      db.insert(focus_sessions).values(open({ state: 'paused', paused_at: minutes(-1) })),
+      'focus_sessions_paused_at_check',
+    );
+    const row = open({ state: 'paused', paused_at: START });
+    await db.insert(focus_sessions).values(row);
+    // Resuming clears it and adds the pause.
+    await db
+      .update(focus_sessions)
+      .set({ state: 'active', paused_at: null, paused_ms: 60_000 })
+      .where(eq(focus_sessions.id, row.id));
   });
 
   test('paused time is not negative', async () => {
@@ -442,7 +471,7 @@ describe('[§2.13] what reaches devices', () => {
     await db.insert(focus_sessions).values(row);
     await db
       .update(focus_sessions)
-      .set({ state: 'paused', paused_ms: 60_000 })
+      .set({ state: 'paused', paused_at: minutes(1), paused_ms: 60_000 })
       .where(eq(focus_sessions.id, row.id));
     const [after] = await db
       .select({ updated_at: focus_sessions.updated_at })

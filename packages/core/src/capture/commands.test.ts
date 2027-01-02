@@ -87,7 +87,12 @@ describe('capture.create', () => {
       processing_state: 'pending',
       provenance: 'self',
     });
-    expect(OWNED_TABLES).toEqual(['captures', 'capture_requests']);
+    expect(OWNED_TABLES).toEqual([
+      'captures',
+      'capture_requests',
+      'focus_sessions',
+      'time_entries',
+    ]);
   });
 
   test('drops the hint of a deleted workspace', async () => {

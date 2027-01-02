@@ -16,3 +16,4 @@ export * from './organization.js';
 export * from './people.js';
 export * from './review.js';
 export * from './search.js';
+export * from './time.js';
