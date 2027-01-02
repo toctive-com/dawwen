@@ -356,13 +356,26 @@ milestone after the feature is done.
   tool_name, args_hash}`, and rolls them back to ask the owner when they write a field the owner locked
   (`item_field_locks`) or another workspace than the conversation's. A call held before running still runs in a
   savepoint that is always rolled back, so its card lists those locked fields and workspaces too. A call the owner
-  approved (`turn.approval`, with what its card showed) runs past the caps, but is held again when its run writes a
-  locked field or a workspace the card did not show. The call's id is a UUIDv5 of its key `sha256(conversation_id,
+  approved (`turn.approval`, with what its card showed) runs past the caps, but is held again with a new card
+  (`stale: true`) when a row the card showed changed since (its content, read again before anything is written), when
+  the run changes a row the card did not show, or when it writes a locked field or a workspace the card did not show.
+  The call's id is a UUIDv5 of its key `sha256(conversation_id,
   message_id, tool_call_index)`: a call that ran already returns the projection of its group's changes and runs
   nothing, and the same key with another tool or other arguments is refused (`idempotency_conflict`). Agent writes of
-  one user are serialized by an advisory lock; the owner's own commands do not take it. **Limit** until
-  `agent_tool_calls` stores each call and its result (T3.1-17, T3.2-17): only a call that changed something leaves a
-  trace, so a retried call that changed nothing, failed or was held runs again on the current state.
+  one user are serialized by an advisory lock; the owner's own commands do not take it. **Limit** until the runner
+  looks a call up by its `agent_tool_calls` row before running it (T3.1-17): only a call that changed something
+  leaves a trace here, so a retried call that changed nothing, failed or was held runs again on the current state.
+- **Confirmations** (E3 F3.4 Behavior 2). `recordToolCallOutcome()` stores the executor's answer as the call's
+  `agent_tool_calls` row: `executed`, `failed`, or `awaiting_confirmation` with its card (preview, reasons, the rows it
+  shows and a fingerprint of their content) and a 24 h window (`expires_at`); an executed call of a newer turn expires
+  the waiting cards of the conversation that show a row it changed. `confirmToolCall()` decides a card: in one
+  transaction it takes the agent write lock, then the call's row lock, applies the state machine of core
+  (`TOOL_CALL_TRANSITIONS`, `decideToolCall`; an approve at `expires_at` or later expires the call), and runs an
+  approved call through `executeToolCallIn()` in the same transaction: `executed`, `failed`, or back to
+  `awaiting_confirmation` with a new card and window when the preview was stale. A call moves only by these rules;
+  a trigger of migration 0042 refuses any other move of `status`, whoever writes. The worker job
+  `agent.confirmations_expire` moves waiting calls past their window to `expired` every five minutes. The confirm
+  route with its Idempotency-Key, partial approval and SSE is T3.4-03.
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and

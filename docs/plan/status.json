@@ -871,6 +871,11 @@
       "status": "done",
       "updated": "2027-01-02"
     },
+    "T3.4-02": {
+      "status": "done",
+      "updated": "2027-01-02",
+      "note": "Migration 0042 creates agent_tool_calls (0040/0041 taken by other PRs) with the confirmation columns; a trigger holds core's TOOL_CALL_TRANSITIONS. confirmToolCall (agent-tools) decides a card and runs an approved call in the same transaction, re-issuing the card when a shown row changed; recordToolCallOutcome persists a model call and expires cards of older turns that show a row it changed; worker job agent.confirmations_expire. The runner calling recordToolCallOutcome is T3.1-17; the FKs of conversation_id/message_id/turn_id come with their tables"
+    },
     "T3.4-90": {
       "status": "doing",
       "updated": "2026-12-25",
