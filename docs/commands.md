@@ -171,13 +171,17 @@ Rules for `run`:
   the merges a person took part in (`erasePersonMemory`, counted in its preview). `PERSON_REFERENCES` of `person-merge.ts` and its test make a
   new table that names a person say how a merge re-points it.
   A device that undoes a merge sends the steps of `mergeUndo` (merge.ts) one by one, and the server settles each on its
-  own. So that a refused unmerge never leaves half an undo, `people.unmerge` goes first and carries the fields of the
-  person that stayed (`restore_into {id, patch}`, written in the same command, before the server gives back the
-  aliases), and every link step that follows (`people.relinkItem`, `people.removeItemLinks`, `people.linkWorkspace` and
-  `people.unlinkWorkspace` by `link_id`) has `if_people_live`: the people that went, locked with the other people of the
-  command in the order of their ids, and the step changes nothing unless all of them are live again. When the server
-  refuses the unmerge (`E_PERSON_MERGED`, or `E_NOT_FOUND` for an erased person), the whole undo is then no change, and
-  the merge stays as it was. The undo engine, which runs the inverses of a group in one transaction, needs none of this.
+  own. So that a refused unmerge never leaves half an undo, one `people.unmerge` goes first and does the all-or-nothing
+  part: it brings back every person that went (`id`, and `others {ids}` for a merge of several people, which must have
+  gone by the same merge, else `E_INVALID_ARGS`) and carries the fields of the person that stayed (`restore_into {id,
+  patch}`), all written in the same command, before the server gives back the aliases. Every link step that follows
+  (`people.relinkItem`, `people.removeItemLinks`, `people.linkWorkspace` and `people.unlinkWorkspace` by `link_id`) has
+  `if_people_live`: the people that went, locked with the other people of the command in the order of their ids, and
+  the step changes nothing unless all of them are live again. When the server refuses the unmerge (`E_PERSON_MERGED`,
+  or `E_NOT_FOUND` when any one of the people was erased since), nobody comes back, no field goes back, every link
+  step is no change, and the merge stays as it was. Both arguments are optional, so an older app that sends
+  `people.unmerge {id}` per person still parses. The undo engine, which runs the inverses of a group in one
+  transaction, needs none of this.
 - The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,
   `reminder.update {id, patch}`, `reminder.snooze {id, until}` and `reminder.cancel {id}`, with `reminder.unsnooze` and
   `reminder.restore` as the undo of a snooze and of a cancel. The undo of a snooze or an edit of a fired reminder sends

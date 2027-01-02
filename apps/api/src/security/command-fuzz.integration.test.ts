@@ -29,6 +29,8 @@ import {
   ATTACKER_LOCK,
   ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_PERSON,
+  ATTACKER_MERGED_PERSON_2,
+  ATTACKER_MERGED_PERSON_2_ITEM_LINK,
   ATTACKER_MERGED_PERSON_ITEM_LINK,
   ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
@@ -369,10 +371,15 @@ beforeAll(async () => {
     .update(items)
     .set({ due_date: '2027-01-14', due_precision: 'day' })
     .where(eq(items.id, ATTACKER_DUE_ITEM));
-  // The person that people.merge merges into ATTACKER_PERSON, on another task, so the merge moves a link (T4.4-07).
+  // The people that people.merge merges into ATTACKER_PERSON, on another task in the same role, so the merge moves a
+  // link and keeps one of the two (T4.4-07), and its undo brings both back in one people.unmerge (T4.4-08).
   await insertPerson(B.tenant, ATTACKER_DUE_ITEM, [
     ATTACKER_MERGED_PERSON,
     ATTACKER_MERGED_PERSON_ITEM_LINK,
+  ]);
+  await insertPerson(B.tenant, ATTACKER_DUE_ITEM, [
+    ATTACKER_MERGED_PERSON_2,
+    ATTACKER_MERGED_PERSON_2_ITEM_LINK,
   ]);
   // A postponement of each task, for items.removePostponement (T5.3-01).
   await stack.owner.insert(item_postponements).values(
@@ -699,7 +706,7 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
       .where(
         and(
           eq(person_merges.tenant_id, B.tenant),
-          sql`NOT (${person_merges.person_ids} = ARRAY[${ATTACKER_MERGED_PERSON}::uuid])`,
+          sql`NOT (${person_merges.person_ids} = ARRAY[${ATTACKER_MERGED_PERSON}::uuid, ${ATTACKER_MERGED_PERSON_2}::uuid])`,
         ),
       );
     await stack.owner

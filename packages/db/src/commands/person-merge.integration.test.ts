@@ -12,6 +12,7 @@ import {
   mergePeople,
   mergeUndo,
   resolveUpload,
+  unmergePerson,
   deletePerson,
   restorePerson,
   updatePerson,
@@ -35,6 +36,7 @@ import {
   tenants,
   users,
 } from '../schema/index.js';
+import { erasePersonMemory } from '../erasure.js';
 import { touchLastInteraction } from '../interactions.js';
 import type { Job, JobQueue } from '../jobs.js';
 import { createRepo } from './repo.js';
@@ -196,6 +198,18 @@ async function undoAsOneGroup(group: string | undefined): Promise<string | undef
     });
     return groupId;
   });
+}
+
+/**
+ * Erases a person as the job of `person.erase` does it (erasure.ts and its test): the memory and the records of the
+ * merges they took part in, then the row. The owner stands in for the rights of that job.
+ */
+async function erase(personId: string) {
+  await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [A]);
+  const all = drizzle(owner);
+  await all.transaction((tx) => erasePersonMemory(tx, { personId }));
+  await all.delete(person_workspaces).where(eq(person_workspaces.person_id, personId));
+  await all.delete(people).where(eq(people.id, personId));
 }
 
 /** Every alias row of the people, without the moment of its last write. */
@@ -748,6 +762,50 @@ describe('people.merge on the server (T4.4-07)', () => {
     await undo([second]);
     expect(await undoStepByStep(first)).not.toContain('E_PERSON_MERGED');
     expect(await snapshot(everyone)).toEqual(before);
+  });
+
+  test('[F4.4-AC3] a device undo of a merge of two people brings both back in one unmerge, and gives everything back', async () => {
+    const { into, merged, third } = await given();
+    const everyone = [into, merged, third];
+    const before = await snapshot(everyone);
+    const group = await run(mergePeople, {
+      into,
+      ids: [third, merged],
+      patch: { display_name: 'حسن المخزن', phone_e164: '+201012345678' },
+    });
+    const outcomes = await undoStepByStep(group);
+    expect(outcomes.every((outcome) => outcome === 'ok')).toBe(true);
+    expect(await snapshot(everyone)).toEqual(before);
+  });
+
+  test('a device undo of a merge of two people, one of them erased since, changes nothing at all', async () => {
+    const { into, merged, third } = await given();
+    const group = await run(mergePeople, {
+      into,
+      ids: [third, merged],
+      patch: { display_name: 'حسن المخزن', phone_e164: '+201012345678' },
+    });
+    await erase(third);
+    const erased = await snapshot([into, merged]);
+    const outcomes = await undoStepByStep(group);
+    expect(outcomes[0]).toBe('E_NOT_FOUND');
+    // No person back, no field of «حسن» back, no link off or back: every other step is no change, or refused when the
+    // link it names went with the erased person.
+    expect(outcomes.slice(1).every((outcome) => ['ok', 'E_NOT_FOUND'].includes(outcome))).toBe(
+      true,
+    );
+    expect(await snapshot([into, merged])).toEqual(erased);
+  });
+
+  test('people.unmerge refuses others that did not go by the same merge, and writes nothing', async () => {
+    const { into, merged, third } = await given();
+    await run(mergePeople, { into, ids: [merged] });
+    await run(deletePerson, { id: third });
+    const state = await snapshot([into, merged, third]);
+    await expect(run(unmergePerson, { id: merged, others: [third] })).rejects.toMatchObject({
+      code: 'E_INVALID_ARGS',
+    });
+    expect(await snapshot([into, merged, third])).toEqual(state);
   });
 
   test('merge, undo and redo leave the last interaction of the person that stays at their real latest interaction', async () => {

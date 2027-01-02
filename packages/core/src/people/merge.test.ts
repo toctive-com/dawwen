@@ -22,13 +22,18 @@ import {
   unmergePerson,
 } from './merge.js';
 
-/** A tenant with a business, three people and two tasks, and a Repo that records which rows it locks. */
+/**
+ * A tenant with a business, three people and two tasks, and a Repo that records which rows it locks. A person in
+ * `erased` is not found, as after `person.erase`.
+ */
 async function setUp() {
   const locks: string[] = [];
+  const erased = new Set<string>();
   const bench = createMemoryBench((repo): Repo => ({
     ...repo,
     get: (table, id, options) => {
       if (options?.lock) locks.push(`${table} ${id}`);
+      if (table === 'people' && erased.has(id)) return Promise.resolve(undefined);
       return repo.get(table, id, options);
     },
   }));
@@ -93,7 +98,7 @@ async function setUp() {
     }
     return done;
   };
-  return { ...bench, locks, shop, into, other, third, task, note, run, row, link, undo };
+  return { ...bench, locks, erased, shop, into, other, third, task, note, run, row, link, undo };
 }
 
 describe('people.merge (F4.4 Behavior 6, T4.4-07)', () => {
@@ -275,13 +280,17 @@ describe('people.merge (F4.4 Behavior 6, T4.4-07)', () => {
 });
 
 describe('the undo of a merge that a device sends step by step (mergeUndo, T4.4-08)', () => {
-  /** A merge of «حسن المخزن» into «حسن» with a link each on the task, a business of his own and a chosen field. */
-  async function merged() {
+  /**
+   * A merge of «حسن المخزن» into «حسن» with a link each on the task, a business of his own and a chosen field; with
+   * `withThird`, «أبو علي» goes too, with a link of his own on the note.
+   */
+  async function merged({ withThird = false } = {}) {
     const bench = await setUp();
-    const { shop, into, other, task, note, run, link } = bench;
+    const { shop, into, other, third, task, note, run, link } = bench;
     await link(task, into, 'waiting_on', null);
     await link(task, other, 'waiting_on', null);
     await link(note, other, 'requester', null);
+    if (withThird) await link(note, third, 'waiting_on', null);
     await run(linkPersonWorkspace, {
       person_id: other,
       workspace_id: shop,
@@ -292,6 +301,9 @@ describe('the undo of a merge that a device sends step by step (mergeUndo, T4.4-
         [
           ['people', into],
           ['people', other],
+          ['people', third],
+          ['item_people', itemPersonId(bench.session.tenantId, note, third, 'waiting_on')],
+          ['item_people', itemPersonId(bench.session.tenantId, note, into, 'waiting_on')],
           ['item_people', itemPersonId(bench.session.tenantId, task, into, 'waiting_on')],
           ['item_people', itemPersonId(bench.session.tenantId, task, other, 'waiting_on')],
           ['item_people', itemPersonId(bench.session.tenantId, note, other, 'requester')],
@@ -314,15 +326,22 @@ describe('the undo of a merge that a device sends step by step (mergeUndo, T4.4-
     const before = await state();
     const changes = await run(mergePeople, {
       into,
-      ids: [other],
+      ids: withThird ? [other, third] : [other],
       patch: { display_name: 'حسن المخزن', phone_e164: '+201012345678' },
     });
     /** Each step its own command, checked like an upload, as the server settles what a device sends. */
     const send = async (steps: ReturnType<typeof mergeUndo>) => {
+      const outcomes: string[] = [];
       for (const step of steps) {
         const resolved = resolveUpload(step, {});
-        await run(resolved.command, parseArgs(resolved.command, resolved.args));
+        try {
+          await run(resolved.command, parseArgs(resolved.command, resolved.args));
+          outcomes.push('ok');
+        } catch (error) {
+          outcomes.push((error as { code?: string }).code ?? 'error');
+        }
       }
+      return outcomes;
     };
     return { ...bench, changes, before, state, send };
   }
@@ -387,5 +406,67 @@ describe('the undo of a merge that a device sends step by step (mergeUndo, T4.4-
         args: { id: into, patch: { display_name: 'حسن المخزن' }, if_live: true },
       },
     ]);
+  });
+
+  test('[F4.4-AC3] a merge of two people undoes in one unmerge that brings both back, and every link step waits for both', async () => {
+    const { into, other, third, changes, before, state, send } = await merged({ withThird: true });
+    const steps = mergeUndo(changes);
+    const [first, second] = [other, third].sort();
+    expect(steps[0]).toEqual({
+      name: 'people.unmerge',
+      v: 1,
+      args: {
+        id: first,
+        others: [second],
+        restore_into: { id: into, patch: { display_name: 'حسن', phone_e164: null } },
+      },
+    });
+    expect(steps.slice(1).map(({ name }) => name)).not.toContain('people.unmerge');
+    for (const step of steps.slice(1)) {
+      expect(step.args).toMatchObject({ if_people_live: [first, second] });
+    }
+    expect(await send(steps)).toEqual(steps.map(() => 'ok'));
+    expect(await state()).toEqual(before);
+  });
+
+  test('a merge of two people, one of them erased since: every step is refused or no change, and the fields stay', async () => {
+    const { third, changes, state, send, erased } = await merged({ withThird: true });
+    erased.add(third);
+    const after = await state();
+    const steps = mergeUndo(changes);
+    const outcomes = await send(steps);
+    expect(outcomes[0]).toBe('E_NOT_FOUND');
+    expect(outcomes.slice(1)).toEqual(steps.slice(1).map(() => 'ok'));
+    // The person that is left is not live again, and «حسن» keeps the name and the phone that the merge chose.
+    expect(await state()).toEqual(after);
+  });
+
+  test('people.unmerge with others: all or nothing, and no person twice', async () => {
+    const { into, other, third, run, row, erased } = await merged({ withThird: true });
+    erased.add(third);
+    await expect(
+      run(unmergePerson, {
+        id: other,
+        others: [third],
+        restore_into: { id: into, patch: { display_name: 'حسن' } },
+      }),
+    ).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
+    expect(typeof (await row('people', other))?.['deleted_at']).toBe('string');
+    expect(await row('people', into)).toMatchObject({ display_name: 'حسن المخزن' });
+    erased.delete(third);
+    await expect(run(unmergePerson, { id: other, others: [other] })).rejects.toMatchObject({
+      code: 'E_INVALID_ARGS',
+      fields: ['others'],
+    });
+    await expect(
+      run(unmergePerson, {
+        id: other,
+        others: [third],
+        restore_into: { id: third, patch: { notes: 'x' } },
+      }),
+    ).rejects.toMatchObject({ code: 'E_INVALID_ARGS', fields: ['restore_into'] });
+    await run(unmergePerson, { id: other, others: [third] });
+    expect(await row('people', other)).toMatchObject({ deleted_at: null });
+    expect(await row('people', third)).toMatchObject({ deleted_at: null });
   });
 });
