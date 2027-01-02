@@ -14,6 +14,11 @@ export type AiErrorCode =
   | 'E_AI_RATE_LIMITED'
   /** No provider of the models fits the price, the privacy or the parameters, or a rule of the account forbids them. */
   | 'E_AI_NO_PROVIDER'
+  /**
+   * The request carries other people's content (or the tenant wants strict privacy) and no model of the chain has an
+   * endpoint that keeps nothing. Nothing was sent (D-027, 03-ai §7.5); a capture ends `E_NO_ZDR_PROVIDER`.
+   */
+  | 'E_AI_NO_ZDR'
   | 'E_AI_UNAVAILABLE'
   | 'E_AI_TOO_LONG'
   /** The model or a filter declined. */
@@ -41,7 +46,12 @@ export class AiError extends Error {
 }
 
 /** After these, another model would fail in the same way. */
-const FINAL = new Set<AiErrorCode>(['E_AI_CANCELLED', 'E_AI_AUTH', 'E_AI_NO_CREDIT']);
+const FINAL = new Set<AiErrorCode>([
+  'E_AI_CANCELLED',
+  'E_AI_AUTH',
+  'E_AI_NO_CREDIT',
+  'E_AI_NO_ZDR',
+]);
 export const isFinal = ({ code }: AiError) => FINAL.has(code);
 
 export const apiErrorSchema = z.object({

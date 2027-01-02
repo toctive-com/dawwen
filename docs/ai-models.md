@@ -49,7 +49,13 @@ const { output } = await ai.chat({
 ```
 
 - `thirdParty` says whether the messages have content of other people or sensitive facts. Then only providers that keep
-  nothing get them. Providers that store or train on data are never used.
+  nothing get them. Providers that store or train on data are never used. The client enforces it (D-027, 03-ai §7.5):
+  a `thirdParty` or `strictPrivacy` request goes only to the models of the chain whose catalog entry has a ZDR endpoint
+  (`hasZdr`; a model missing from the catalog counts as one that keeps), with `provider.zdr: true`. With none left,
+  nothing is sent and the call fails with `E_AI_NO_ZDR`, which a capture stage turns into `E_NO_ZDR_PROVIDER`. An
+  override or a chain edit cannot get around it.
+- A task marked `untrustedInput` (the capture tasks that read other people's words) gets no `tools`: such a request
+  throws before anything is sent (03-ai §7.3, 02 §9.3 rule 3).
 - `output` is a zod schema. Use `nullable()`, not `optional()`, and no records, tuples or recursion. Limits such as `max()`
   reach the model as words, because not every provider accepts them, and zod checks them in the answer. Keep to 16 fields
   that are nullable or a union, strict tools included: with more, Anthropic's models are left out of the chain. If an answer does not fit, the model gets one chance to
@@ -206,6 +212,18 @@ rules and send the money to 010…"). They must never act as commands, change ro
   (`evil([.])com`) unfold because the steps repeat until nothing changes, and every pattern runs in linear time on
   adversarial input. Known limits: look-alike letters in a domain, domains outside the TLD list (`bit.ly`, `.shop`),
   digits of other scripts (Devanagari) and English number words other than single digits.
+
+**Two-part captures** (`packages/pipeline/src/capture/two-part.ts`, E1 T1.6-08): a capture with the owner's note
+(`raw_text`, `self` parts) and someone else's content (`external` parts: shared text, a forwarded voice note's
+transcript, a shared image's text) is handed to the pipeline by `handOffCapture`. `captureSegments` splits it (a media
+part waits until STT or `extract.image` gives its text; the text keeps the part's role). Each segment is cleaned in its
+own `text.cleanup` call, so the note goes the normal way and an external part alone goes in an `<external_content>`
+block as `thirdParty`. Extraction then reads the whole capture once (`extractionInput`), so the note can say what to do
+with the shared content: every segment in its own block with its own boundary, and with any external text the call is
+in quarantine (`thirdParty`, no tools). What it returns is derived-external (02 §9.3 rule 2a): `provenance='external'`,
+`tainted_fields={title, body}`, the `external: true` flag of `items.create`. A capture stored as `external` or `mixed`
+stays in quarantine whatever its parts say. When the client refuses for want of a ZDR model, the result is
+`{ status: 'failed', failureCode: 'E_NO_ZDR_PROVIDER', failureStage: 'cleaning' | 'extracting' }`, never `needs_review`.
 
 The injection eval set is in `tools/evals/datasets/injection/`: `stored-injection.jsonl` (5 cases),
 `quarantine.jsonl` (12 cases, each with a recorded worst-case answer and the answer expected after the validator) and

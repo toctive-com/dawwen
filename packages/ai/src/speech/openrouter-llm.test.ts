@@ -42,6 +42,8 @@ const resolve = (key: 'stt.transcribe' | 'stt.utterance' | 'stt.diarize' | 'extr
   resolveTask(key, {}, { catalog, now: new Date('2026-12-29') }).task;
 const TASK = resolve('stt.transcribe');
 const [FLASH, FLASH_LITE, QWEN] = TASK.models as [string, string, string];
+/** The `openrouter-llm` model with a strict ZDR endpoint (docs/plan/research/zdr-routes-2026-12-25.json). */
+const MIMO = 'xiaomi/mimo-v2.6-flash';
 const TENANT = testId(1);
 /** Not speech: an Ogg page header and noise, so the base64 can be checked. */
 const AUDIO = Uint8Array.from([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02, 0x10, 0x20, 0x30, 0x40]);
@@ -135,16 +137,17 @@ describe('the recorded fixtures of stt.transcribe v1', () => {
   });
 
   test.each(recording.cases)('$id', async (fixture) => {
-    const { transcribe, bodies, rows } = setUp([
-      says(fixture.response.content, fixture.response.model),
-    ]);
     const thirdParty = fixture.provenance !== 'self';
+    // No model of the default chain keeps nothing, so other people's audio needs the ZDR candidate (03-ai §7.5).
+    const task = thirdParty ? { ...TASK, models: [...TASK.models, MIMO] } : TASK;
+    const model = thirdParty ? MIMO : fixture.response.model;
+    const { transcribe, bodies, rows } = setUp([says(fixture.response.content, model)]);
     const subject = { type: 'capture', id: testId(7) } as const;
     const result = await transcribe({
       audio: { data: AUDIO, ...fixture.audio },
       keyterms: fixture.keyterms,
       contextText: fixture.contextText,
-      call: { task: TASK, tenantId: TENANT, thirdParty, subject },
+      call: { task, tenantId: TENANT, thirdParty, subject },
     });
 
     // The answer: the verbatim text, language runs from code, no timing (03-ai §3.1, §3.7).
@@ -155,7 +158,7 @@ describe('the recorded fixtures of stt.transcribe v1', () => {
       langSpans: expect.any(Array) as unknown,
       flags: [],
       provider: OPENROUTER_LLM,
-      model: fixture.response.model,
+      model,
       costUsd: 0.0015,
       audioSeconds: fixture.audio.durationMs / 1000,
     });
@@ -181,6 +184,7 @@ describe('the recorded fixtures of stt.transcribe v1', () => {
     });
     expect(body?.provider).toMatchObject({ data_collection: 'deny', require_parameters: true });
     expect(body?.provider.zdr).toBe(thirdParty ? true : undefined);
+    expect(body?.models).toEqual(thirdParty ? [MIMO] : expect.arrayContaining([TASK.models[0]]));
 
     // One ai_usage row with the audio seconds (F2.1 Behavior 4).
     expect(rows).toHaveLength(1);
@@ -209,6 +213,14 @@ describe('the openrouter-llm adapter', () => {
       keyterms: true,
       maxSecondsPerRequest: 300,
     });
+  });
+
+  test('other people’s audio on a chain without a ZDR model is refused and never sent (D-027)', async () => {
+    const { transcribe, bodies, rows } = setUp([says('{"text":"تمام"}')]);
+    const call = transcribe({ call: { task: TASK, tenantId: TENANT, thirdParty: true } });
+    await expect(call).rejects.toMatchObject({ code: 'E_AI_NO_ZDR' });
+    expect(bodies).toEqual([]);
+    expect(rows).toEqual([]);
   });
 
   test('the user message has the keyterms and the previous text as delimited data blocks, then the audio', async () => {

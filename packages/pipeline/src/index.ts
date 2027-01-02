@@ -153,3 +153,20 @@ export {
   type TrySample,
   trySamples,
 } from './try/samples.js';
+export {
+  captureSegments,
+  type CleanupOptions,
+  cleanupRequests,
+  type DerivedProvenance,
+  extractionInput,
+  type ExtractionInput,
+  type HandOffCapture,
+  handOffCapture,
+  type HandOffDeps,
+  type HandOffPart,
+  type HandOffResult,
+  type HandOffStage,
+  type PartRole,
+  type Segment,
+  type Segments,
+} from './capture/two-part.js';
