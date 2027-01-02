@@ -28,6 +28,8 @@ import {
   ATTACKER_ITEM,
   ATTACKER_LOCK,
   ATTACKER_MERGED_ITEM,
+  ATTACKER_MERGED_PERSON,
+  ATTACKER_MERGED_PERSON_ITEM_LINK,
   ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
   ATTACKER_OCCURRENCE,
@@ -83,6 +85,7 @@ const {
   items,
   notifications,
   people,
+  person_merges,
   project_groups,
   projects,
   reminders,
@@ -348,6 +351,11 @@ beforeAll(async () => {
     .update(items)
     .set({ due_date: '2027-01-14', due_precision: 'day' })
     .where(eq(items.id, ATTACKER_DUE_ITEM));
+  // The person that people.merge merges into ATTACKER_PERSON, on another task, so the merge moves a link (T4.4-07).
+  await insertPerson(B.tenant, ATTACKER_DUE_ITEM, [
+    ATTACKER_MERGED_PERSON,
+    ATTACKER_MERGED_PERSON_ITEM_LINK,
+  ]);
   // A postponement of each task, for items.removePostponement (T5.3-01).
   await stack.owner.insert(item_postponements).values(
     [
@@ -665,6 +673,17 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
       .where(and(eq(workspaces.tenant_id, B.tenant), ne(workspaces.id, ATTACKER_WORKSPACE)));
     // Likewise items.postpone may insert a postponement with the id of another table's row of the victim: the attacks
     // of items.removePostponement after it must not find such a postponement of the attacker.
+    // A mutation of people.merge may merge another person of the attacker (one that a create's mutation made with a
+    // hostile id) into ATTACKER_PERSON. Its record would rightly hold back the undo of the fixture's older merge, since
+    // merges are undone newest first (E_PERSON_MERGED): the commands after it start from the fixture's merge alone.
+    await stack.owner
+      .delete(person_merges)
+      .where(
+        and(
+          eq(person_merges.tenant_id, B.tenant),
+          sql`NOT (${person_merges.person_ids} = ARRAY[${ATTACKER_MERGED_PERSON}::uuid])`,
+        ),
+      );
     await stack.owner
       .delete(item_postponements)
       .where(

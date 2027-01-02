@@ -347,8 +347,11 @@ export async function learnAlias(
     const [person] = await tx
       .select({ id: people.id })
       .from(people)
-      .where(and(eq(people.tenant_id, tenantId), eq(people.id, entityId)))
+      .where(
+        and(eq(people.tenant_id, tenantId), eq(people.id, entityId), isNull(people.deleted_at)),
+      )
       .for('key share');
+    // A deleted person, such as one merged into another, learns no name: it would route to nobody (F4.4).
     if (!person) return false;
   }
   await tx

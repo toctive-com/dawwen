@@ -17,6 +17,7 @@ import { deriveAliases } from './aliases.js';
 import { applyEffects } from './effects.js';
 import { sendInteractions } from './interactions.js';
 import { sendNudgeMaterialize } from './nudge-clock.js';
+import { prepareFixup } from './person-merge.js';
 import { refreshPostponedCounts } from './postponements.js';
 import { createRepo } from './repo.js';
 
@@ -115,9 +116,19 @@ async function runAndRecord(
     // Server-owned state and jobs that follow the change (§3.4 rule 12, §3.5), in the same transaction.
     await applyEffects(command.name, changes, { tx, session, origin, now, newId, jobs, args });
     // Any command that puts a person on an item or completes one: the worker moves `last_interaction_at` (F3.6).
-    await sendInteractions(changes, { tx, tenantId: session.tenantId, jobs });
+    await sendInteractions(command.name, changes, { tx, tenantId: session.tenantId, jobs });
     // A change of the owner's zone, city, work days or prayer settings: the worker moves the nudge runs (F3.7).
     await sendNudgeMaterialize(changes, { tx, tenantId: session.tenantId, jobs });
+    // What only the server holds and a command changes by meaning, such as the aliases of merged people: read before
+    // the aliases are derived, written after them. Its record is the server's, so the undo can give it back.
+    const fixup = await prepareFixup(command.name, changes, {
+      tx,
+      session,
+      now,
+      newId,
+      args,
+      commandId,
+    });
     // Derived rows that no device writes: they are no change of the command, and its undo derives them again.
     await deriveAliases(tx, changes, (table, id) => repo.get(table, id), {
       tenantId: session.tenantId,
@@ -125,6 +136,7 @@ async function runAndRecord(
       newId,
     });
     await refreshPostponedCounts(tx, changes, (table, id) => repo.get(table, id), session.tenantId);
+    await fixup?.();
     logged.push(...changes.map((change) => ({ change, command: command.name })));
   }
   if (logged.length === 0) return { changes: [], groupId: undefined };
