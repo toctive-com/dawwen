@@ -353,6 +353,51 @@
       }
     },
     {
+      "id": "R05-end-of-day-friday",
+      "example": "آخر النهار (said Friday: an ordinary workday)",
+      "decision": "D-097",
+      "now": "2027-01-15T10:00:00+02:00",
+      "spec": {
+        "raw": "آخر النهار",
+        "anchor": "today",
+        "part_of_day": "work_end"
+      },
+      "expect": {
+        "rule": "R05",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-15T21:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R05-end-of-day-workspace-days-only",
+      "example": "آخر النهار (workspace work_days Sun–Thu without its own hours)",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "workspace": {
+          "work_days": [0, 1, 2, 3, 4],
+          "work_hours": null
+        }
+      },
+      "note": "A workspace that overrides only the days keeps the user's hours, 09:00–21:00.",
+      "spec": {
+        "raw": "آخر النهار",
+        "anchor": "today",
+        "part_of_day": "work_end"
+      },
+      "expect": {
+        "rule": "R05",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T21:00:00+02:00"
+        }
+      }
+    },
+    {
       "id": "R06-weekday",
       "example": "الخميس",
       "now": "2027-01-10T10:00:00+02:00",
@@ -473,6 +518,52 @@
       }
     },
     {
+      "id": "R08-next-week-said-friday",
+      "example": "الأسبوع الجاي (said Friday, the last day of this week)",
+      "decision": "D-098",
+      "now": "2027-01-15T10:00:00+02:00",
+      "note": "Friday closes the Saturday week (D-036), so next week is Sat 16 – Fri 22.",
+      "spec": {
+        "raw": "الأسبوع الجاي",
+        "anchor": "week",
+        "qualifier": "next"
+      },
+      "expect": {
+        "rule": "R08",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-22"
+        }
+      }
+    },
+    {
+      "id": "R08-next-week-workspace-sun-thu",
+      "example": "الأسبوع الجاي (workspace work_days Sun–Thu)",
+      "decision": "D-097/D-098",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "workspace": {
+          "work_days": [0, 1, 2, 3, 4],
+          "work_hours": null
+        }
+      },
+      "note": "A configured week, not the default: every day is a workday by default (D-097). Due on next week's last workday, Thursday.",
+      "spec": {
+        "raw": "الأسبوع الجاي",
+        "anchor": "week",
+        "qualifier": "next"
+      },
+      "expect": {
+        "rule": "R08",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-21"
+        }
+      }
+    },
+    {
       "id": "R09-end-of-week",
       "example": "آخر الأسبوع (said Sunday 10:00, F2.4 AC2)",
       "decision": "D-097",
@@ -493,8 +584,140 @@
       }
     },
     {
+      "id": "R09-end-of-week-without-friday",
+      "example": "آخر الأسبوع (workspace work_days without Friday, F2.4 AC2)",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "workspace": {
+          "work_days": [6, 0, 1, 2, 3, 4],
+          "work_hours": null
+        }
+      },
+      "note": "The last included day of the week: Thursday.",
+      "spec": {
+        "raw": "آخر الأسبوع",
+        "anchor": "week",
+        "qualifier": "this",
+        "week_part": "end"
+      },
+      "expect": {
+        "rule": "R09",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-14"
+        }
+      }
+    },
+    {
+      "id": "R09-end-of-week-after-work-hours",
+      "example": "آخر الأسبوع (said Friday 21:30, after the work hours)",
+      "decision": "D-097/D-098",
+      "now": "2027-01-15T21:30:00+02:00",
+      "note": "Said on the last workday after its work hours end (21:00), it is next week's.",
+      "spec": {
+        "raw": "آخر الأسبوع",
+        "anchor": "week",
+        "qualifier": "this",
+        "week_part": "end"
+      },
+      "expect": {
+        "rule": "R09",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-22"
+        }
+      }
+    },
+    {
+      "id": "R09-end-of-week-workspace-overrides-user",
+      "example": "آخر الأسبوع (user work_days Sun–Thu, workspace all seven days)",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "time_prefs": {
+          "work_days": [0, 1, 2, 3, 4]
+        },
+        "workspace": {
+          "work_days": [0, 1, 2, 3, 4, 5, 6],
+          "work_hours": null
+        }
+      },
+      "note": "The workspace's work_days win over the user's for items filed in it.",
+      "spec": {
+        "raw": "آخر الأسبوع",
+        "anchor": "week",
+        "qualifier": "this",
+        "week_part": "end"
+      },
+      "expect": {
+        "rule": "R09",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-15"
+        }
+      }
+    },
+    {
+      "id": "R09-end-of-week-work-days-with-gaps",
+      "example": "آخر الأسبوع (workspace work_days Sat, Mon, Wed)",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "workspace": {
+          "work_days": [6, 1, 3],
+          "work_hours": null
+        }
+      },
+      "note": "work_days need not be contiguous: the last one in the week is Wednesday.",
+      "spec": {
+        "raw": "آخر الأسبوع",
+        "anchor": "week",
+        "qualifier": "this",
+        "week_part": "end"
+      },
+      "expect": {
+        "rule": "R09",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-13"
+        }
+      }
+    },
+    {
+      "id": "R09-end-of-week-work-days-with-gaps-passed",
+      "example": "آخر الأسبوع (workspace work_days Sat, Mon, Wed; said Thursday)",
+      "decision": "D-097",
+      "now": "2027-01-14T10:00:00+02:00",
+      "context": {
+        "workspace": {
+          "work_days": [6, 1, 3],
+          "work_hours": null
+        }
+      },
+      "note": "This week's last workday (Wed 13) is over, so it is next week's.",
+      "spec": {
+        "raw": "آخر الأسبوع",
+        "anchor": "week",
+        "qualifier": "this",
+        "week_part": "end"
+      },
+      "expect": {
+        "rule": "R09",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-20"
+        }
+      }
+    },
+    {
       "id": "R09-end-of-week-five-day-work-week",
-      "example": "آخر الأسبوع (workspace work_days Sun–Thu, F2.4 AC2)",
+      "example": "آخر الأسبوع (workspace work_days Sun–Thu, a configured override, 06 §2.8)",
       "decision": "D-097",
       "now": "2027-01-10T10:00:00+02:00",
       "context": {
@@ -516,7 +739,8 @@
           "kind": "date",
           "date": "2027-01-14"
         }
-      }
+      },
+      "note": "A configured week, not the default: every day is a workday by default (D-097). The last workday of that week is Thursday."
     },
     {
       "id": "R10-start-of-next-week",
@@ -535,6 +759,54 @@
         "value": {
           "kind": "date",
           "date": "2027-01-16"
+        }
+      }
+    },
+    {
+      "id": "R10-start-of-next-week-said-friday",
+      "example": "أول الأسبوع الجاي (said Friday)",
+      "decision": "D-036/D-097",
+      "now": "2027-01-15T10:00:00+02:00",
+      "note": "Said on Friday, the next day starts next week.",
+      "spec": {
+        "raw": "أول الأسبوع الجاي",
+        "anchor": "week",
+        "qualifier": "next",
+        "week_part": "start"
+      },
+      "expect": {
+        "rule": "R10",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-16"
+        }
+      }
+    },
+    {
+      "id": "R10-start-of-next-week-work-days-with-gaps",
+      "example": "أول الأسبوع الجاي (workspace work_days Mon, Wed, Fri)",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "workspace": {
+          "work_days": [1, 3, 5],
+          "work_hours": null
+        }
+      },
+      "note": "Saturday and Sunday are off there, so next week's first workday is Monday.",
+      "spec": {
+        "raw": "أول الأسبوع الجاي",
+        "anchor": "week",
+        "qualifier": "next",
+        "week_part": "start"
+      },
+      "expect": {
+        "rule": "R10",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-18"
         }
       }
     },
@@ -565,7 +837,8 @@
           "kind": "date",
           "date": "2027-01-17"
         }
-      }
+      },
+      "note": "A configured week, not the default: every day is a workday by default (D-097)."
     },
     {
       "id": "R11-end-of-month",
