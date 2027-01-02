@@ -32,6 +32,11 @@ export interface ToolSchema<Name extends string = string, Input extends ToolInpu
    * is the only place names are chosen. Wire names replace `.` with `__`, so a name never holds `__`.
    */
   name: Name;
+  /**
+   * What the model reads about the tool: concise English, then at least one Arabic example of a request it serves, as
+   * `e.g. «…»` (F3.2 Behavior 7). The export lints it (`lintDescription` of `@dawwen/ai`).
+   */
+  description: string;
   input: Input;
   /** The default level: the "Risk" of the canonical catalog. */
   tier: Risk;
@@ -66,6 +71,8 @@ export function defineToolSchema<const Name extends string, Input extends ToolIn
     throw new TypeError(`Tool ${schema.name}: ${problem}`);
   };
   if (!NAME.test(schema.name)) fail('the name is not of the form family.action in snake case');
+  if (typeof schema.description !== 'string' || schema.description.trim() === '')
+    fail('the description is missing');
   if (!isStrictObject(schema.input)) fail('the input is not a strict zod object');
   if (!isRisk(schema.tier)) fail(`the tier ${String(schema.tier)} is not a risk level`);
   if (!(TOOL_SCOPES as readonly string[]).includes(schema.scope)) fail('the scope is unknown');

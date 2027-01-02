@@ -316,6 +316,9 @@ const soniox = createSonioxStt({ keys, log, readAudio });
 
 ## Text to speech
 
+[Spoken replies](tts.md) shows how a reply becomes audio (shaping, spoken form, synthesis), how to add a voice
+provider and how to test it.
+
 Every voice adapter is a `TtsProvider` (`packages/ai/src/speech/tts.ts`, 03-ai §4.1): it declares its `capabilities`
 (streaming, formats, longest text, `pcm16` sample rate) and whether it may read other people's words (`zdr`).
 `synthesize()` gives the whole audio of one text (`TtsAudio`: bytes, format, model, characters, cost) and `stream()` gives

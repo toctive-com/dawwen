@@ -9,6 +9,7 @@ import { defineToolSchema, TOOL_SCHEMAS } from './schema/index.js';
 const schema = (name: string) =>
   defineToolSchema({
     name,
+    description: 'A test tool. e.g. «جرّب»',
     input: z.strictObject({ id: z.string() }),
     tier: 'write',
     describe: () => name,

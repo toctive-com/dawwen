@@ -29,6 +29,8 @@ describe('[F3.2] client and server entries', () => {
   test('the schema entry exports names, inputs, risks, previews and the T4 list, and nothing that runs', () => {
     expect(Object.keys(schemaEntry).sort()).toEqual([
       'BULK_THRESHOLD',
+      'HANDLE',
+      'HANDLE_KINDS',
       'MIXED_GROUP_WRITERS',
       'RISKS',
       'T4_COMMANDS',
@@ -41,6 +43,8 @@ describe('[F3.2] client and server entries', () => {
       'bulkAbove',
       'catalogOf',
       'defineToolSchema',
+      'handleOf',
+      'handlePatternOf',
       'isRisk',
       'maxRisk',
       'riskOf',

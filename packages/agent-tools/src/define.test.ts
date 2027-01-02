@@ -7,6 +7,7 @@ import { bulkAbove, defineToolSchema } from './schema/index.js';
 
 const completeSchema = defineToolSchema({
   name: 'items.complete',
+  description: 'Mark items done. e.g. «خلّص تاسك المورد»',
   input: z.strictObject({ item_ids: z.array(z.string()).min(1).max(200) }),
   tier: 'write',
   risk: ({ item_ids }) => bulkAbove(item_ids.length),
@@ -16,6 +17,7 @@ const completeSchema = defineToolSchema({
 
 const listSchema = defineToolSchema({
   name: 'items.list',
+  description: 'List items. e.g. «عندي إيه النهارده؟»',
   input: z.strictObject({ text: z.string() }),
   tier: 'read',
   describe: ({ text }, { t }) => t('tools.items.list', { text }),

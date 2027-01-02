@@ -29,6 +29,7 @@
     "@types/pg": "catalog:"
   },
   "dependencies": {
+    "@dawwen/agent-tools": "workspace:*",
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
     "@dawwen/observability": "workspace:*",

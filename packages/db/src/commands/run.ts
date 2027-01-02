@@ -15,6 +15,7 @@ import type { JobQueue } from '../jobs.js';
 import { deriveAliases } from './aliases.js';
 import { applyEffects } from './effects.js';
 import { sendInteractions } from './interactions.js';
+import { sendNudgeMaterialize } from './nudge-clock.js';
 import { prepareFixup } from './person-merge.js';
 import { refreshPostponedCounts } from './postponements.js';
 import { createRepo } from './repo.js';
@@ -39,7 +40,7 @@ export interface RunOptions {
   newId: () => string;
   /**
    * For commands whose effects send jobs in the transaction, such as `capture.create` (effects.ts), and for those that
-   * add an interaction with a person (interactions.ts).
+   * add an interaction with a person (interactions.ts) or move the owner's nudge runs (nudge-clock.ts).
    */
   jobs?: JobQueue | undefined;
 }
@@ -84,6 +85,8 @@ async function runAndRecord<Args extends z.ZodType, T extends Touches>(
   await applyEffects(command.name, changes, { tx, session, origin, now, newId, jobs, args });
   // Any command that puts a person on an item or completes one: the worker moves `last_interaction_at` (F3.6).
   await sendInteractions(command.name, changes, { tx, tenantId: session.tenantId, jobs });
+  // A change of the owner's zone, city, work days or prayer settings: the worker moves the nudge runs (F3.7).
+  await sendNudgeMaterialize(changes, { tx, tenantId: session.tenantId, jobs });
   // What only the server holds and a command changes by meaning, such as the aliases of merged people: read before the
   // aliases are derived, written after them. Its record is the server's, so the undo can give it back.
   const fixup = await prepareFixup(command.name, changes, {
