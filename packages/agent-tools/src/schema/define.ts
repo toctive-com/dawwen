@@ -23,6 +23,12 @@ export interface RiskContext {
   workspaceId: string | null;
 }
 
+/** A feature of the plan (`F4.4`): the "Owner feature" of the canonical catalog. */
+export type FeatureId = `F${number}.${number}`;
+
+/** A milestone of the plan (`M2`): the "M" of the canonical catalog. */
+export type MilestoneId = `M${number}`;
+
 /** A tool's input: a strict zod object, so a model cannot slip in a field the tool does not read. */
 export type ToolInput = z.ZodObject;
 
@@ -48,12 +54,22 @@ export interface ToolSchema<Name extends string = string, Input extends ToolInpu
   /** The ar/en preview of the call, for the confirmation card and the activity log. */
   describe: (input: z.output<Input>, context: PreviewContext) => string;
   scope: ToolScope;
+  /**
+   * The feature that owns the tool: the first feature of the catalog row's "Owner feature". Every tool of
+   * `TOOL_SCHEMAS` has one, checked against the catalog by `pnpm tool-catalog --check`; a test-only schema may leave
+   * it out.
+   */
+  owner?: FeatureId;
+  /** The milestone of the catalog row ("M"). Given with `owner`. */
+  milestone?: MilestoneId;
 }
 
 /** A tool schema of any input, for lists. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- inputs differ per tool
 export type AnyToolSchema = ToolSchema<string, any>;
 
+const FEATURE = /^F[0-9]+\.[0-9]+$/;
+const MILESTONE = /^M[0-9]+$/;
 const NAME = /^[a-z]+(?:_[a-z]+)*(?:\.[a-z]+(?:_[a-z]+)*)?$/;
 
 /** True for a zod object that refuses unknown keys (`z.strictObject`). */
@@ -77,6 +93,12 @@ export function defineToolSchema<const Name extends string, Input extends ToolIn
   if (!isRisk(schema.tier)) fail(`the tier ${String(schema.tier)} is not a risk level`);
   if (!(TOOL_SCOPES as readonly string[]).includes(schema.scope)) fail('the scope is unknown');
   if (typeof schema.describe !== 'function') fail('describe is missing');
+  if ((schema.owner === undefined) !== (schema.milestone === undefined))
+    fail('give the owner feature and the milestone together');
+  if (schema.owner !== undefined && !FEATURE.test(schema.owner))
+    fail(`the owner ${schema.owner} is not a feature like F4.4`);
+  if (schema.milestone !== undefined && !MILESTONE.test(schema.milestone))
+    fail(`the milestone ${schema.milestone} is not like M2`);
   return Object.freeze({ ...schema });
 }
 

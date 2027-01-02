@@ -16,10 +16,19 @@ export const completeItems = defineToolSchema({
   risk: ({ item_ids }) => bulkAbove(item_ids.length),
   describe: ({ item_ids }, { t }) => t('tools.items.complete', { count: item_ids.length }),
   scope: 'workspace',
+  owner: 'F3.2',
+  milestone: 'M2',
 });
 ```
 
 Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
+
+- **The catalog row.** `name`, `tier`, `owner` (the first feature of "Owner feature") and `milestone` are those of the
+  tool's row in the F3.2 table; a new tool adds its row in the same change. `pnpm tool-catalog` checks the registry
+  against the table and writes the reference, [docs/dev/tools.md](dev/tools.md); `pnpm check` fails when a registered
+  tool has no row or differs from it in any of the four, when the reference is out of date, or when a feature doc
+  names a tool by a name a row retired ("was `tags.add`") outside a rename note. A row with no tool yet is a later
+  task's. A row gives one risk for all its tools or one per tool (`read / write / write`); escalations go in brackets.
 
 - **Description.** Concise English for the model, with at least one Arabic example of a request the tool serves,
   written as `e.g. «…»`. No Arabic outside the quotes, no UUID.

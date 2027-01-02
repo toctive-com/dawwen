@@ -4,6 +4,8 @@ export { type Catalog, catalogOf, TOOL_SCHEMAS } from './catalog.js';
 export {
   type AnyToolSchema,
   defineToolSchema,
+  type FeatureId,
+  type MilestoneId,
   type PreviewContext,
   type PreviewLocale,
   riskOf,

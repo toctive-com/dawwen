@@ -27,6 +27,8 @@ export const applyTagSchema = defineToolSchema({
   describe: ({ item_ids, tag }, { t }) =>
     t('tools.tags.apply', { count: distinctCount(item_ids), tag: tagNameOf(tag) }),
   scope: 'workspace',
+  owner: 'F4.2',
+  milestone: 'M2',
 });
 
 export const removeTagSchema = defineToolSchema({
@@ -39,6 +41,8 @@ export const removeTagSchema = defineToolSchema({
   describe: ({ item_ids, tag }, { t }) =>
     t('tools.tags.remove', { count: distinctCount(item_ids), tag: tagNameOf(tag) }),
   scope: 'workspace',
+  owner: 'F4.2',
+  milestone: 'M2',
 });
 
 /** The name without the `#` a model may copy from the owner's text. */

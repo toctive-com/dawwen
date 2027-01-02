@@ -18,6 +18,8 @@ export const listWorkspacesSchema = defineToolSchema({
   tier: 'read',
   describe: (_input, { t }) => t('tools.workspaces.list'),
   scope: 'tenant',
+  owner: 'F4.1',
+  milestone: 'M2',
 });
 
 /** What `workspaces.switch` was asked to show, for its preview. */
@@ -61,6 +63,8 @@ export const switchWorkspaceSchema = defineToolSchema({
   describe: (input, { t }) =>
     t('tools.workspaces.switch', { target: switchTargetOf(input), name: input.name ?? '' }),
   scope: 'tenant',
+  owner: 'F4.1',
+  milestone: 'M2',
 });
 
 export const unarchiveWorkspaceSchema = defineToolSchema({
@@ -72,6 +76,8 @@ export const unarchiveWorkspaceSchema = defineToolSchema({
   tier: 'write',
   describe: (_input, { t }) => t('tools.workspaces.unarchive'),
   scope: 'tenant',
+  owner: 'F4.1',
+  milestone: 'M2',
 });
 
 export const WORKSPACE_TOOL_SCHEMAS = [

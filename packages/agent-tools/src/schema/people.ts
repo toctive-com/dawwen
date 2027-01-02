@@ -38,6 +38,8 @@ export const searchPeopleSchema = defineToolSchema({
   tier: 'read',
   describe: ({ query }, { t }) => t('tools.people.search', { query }),
   scope: 'tenant',
+  owner: 'F4.4',
+  milestone: 'M2',
 });
 
 export const getPersonSchema = defineToolSchema({
@@ -49,6 +51,8 @@ export const getPersonSchema = defineToolSchema({
   tier: 'read',
   describe: (_input, { t }) => t('tools.people.get'),
   scope: 'tenant',
+  owner: 'F4.4',
+  milestone: 'M2',
 });
 
 export const createPersonSchema = defineToolSchema({
@@ -84,6 +88,8 @@ export const createPersonSchema = defineToolSchema({
   tier: 'write',
   describe: ({ display_name }, { t }) => t('tools.people.create', { name: display_name }),
   scope: 'tenant',
+  owner: 'F4.4',
+  milestone: 'M2',
 });
 
 /** The fields of `people.update` the call changes: null keeps a field. */
@@ -120,6 +126,8 @@ export const updatePersonSchema = defineToolSchema({
       count: PERSON_UPDATE_FIELDS.filter((field) => input[field] !== null).length,
     }),
   scope: 'tenant',
+  owner: 'F4.4',
+  milestone: 'M2',
 });
 
 export const mergePeopleSchema = defineToolSchema({
@@ -138,6 +146,8 @@ export const mergePeopleSchema = defineToolSchema({
   tier: 'bulk',
   describe: ({ person_ids }, { t }) => t('tools.people.merge', { count: person_ids.length }),
   scope: 'tenant',
+  owner: 'F4.4',
+  milestone: 'M2',
 });
 
 export const PEOPLE_TOOL_SCHEMAS = [
