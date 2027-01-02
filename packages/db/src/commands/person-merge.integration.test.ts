@@ -10,6 +10,7 @@ import {
   itemPersonId,
   linkPersonWorkspace,
   mergePeople,
+  mergeUndo,
   resolveUpload,
   deletePerson,
   restorePerson,
@@ -17,7 +18,7 @@ import {
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -139,6 +140,28 @@ async function undo(groups: readonly (string | undefined)[]): Promise<string[]> 
     }
     return done;
   });
+}
+
+/**
+ * Undoes a merge as a device sends it (T4.4-08): the steps of `mergeUndo`, each its own upload in its own transaction,
+ * from the changes of the group. Returns the code of each refused step, or `ok`.
+ */
+async function undoStepByStep(group: string | undefined): Promise<string[]> {
+  if (!group) throw new Error('No group');
+  const changes = await db.withTenant(session, (tx) =>
+    tx.select().from(action_log).where(eq(action_log.group_id, group)).orderBy(asc(action_log.seq)),
+  );
+  const outcomes: string[] = [];
+  for (const step of mergeUndo(changes)) {
+    const resolved = resolveUpload(step, serverOwnedColumns());
+    try {
+      await run(resolved.command, resolved.args);
+      outcomes.push('ok');
+    } catch (error) {
+      outcomes.push((error as { code?: string }).code ?? 'error');
+    }
+  }
+  return outcomes;
 }
 
 /** Every alias row of the people, without the moment of its last write. */
@@ -640,6 +663,42 @@ describe('people.merge on the server (T4.4-07)', () => {
     const second = await run(mergePeople, { into: third, ids: [into] });
     // `undo` takes the last group first.
     await undo([first, second]);
+    expect(await snapshot(everyone)).toEqual(before);
+  });
+
+  test('[F4.4-AC3] the undo a device sends step by step gives back everything the merge changed, fields and aliases too', async () => {
+    const { into, merged, third } = await given();
+    const everyone = [into, merged, third];
+    const before = await snapshot(everyone);
+    const group = await run(mergePeople, {
+      into,
+      ids: [merged],
+      patch: { display_name: 'حسن المخزن', phone_e164: '+201012345678' },
+    });
+    expect(await undoStepByStep(group)).not.toContain('E_PERSON_MERGED');
+    expect(await snapshot(everyone)).toEqual(before);
+  });
+
+  test('a device undo whose unmerge is refused (a later merge into the person that stayed) changes nothing at all', async () => {
+    const { into, merged, third } = await given();
+    const everyone = [into, merged, third];
+    const before = await snapshot(everyone);
+    const first = await run(mergePeople, {
+      into,
+      ids: [merged],
+      patch: { display_name: 'حسن المخزن', phone_e164: '+201012345678' },
+    });
+    // Another device or the agent merges a third person into the same one meanwhile.
+    const second = await run(mergePeople, { into, ids: [third] });
+    const merged2 = await snapshot(everyone);
+    const outcomes = await undoStepByStep(first);
+    expect(outcomes[0]).toBe('E_PERSON_MERGED');
+    // Every other step went through as no change: no field back, no link off, the other not back, no alias moved.
+    expect(outcomes.slice(1).every((outcome) => outcome === 'ok')).toBe(true);
+    expect(await snapshot(everyone)).toEqual(merged2);
+    // Newest first, the undo goes through, and everything is as before both.
+    await undo([second]);
+    expect(await undoStepByStep(first)).not.toContain('E_PERSON_MERGED');
     expect(await snapshot(everyone)).toEqual(before);
   });
 

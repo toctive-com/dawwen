@@ -18,6 +18,7 @@ import { idSchema } from '../ids.js';
 import { itemPersonId } from '../items/create.js';
 import {
   invertWorkspaceLink,
+  PEOPLE_MERGE_MAX,
   PERSON_EDITABLE,
   personPatchFields,
   personWorkspaceId,
@@ -25,9 +26,6 @@ import {
   removePersonItemLinks,
   updatePerson,
 } from './commands.js';
-
-/** People that one merge takes at once: the duplicates of one person that a screen or the agent shows together. */
-export const PEOPLE_MERGE_MAX = 10;
 
 /** Called only when a change is undone, so it may name a command defined further down. */
 const inverse = ({ name, v }: AnyCommand, args: Json): Inverse => ({ name, v, args });
@@ -219,19 +217,41 @@ function invertMerge(change: Change): Inverse | undefined {
  * The undo of a merge for one person that went: the person comes back. On the server, the first of them that comes back
  * also gives back the aliases of the merge as they were and the `last_interaction_at` of the person that stayed; the
  * rest of the undo puts the links back. Only an undo runs it.
+ *
+ * `restore_into` gives the person that stayed back the fields that the merge chose, in the same command: a device that
+ * sends the steps of an undo one by one (`mergeUndo`) cannot have the fields go back while the server refuses the
+ * unmerge (`E_PERSON_MERGED`, or a person erased since). A person that stayed and is deleted since keeps their fields.
  */
 export const unmergePerson = defineCommand({
   name: 'people.unmerge',
   v: 1,
   clientCallable: true,
-  args: z.strictObject({ id: idSchema }),
-  touches: { people: ['deleted_at'] },
-  run: async (context, { id }) => {
-    const person = await context.lock('people', id);
-    if (!person) throw new CommandError('E_NOT_FOUND', ['people']);
+  args: z.strictObject({
+    id: idSchema,
+    restore_into: z
+      .strictObject({
+        id: idSchema,
+        patch: z.strictObject(personPatchFields).refine((patch) => Object.keys(patch).length > 0),
+      })
+      .optional(),
+  }),
+  touches: { people: ['deleted_at', ...PERSON_EDITABLE] },
+  run: async (context, { id, restore_into }) => {
+    if (restore_into?.id === id) throw new CommandError('E_INVALID_ARGS', ['restore_into']);
+    // The people in the order of their ids, as the merge locked them.
+    const ids = [id, ...(restore_into ? [restore_into.id] : [])].sort(byId);
+    const rows = new Map<string, Row | undefined>();
+    for (const personId of ids) rows.set(personId, await context.lock('people', personId));
+    if (!rows.get(id)) throw new CommandError('E_NOT_FOUND', ['people']);
     await context.update('people', id, { deleted_at: null });
+    if (restore_into && rows.get(restore_into.id)?.['deleted_at'] === null) {
+      await context.update('people', restore_into.id, restore_into.patch);
+    }
   },
-  invert: ({ entity_id }): Inverse => inverse(remergePerson, { id: entity_id }),
+  invert: ({ entity_id, before }): Inverse =>
+    before && !Object.hasOwn(before, 'deleted_at')
+      ? inverse(updatePerson, { id: entity_id, patch: before, if_live: true })
+      : inverse(remergePerson, { id: entity_id }),
 });
 
 /**
@@ -252,5 +272,58 @@ export const remergePerson = defineCommand({
   },
   invert: ({ entity_id }): Inverse => inverse(unmergePerson, { id: entity_id }),
 });
+
+/** The people of a merge in its recorded changes: those it deleted, which its undo brings back. */
+const mergedBy = (changes: readonly Change[]): string[] =>
+  changes
+    .filter(
+      ({ entity_type, after }) =>
+        entity_type === 'people' && typeof after['deleted_at'] === 'string',
+    )
+    .map(({ entity_id }) => entity_id)
+    .sort(byId);
+
+/**
+ * The undo of a merge as commands that a device sends one by one, from the changes that `people.merge` recorded on it
+ * (`local_action_log`). The server settles each on its own, so unlike the undo engine, which runs the inverses of a
+ * group in one transaction (02 §5.4), a refusal in the middle would leave half of it done. So:
+ *
+ * 1. `people.unmerge` of each person that went comes first, the first of them with `restore_into`: the fields of the
+ *    person that stayed go back in the same command, after which the server gives back the aliases, as when the
+ *    fields go back just before it. When the server refuses it, neither the person nor the fields come back.
+ * 2. Then each link goes back, the last change first, with `if_people_live`: while a person that went is not live
+ *    again on the server, no link of the person that stayed comes off and no link of theirs comes back.
+ *
+ * So a refused unmerge leaves everything as the merge left it. What this device did not record (a link that another
+ * device wrote meanwhile) is not in the changes: the server runs each inverse against its own rows.
+ */
+export function mergeUndo(changes: readonly Change[]): Inverse[] {
+  const merged = mergedBy(changes);
+  const patchOf = changes.find(
+    ({ entity_type, entity_id, before }) =>
+      entity_type === 'people' && !merged.includes(entity_id) && before !== null,
+  );
+  const unmerges = merged.map((id, index) =>
+    inverse(unmergePerson, {
+      id,
+      ...(index === 0 &&
+        patchOf?.before && {
+          restore_into: { id: patchOf.entity_id, patch: patchOf.before },
+        }),
+    }),
+  );
+  const links = [...changes]
+    .reverse()
+    .filter(({ entity_type }) => entity_type !== 'people')
+    .flatMap((change) => {
+      const step = invertMerge(change);
+      if (!step) return [];
+      if (merged.length === 0) return [step];
+      return [
+        { ...step, args: { ...(step.args as Record<string, Json>), if_people_live: merged } },
+      ];
+    });
+  return [...unmerges, ...links];
+}
 
 export const PERSON_MERGE_COMMANDS = [mergePeople, unmergePerson, remergePerson] as const;

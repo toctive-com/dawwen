@@ -272,14 +272,19 @@ describe.each(LANGUAGES)('in %s', (language) => {
     const toast = within(await screen.findByTestId('toast'));
     expect(toast.getByText(words.merged)).toBeOnTheScreen();
     await fireEvent.press(toast.getByRole('button', { name: words.undo }));
-    await waitFor(() => expect(writes()).toHaveLength(7));
+    await waitFor(() => expect(writes()).toHaveLength(6));
     expect(writes().slice(1)).toEqual([
-      ['people.update', { id: HASSAN, patch: { phone_e164: null }, if_live: true }],
-      ['people.unmerge', { id: HASSAN_2 }],
-      ['people.unlinkWorkspace', { link_id: 'w-studio-1' }],
-      ['people.linkWorkspace', { link_id: 'w-studio-2', role_title: null }],
-      ['people.removeItemLinks', { link_ids: ['n-stock'] }],
-      ['people.relinkItem', { link_id: 'l-stock' }],
+      [
+        'people.unmerge',
+        { id: HASSAN_2, restore_into: { id: HASSAN, patch: { phone_e164: null } } },
+      ],
+      ['people.unlinkWorkspace', { link_id: 'w-studio-1', if_people_live: [HASSAN_2] }],
+      [
+        'people.linkWorkspace',
+        { link_id: 'w-studio-2', role_title: null, if_people_live: [HASSAN_2] },
+      ],
+      ['people.removeItemLinks', { link_ids: ['n-stock'], if_people_live: [HASSAN_2] }],
+      ['people.relinkItem', { link_id: 'l-stock', if_people_live: [HASSAN_2] }],
     ]);
     expect(await screen.findByText(words.undone)).toBeOnTheScreen();
   });

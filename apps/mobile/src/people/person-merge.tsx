@@ -12,7 +12,6 @@ import {
   removePersonItemLinks,
   unlinkPersonWorkspace,
   unmergePerson,
-  updatePerson,
 } from '@dawwen/core';
 import type { MessageKey } from '@dawwen/i18n';
 import {
@@ -79,10 +78,9 @@ const LTR_FIELDS: ReadonlySet<MergeField> = new Set(['phone_e164', 'email', 'wa_
 /** Keeps a number or an address in one direction inside an Arabic screen (Unicode isolates). */
 const isolated = (text: string) => `\u2066${text}\u2069`;
 
-/** The commands an undo of a merge runs, by the name that `people.merge`'s `invert` gives them. */
+/** The commands an undo of a merge runs (`mergeUndo` of core), by their names. */
 const UNDO_COMMANDS: ReadonlyMap<string, AnyCommand> = new Map(
   [
-    updatePerson,
     unmergePerson,
     relinkPersonItem,
     removePersonItemLinks,
@@ -91,7 +89,10 @@ const UNDO_COMMANDS: ReadonlyMap<string, AnyCommand> = new Map(
   ].map((command) => [command.name, command as AnyCommand]),
 );
 
-/** Runs the steps of an undo one after the other. The first refusal stops the rest and is thrown. */
+/**
+ * Runs the steps of an undo one after the other. The first refusal here stops the rest and is thrown. The server settles
+ * each step on its own, later: when it refuses the unmerge, the steps after it change nothing there (`mergeUndo`).
+ */
 async function runSteps(client: Client, steps: readonly UndoStep[]): Promise<void> {
   for (const step of steps) {
     const command = UNDO_COMMANDS.get(step.name);

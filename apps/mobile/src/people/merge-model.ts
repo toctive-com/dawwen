@@ -2,8 +2,8 @@
 // What the merge screen (E4 F4.4 Behavior 6, T4.4-08) shows and sends, kept apart from the screen so that every rule is
 // tested without rendering: the fields that differ, side by side, and the one the owner keeps of each; the `patch` of
 // `people.merge`; how many links, names, facts and businesses move, from what this device has synced; and the undo,
-// from what the command recorded on this device.
-import { type Change, mergePeople } from '@dawwen/core';
+// from what the command recorded on this device, in the order and with the guards of core's `mergeUndo`.
+import { type Change, type mergePeople, mergeUndo } from '@dawwen/core';
 import type { z } from 'zod';
 import {
   type AliasRow,
@@ -181,20 +181,21 @@ export function mergePreviewOf({
   };
 }
 
-/** One command of the undo of a merge, by the name its `invert` gives. */
+/** One command of the undo of a merge. */
 export interface UndoStep {
   name: string;
   args: Record<string, unknown>;
 }
 
 /**
- * The undo of a merge, from the changes `people.merge` recorded on this device: the command's own inverses (02 §5.4),
- * backwards. So the chosen fields go back first, then the people that went come back (`people.unmerge`, whose server
- * part gives back their names), and only then each link goes back where it was, as the command's test undoes it.
+ * The undo of a merge, from the changes `people.merge` recorded on this device, as `mergeUndo` of core orders and
+ * guards it for commands that the server settles one by one: `people.unmerge` first, with the fields of the person
+ * that stayed, then the links, each only while the person that went is live again. So when the server refuses the
+ * unmerge, nothing of the undo changes anything (docs/commands.md, `people.merge`).
  */
 export function mergeUndoSteps(changes: readonly Change[]): UndoStep[] {
-  return [...changes].reverse().flatMap((change): UndoStep[] => {
-    const inverse = mergePeople.invert?.(change);
-    return inverse ? [{ name: inverse.name, args: inverse.args as Record<string, unknown> }] : [];
-  });
+  return mergeUndo(changes).map(({ name, args }) => ({
+    name,
+    args: args as Record<string, unknown>,
+  }));
 }

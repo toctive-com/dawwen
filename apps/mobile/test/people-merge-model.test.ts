@@ -175,7 +175,7 @@ describe('the undo', () => {
     after: Change['after'],
   ): Change => ({ entity_type, entity_id, before, after });
 
-  test('[F4.4-AC3] runs the inverses of people.merge backwards: fields, then the person, then every link', () => {
+  test('[F4.4-AC3] the unmerge goes first with the fields, and every link step waits for the person to be back', () => {
     const changes = [
       change('item_people', 'old-link', { deleted_at: null }, { deleted_at: at }),
       change('item_people', 'new-link', null, {
@@ -193,16 +193,23 @@ describe('the undo', () => {
       change('people', HASSAN_2, { deleted_at: null }, { deleted_at: at }),
       change('people', HASSAN, { relationship: 'staff' }, { relationship: 'supplier' }),
     ];
+    // A refused unmerge (E_PERSON_MERGED) refuses the fields with it, and the guarded link steps then change nothing.
+    const guard = { if_people_live: [HASSAN_2] };
     expect(mergeUndoSteps(changes)).toEqual([
       {
-        name: 'people.update',
-        args: { id: HASSAN, patch: { relationship: 'staff' }, if_live: true },
+        name: 'people.unmerge',
+        args: { id: HASSAN_2, restore_into: { id: HASSAN, patch: { relationship: 'staff' } } },
       },
-      { name: 'people.unmerge', args: { id: HASSAN_2 } },
-      { name: 'people.unlinkWorkspace', args: { link_id: 'new-ws' } },
-      { name: 'people.linkWorkspace', args: { link_id: 'old-ws', role_title: 'محاسب' } },
-      { name: 'people.removeItemLinks', args: { link_ids: ['new-link'] } },
-      { name: 'people.relinkItem', args: { link_id: 'old-link' } },
+      { name: 'people.unlinkWorkspace', args: { link_id: 'new-ws', ...guard } },
+      { name: 'people.linkWorkspace', args: { link_id: 'old-ws', role_title: 'محاسب', ...guard } },
+      { name: 'people.removeItemLinks', args: { link_ids: ['new-link'], ...guard } },
+      { name: 'people.relinkItem', args: { link_id: 'old-link', ...guard } },
     ]);
+  });
+
+  test('without chosen fields the unmerge carries none', () => {
+    expect(
+      mergeUndoSteps([change('people', HASSAN_2, { deleted_at: null }, { deleted_at: at })]),
+    ).toEqual([{ name: 'people.unmerge', args: { id: HASSAN_2 } }]);
   });
 });
