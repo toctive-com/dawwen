@@ -277,3 +277,20 @@ registerDestination({
     primary_action: { label_key: 'shell.today', route: '/today' },
   },
 });
+
+// The morning brief (E5 F5.2 Behavior 5–6, T5.2-06): a day or `today`, from the brief notification, the Today card and car
+// mode; `autoplay=1` starts it without a tap. Above Today, its parent.
+registerDestination({
+  id: 'brief',
+  route: '/brief/:date',
+  query: { autoplay: ['1'] },
+  title_key: 'shell.brief',
+  owner: 'F5.2',
+  milestone: 'M2',
+  phoneEntry: { kind: 'inside', parent: 'today' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.brief_missing',
+    primary_action: { label_key: 'shell.today', route: '/today' },
+  },
+});

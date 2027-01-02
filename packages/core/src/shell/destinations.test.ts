@@ -25,7 +25,7 @@ const row = (patch: Partial<Destination> & Pick<Destination, 'id' | 'route'>): D
   ...patch,
 });
 
-const M2_ROWS = new Set(['tags', 'project-groups']);
+const M2_ROWS = new Set(['tags', 'project-groups', 'brief']);
 
 describe('the route map of this build', () => {
   const all = destinations();
@@ -97,6 +97,8 @@ describe('the route map of this build', () => {
       'settings-section': 'me',
       // Opened from any list; a cold link opens it over Today.
       item: 'today',
+      // From the brief notification and the Today card (F5.2).
+      brief: 'today',
     });
     expect(tabOf(all, 'letters')).toBeUndefined();
   });

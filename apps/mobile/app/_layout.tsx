@@ -43,6 +43,7 @@ const SIGNED_IN_SCREENS: ReadonlySet<string> = new Set([
   'search',
   'passkeys',
   'i/[itemId]',
+  'brief/[date]',
   'capture/text',
 ]);
 

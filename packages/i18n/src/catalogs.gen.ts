@@ -210,6 +210,30 @@ export interface Messages {
   "auth.step_up_how": undefined;
   "auth.step_up_ignore": undefined;
   "auth.step_up_subject": undefined;
+  "brief.audio_error": undefined;
+  "brief.failed": undefined;
+  "brief.next": undefined;
+  "brief.no_audio": undefined;
+  "brief.not_ready": undefined;
+  "brief.pause": undefined;
+  "brief.play": undefined;
+  "brief.player": undefined;
+  "brief.position_value": { "elapsed": string; "total": string };
+  "brief.previous": undefined;
+  "brief.reply": undefined;
+  "brief.section_deadlines": undefined;
+  "brief.section_fixed_points": undefined;
+  "brief.section_greeting": undefined;
+  "brief.section_other": { "number": number };
+  "brief.section_question": undefined;
+  "brief.section_risk": undefined;
+  "brief.section_top3": undefined;
+  "brief.section_waiting_for": undefined;
+  "brief.section_weather": undefined;
+  "brief.speed": undefined;
+  "brief.speed_value": { "speed": string };
+  "brief.text_only": undefined;
+  "brief.transcript": undefined;
   "calendar.action_earlier_day": undefined;
   "calendar.action_earlier_time": undefined;
   "calendar.action_later_day": undefined;
@@ -920,6 +944,8 @@ export interface Messages {
   "shell.add_workspace": undefined;
   "shell.all_people": undefined;
   "shell.back": undefined;
+  "shell.brief": undefined;
+  "shell.brief_missing": undefined;
   "shell.frame_failed": undefined;
   "shell.frame_retry": undefined;
   "shell.group_plan": undefined;
@@ -1473,6 +1499,30 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "يُكتب الكود في التطبيق الذي طلبه. صالح مرة واحدة لمدة 15 دقيقة.",
     "auth.step_up_ignore": "إذا لم يكن الطلب معروفًا، فقد يكون أحد الأجهزة المسجلة مستخدمًا من شخص آخر: يمكن مراجعة الأجهزة من الإعدادات.",
     "auth.step_up_subject": "تأكيد تغيير في دوّن",
+    "brief.audio_error": "الصوت مش شغّال. النص موجود تحت.",
+    "brief.failed": "معرفناش نجهّز ملخص اليوم ده.",
+    "brief.next": "الجزء التالي",
+    "brief.no_audio": "صوت الملخص لسه مش على الجهاز ده. النص موجود تحت.",
+    "brief.not_ready": "ملخص النهارده لسه بيتجهز.",
+    "brief.pause": "إيقاف مؤقت",
+    "brief.play": "تشغيل",
+    "brief.player": "مشغّل الملخص",
+    "brief.position_value": "{elapsed} من {total}",
+    "brief.previous": "الجزء السابق",
+    "brief.reply": "رد",
+    "brief.section_deadlines": "التسليمات",
+    "brief.section_fixed_points": "المواعيد",
+    "brief.section_greeting": "صباح الخير",
+    "brief.section_other": "جزء {number, number}",
+    "brief.section_question": "سؤال",
+    "brief.section_risk": "خلّي بالك",
+    "brief.section_top3": "أهم 3 حاجات",
+    "brief.section_waiting_for": "مستني من",
+    "brief.section_weather": "الجو",
+    "brief.speed": "السرعة",
+    "brief.speed_value": "{speed}×",
+    "brief.text_only": "الملخص مكتوب النهارده، من غير صوت.",
+    "brief.transcript": "النص",
     "calendar.action_earlier_day": "رجّعه يوم",
     "calendar.action_earlier_time": "قدّمه ربع ساعة",
     "calendar.action_later_day": "انقله يوم لقدام",
@@ -2183,6 +2233,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "إضافة شغل",
     "shell.all_people": "كل الناس",
     "shell.back": "رجوع",
+    "shell.brief": "ملخص الصبح",
+    "shell.brief_missing": "مفيش ملخص لليوم ده.",
     "shell.frame_failed": "التطبيق ماتحمّلش. اتأكد من النت وجرّب تاني.",
     "shell.frame_retry": "جرّب تاني",
     "shell.group_plan": "تخطيط",
@@ -2734,6 +2786,30 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "Type it in the app that asked for it. It works once, for 15 minutes.",
     "auth.step_up_ignore": "If you did not ask for it, someone may be using a signed-in device: check your devices in Settings.",
     "auth.step_up_subject": "Confirm a change in Dawwen",
+    "brief.audio_error": "The audio won't play. The transcript is below.",
+    "brief.failed": "We couldn't prepare the brief for this day.",
+    "brief.next": "Next part",
+    "brief.no_audio": "The brief's audio isn't on this device yet. The transcript is below.",
+    "brief.not_ready": "Today's brief is still being prepared.",
+    "brief.pause": "Pause",
+    "brief.play": "Play",
+    "brief.player": "Brief player",
+    "brief.position_value": "{elapsed} of {total}",
+    "brief.previous": "Previous part",
+    "brief.reply": "Reply",
+    "brief.section_deadlines": "Deadlines",
+    "brief.section_fixed_points": "Fixed points",
+    "brief.section_greeting": "Good morning",
+    "brief.section_other": "Part {number, number}",
+    "brief.section_question": "Question",
+    "brief.section_risk": "Heads-up",
+    "brief.section_top3": "Top 3",
+    "brief.section_waiting_for": "Waiting for",
+    "brief.section_weather": "Weather",
+    "brief.speed": "Speed",
+    "brief.speed_value": "{speed}×",
+    "brief.text_only": "Today's brief is text only, without audio.",
+    "brief.transcript": "Transcript",
     "calendar.action_earlier_day": "One day earlier",
     "calendar.action_earlier_time": "15 minutes earlier",
     "calendar.action_later_day": "One day later",
@@ -3444,6 +3520,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "Add a workspace",
     "shell.all_people": "All people",
     "shell.back": "Back",
+    "shell.brief": "Morning brief",
+    "shell.brief_missing": "There's no brief for this day.",
     "shell.frame_failed": "The app could not load. Check the connection and try again.",
     "shell.frame_retry": "Try again",
     "shell.group_plan": "Plan",

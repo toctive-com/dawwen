@@ -39,6 +39,7 @@
     "@simplewebauthn/browser": "catalog:",
     "@tauri-apps/api": "catalog:",
     "expo": "catalog:",
+    "expo-audio": "catalog:",
     "expo-constants": "catalog:",
     "expo-crypto": "catalog:",
     "expo-dev-client": "catalog:",
