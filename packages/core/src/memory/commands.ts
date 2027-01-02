@@ -11,30 +11,10 @@ import { CommandError } from '../commands/errors.js';
 import type { Row } from '../commands/repo.js';
 import { MEMORY_FACT_MAX } from '../enums.js';
 import { deterministicId, idSchema } from '../ids.js';
-import {
-  combineSensitivity,
-  isSensitiveFactText,
-  LAYER2_FAILURES,
-  MODEL_SENSITIVITIES,
-  SENSITIVE_CATEGORIES,
-} from './sensitivity.js';
+import { combineSensitivity, isSensitiveFactText } from './sensitivity.js';
 
 /** One sentence about a person, as the owner types it. */
 export const factTextSchema = z.string().trim().min(1).max(MEMORY_FACT_MAX);
-
-/**
- * What layer 2 of F3.6 Behavior 4a said about a fact text (`Layer2Result`): the server runs `facts.sensitivity` on the
- * text (`checkFactSensitivity` of packages/pipeline) before it runs the command, and puts the result here. The route
- * replaces whatever a device sent; a missing one is a failed check, so the fact is sensitive (fail closed).
- */
-export const layer2ResultSchema = z.discriminatedUnion('status', [
-  z.strictObject({
-    status: z.literal('answered'),
-    sensitivity: z.enum(MODEL_SENSITIVITIES),
-    categories: z.array(z.enum(SENSITIVE_CATEGORIES)).max(SENSITIVE_CATEGORIES.length),
-  }),
-  z.strictObject({ status: z.literal('failed'), reason: z.enum(LAYER2_FAILURES) }),
-]);
 
 /**
  * A live fact of the session's user, locked for the rest of the command. Another user's fact is as unknown as a missing
@@ -99,8 +79,10 @@ export const markedFactId = (tenantId: string, factId: string): string =>
 /**
  * Changes the text of an accepted fact on the person page. The owner's typing is the explicit act of D-090: a normal
  * fact whose new text the check of F3.6 Behavior 4a finds sensitive (the lexicon, or the model's `sensitive`/`unsure`,
- * or no model answer: `combineSensitivity`) is saved without an extra tap and **auto-marked sensitive**. A sensitive fact must be the owner's own (`memory_facts_sensitivity_check`), and only the Repo
- * writes `created_by` (§3.4 rule 13), so the edit forgets the old row and inserts the new text as a sensitive fact that
+ * or no model answer: `combineSensitivity`) is saved without an extra tap and **auto-marked sensitive**. Layer 2 is
+ * `context.factSensitivity(text)`: the server runs `facts.sensitivity` on the text before the transaction, and never
+ * takes it from the arguments. A sensitive fact must be the owner's own (`memory_facts_sensitivity_check`), and only
+ * the Repo writes `created_by` (§3.4 rule 13), so the edit forgets the old row and inserts the new text as a sensitive fact that
  * the Repo stamps with the caller, the owner: it leaves the devices and every AI context, and the owner can unmark it
  * (`memory.unmarkSensitive`). A sensitive fact stays sensitive in place. Either way "AI may use this" is off after an
  * edit, so a changed text must be allowed again (02 §2.6, D-102).
@@ -109,11 +91,7 @@ export const editFact = defineCommand({
   name: 'memory.edit',
   v: 1,
   clientCallable: false,
-  args: z.strictObject({
-    id: idSchema,
-    fact: factTextSchema,
-    sensitivity_check: layer2ResultSchema.optional(),
-  }),
+  args: z.strictObject({ id: idSchema, fact: factTextSchema }),
   touches: {
     memory_facts: [
       'user_id',
@@ -132,14 +110,15 @@ export const editFact = defineCommand({
       'deleted_at',
     ],
   },
-  run: async (context, { id, fact: text, sensitivity_check: layer2 }) => {
+  run: async (context, { id, fact: text }) => {
     const fact = await ownFact(context, id);
     if (fact['status'] !== 'accepted') throw new CommandError('E_STATUS_TRANSITION', ['status']);
     if (fact['sensitivity'] === 'sensitive') {
       await context.update('memory_facts', id, { fact: text, ai_use_allowed: false });
       return;
     }
-    const verdict = combineSensitivity(text, layer2 ?? { status: 'failed', reason: 'no_chain' });
+    // Layer 2 comes from the server, for this exact text; an unchecked text is sensitive (fail closed).
+    const verdict = combineSensitivity(text, context.factSensitivity(text));
     if (!verdict.sensitive) {
       await context.update('memory_facts', id, { fact: text });
       return;

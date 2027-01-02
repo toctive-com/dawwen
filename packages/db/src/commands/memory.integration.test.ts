@@ -6,6 +6,7 @@ import {
   type AnyCommand,
   editFact,
   forgetFact,
+  type Layer2Result,
   markedFactId,
   rejectFact,
   suggestableFacts,
@@ -101,8 +102,15 @@ async function addFact(change: Partial<Fact> = {}): Promise<string> {
   return id;
 }
 
-const run = (command: AnyCommand, args: unknown, now = new Date()) =>
-  db.withTenant(session, (tx) => runCommand(tx, command, args, { session, origin, now, newId }));
+const run = (
+  command: AnyCommand,
+  args: unknown,
+  now = new Date(),
+  factChecks?: ReadonlyMap<string, Layer2Result>,
+) =>
+  db.withTenant(session, (tx) =>
+    runCommand(tx, command, args, { session, origin, now, newId, factChecks }),
+  );
 
 const factOf = async (id: string) =>
   (await drizzle(owner).select().from(memory_facts).where(eq(memory_facts.id, id)))[0];
@@ -125,11 +133,13 @@ describe('[F4.4-AC8] facts on the person page, decided by the owner (D-052)', ()
 
   test('edit and forget an accepted fact', async () => {
     const id = await addFact({ status: 'accepted', decided_at: new Date() });
-    await run(editFact, {
-      id,
-      fact: 'بيفضّل الواتساب',
-      sensitivity_check: { status: 'answered', sensitivity: 'none', categories: [] },
-    });
+    // The route ran `facts.sensitivity` on the text before the transaction.
+    await run(
+      editFact,
+      { id, fact: 'بيفضّل الواتساب' },
+      new Date(),
+      new Map([['بيفضّل الواتساب', { status: 'answered', sensitivity: 'none', categories: [] }]]),
+    );
     expect(await factOf(id)).toMatchObject({ fact: 'بيفضّل الواتساب' });
     await run(forgetFact, { id });
     expect((await factOf(id))?.deleted_at).toBeInstanceOf(Date);

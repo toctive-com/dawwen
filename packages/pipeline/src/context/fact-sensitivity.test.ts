@@ -45,9 +45,50 @@ describe('what the model sees', () => {
     expect(redactFact('محسن عنده سكر', ['حسن'])).toBe('محسن عنده سكر');
   });
 
+  test.each([
+    ['أحمد', 'احمد عنده سكر'],
+    ['احمد', 'أحمد عنده سكر'],
+    ['فاطمة', 'فاطمه عندها سكر'],
+    ['فاطمه', 'فاطمة عندها سكر'],
+    ['حسن', 'حَسَن عنده سكر'],
+    ['حسن', 'حســن عنده سكر'],
+    ['حسن', 'ح\u200Bسن عنده سكر'],
+    ['مصطفى', 'مصطفي عنده سكر'],
+    ['Hassan', 'HASSAN 3ando sokkar'],
+  ])('the name %s is found in %s, whatever the spelling', (name, text) => {
+    const redacted = redactFact(text, [name]);
+    expect(redacted.startsWith(PERSON_PLACEHOLDER)).toBe(true);
+    // Nothing of the name is left: no letter, mark or tatweel before the rest of the fact.
+    expect(redacted.slice(PERSON_PLACEHOLDER.length, PERSON_PLACEHOLDER.length + 1)).toBe(' ');
+  });
+
+  test('a name written with marks keeps the rest of the text as written', () => {
+    // The sukun after the last letter goes with the name; the prefix «وب» stays.
+    expect(redactFact('قابلت حَسَنْ وبحســن امبارح', ['حسن'])).toBe(
+      `قابلت ${PERSON_PLACEHOLDER} وب${PERSON_PLACEHOLDER} امبارح`,
+    );
+  });
+
+  test('idioms in which a name is an ordinary word stay', () => {
+    expect(redactFact('لحسن الحظ حسن خف', ['حسن'])).toBe(`لحسن الحظ ${PERSON_PLACEHOLDER} خف`);
+    expect(redactFact('عمل كده بحسن نية', ['حسن'])).toBe('عمل كده بحسن نية');
+  });
+
   test('contact details are cut out', () => {
     const redacted = redactFact('كلمه على 01012345678 أو hassan@example.com', []);
     expect(redacted).not.toMatch(/0101|example/);
+  });
+
+  test.each([
+    ['حسابه @hassan_eg على إنستجرام', 'حسابه على إنستجرام'],
+    ['بيرد في الخاص على @hassan.eg.', 'بيرد في الخاص على.'],
+    ['الأكونت (@حسن_مصر) بتاعه', 'الأكونت () بتاعه'],
+  ])('a social handle is cut out: %s', (text, expected) => {
+    expect(redactFact(text, [])).toBe(expected);
+  });
+
+  test('the @ of an email is no handle; the email goes as a contact detail', () => {
+    expect(redactFact('إيميله hassan@example.com', [])).toBe('إيميله');
   });
 
   test('the fact is in its own block; a tainted one is external content for ZDR providers only', () => {
@@ -67,7 +108,7 @@ describe('what the model sees', () => {
 
   test('the call carries the schema, the task, and third-party for a tainted fact', async () => {
     const { client, calls } = answering({ sensitivity: 'none', categories: [] });
-    await askFactSensitivity({ client, task, tenantId }, { ...CLEAN, tainted: true });
+    await askFactSensitivity({ client, task, tenantId, budget: 'ok' }, { ...CLEAN, tainted: true });
     expect(calls[0]).toMatchObject({
       task: { key: 'facts.sensitivity' },
       tenantId,
@@ -80,7 +121,9 @@ describe('what the model sees', () => {
 describe('[F3.6-AC10] fail closed', () => {
   test('a clear fact with a model answer none is normal', async () => {
     const { client } = answering({ sensitivity: 'none', categories: [] });
-    expect(await checkFactSensitivity({ client, task, tenantId }, CLEAN)).toMatchObject({
+    expect(
+      await checkFactSensitivity({ client, task, tenantId, budget: 'ok' }, CLEAN),
+    ).toMatchObject({
       sensitive: false,
       layer2: { status: 'answered', sensitivity: 'none' },
     });
@@ -88,7 +131,9 @@ describe('[F3.6-AC10] fail closed', () => {
 
   test('a euphemism with no lexicon hit is caught by the model', async () => {
     const { client } = answering({ sensitivity: 'sensitive', categories: ['health'] });
-    expect(await checkFactSensitivity({ client, task, tenantId }, EUPHEMISM)).toMatchObject({
+    expect(
+      await checkFactSensitivity({ client, task, tenantId, budget: 'ok' }, EUPHEMISM),
+    ).toMatchObject({
       sensitive: true,
       lexicon: [],
       categories: ['health'],
@@ -100,7 +145,7 @@ describe('[F3.6-AC10] fail closed', () => {
     const { client } = answering({ sensitivity: 'none', categories: [] });
     expect(
       await checkFactSensitivity(
-        { client, task, tenantId },
+        { client, task, tenantId, budget: 'ok' },
         { text: 'حسن عنده سكر', names: ['حسن'], tainted: false },
       ),
     ).toMatchObject({ sensitive: true, reasons: ['lexicon'] });
@@ -108,7 +153,9 @@ describe('[F3.6-AC10] fail closed', () => {
 
   test('unsure is sensitive', async () => {
     const { client } = answering({ sensitivity: 'unsure', categories: [] });
-    expect(await checkFactSensitivity({ client, task, tenantId }, CLEAN)).toMatchObject({
+    expect(
+      await checkFactSensitivity({ client, task, tenantId, budget: 'ok' }, CLEAN),
+    ).toMatchObject({
       sensitive: true,
       reasons: ['unsure'],
     });
@@ -125,7 +172,9 @@ describe('[F3.6-AC10] fail closed', () => {
   ] as const)('%s is a failed layer 2 (%s), so sensitive', async (code, reason) => {
     const onFailure = vi.fn();
     const { client } = failing(new AiError(code, 'test'));
-    expect(await checkFactSensitivity({ client, task, tenantId, onFailure }, CLEAN)).toMatchObject({
+    expect(
+      await checkFactSensitivity({ client, task, tenantId, budget: 'ok', onFailure }, CLEAN),
+    ).toMatchObject({
       sensitive: true,
       reasons: ['failed'],
       layer2: { status: 'failed', reason },
@@ -135,7 +184,9 @@ describe('[F3.6-AC10] fail closed', () => {
 
   test('any other error is a failed layer 2 too', async () => {
     const { client } = failing(new TypeError('a bug'));
-    expect(await checkFactSensitivity({ client, task, tenantId }, CLEAN)).toMatchObject({
+    expect(
+      await checkFactSensitivity({ client, task, tenantId, budget: 'ok' }, CLEAN),
+    ).toMatchObject({
       sensitive: true,
       layer2: { status: 'failed', reason: 'unavailable' },
     });
@@ -151,7 +202,7 @@ describe('[F3.6-AC10] fail closed', () => {
         }),
     );
     expect(
-      await checkFactSensitivity({ client, task, tenantId, timeoutMs: 20 }, CLEAN),
+      await checkFactSensitivity({ client, task, tenantId, budget: 'ok', timeoutMs: 20 }, CLEAN),
     ).toMatchObject({ sensitive: true, layer2: { status: 'failed', reason: 'timeout' } });
     expect(calls[0]?.signal?.aborted).toBe(true);
   });
@@ -159,11 +210,33 @@ describe('[F3.6-AC10] fail closed', () => {
   test('no model to ask (the task is off, or greedy at the cap) is sensitive without a call', async () => {
     const { client, calls } = answering({ sensitivity: 'none', categories: [] });
     for (const resolved of [null, { ...task, enabled: false }]) {
-      expect(await checkFactSensitivity({ client, task: resolved, tenantId }, CLEAN)).toMatchObject(
-        { sensitive: true, layer2: { status: 'failed', reason: 'no_chain' } },
-      );
+      expect(
+        await checkFactSensitivity({ client, task: resolved, tenantId, budget: 'ok' }, CLEAN),
+      ).toMatchObject({ sensitive: true, layer2: { status: 'failed', reason: 'no_chain' } });
     }
     expect(calls).toHaveLength(0);
+  });
+
+  test('at the budget cap the runner routes to greedy itself: no call, sensitive', async () => {
+    const { client, calls } = answering({ sensitivity: 'none', categories: [] });
+    expect(
+      await checkFactSensitivity({ client, task, tenantId, budget: 'capped' }, CLEAN),
+    ).toMatchObject({ sensitive: true, layer2: { status: 'failed', reason: 'no_chain' } });
+    expect(calls).toHaveLength(0);
+  });
+
+  test('a request that cannot even be built is a failed layer 2, never a throw', async () => {
+    const { client, calls } = answering({ sensitivity: 'none', categories: [] });
+    const onFailure = vi.fn();
+    expect(
+      await checkFactSensitivity(
+        // A boundary of the wrong shape makes the delimiter throw.
+        { client, task, tenantId, budget: 'ok', onFailure, delimit: { random: () => 'NOT OK' } },
+        CLEAN,
+      ),
+    ).toMatchObject({ sensitive: true, layer2: { status: 'failed', reason: 'unavailable' } });
+    expect(calls).toHaveLength(0);
+    expect(onFailure).toHaveBeenCalledOnce();
   });
 
   test("the caller's own cancellation is passed on, not read as an answer", async () => {
@@ -171,7 +244,7 @@ describe('[F3.6-AC10] fail closed', () => {
     stop.abort();
     const { client } = failing(new AiError('E_AI_CANCELLED', 'stopped'));
     await expect(
-      checkFactSensitivity({ client, task, tenantId, signal: stop.signal }, CLEAN),
+      checkFactSensitivity({ client, task, tenantId, budget: 'ok', signal: stop.signal }, CLEAN),
     ).rejects.toMatchObject({ code: 'E_AI_CANCELLED' });
   });
 });

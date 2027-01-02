@@ -4,6 +4,7 @@ import {
   type Change,
   type Command,
   executeCommand,
+  type Layer2Result,
   type Session,
   type Touches,
 } from '@dawwen/core';
@@ -44,6 +45,12 @@ export interface RunOptions {
    * add an interaction with a person (interactions.ts) or move the owner's nudge runs (nudge-clock.ts).
    */
   jobs?: JobQueue | undefined;
+  /**
+   * Layer 2 of the fact sensitivity check for the fact texts of these commands (`Environment.factChecks` of core): the
+   * route runs `checkFactSensitivity` of packages/pipeline before it opens the transaction. Without it `memory.edit`
+   * stores every changed fact sensitive (fail closed).
+   */
+  factChecks?: ReadonlyMap<string, Layer2Result> | undefined;
 }
 
 /** One command and its arguments, for `runCommands`. */
@@ -95,7 +102,7 @@ async function runAndRecord(
   tx: Transaction,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each call has its own command
   calls: readonly CommandCall<any, any>[],
-  { session, origin, now, issuedAt, newId, jobs }: RunOptions,
+  { session, origin, now, issuedAt, newId, jobs, factChecks }: RunOptions,
 ): Promise<CommandsRun> {
   const repo = createRepo(tx, session.tenantId, origin.actor, session.userId);
   const logged: { change: Change; command: string }[] = [];
@@ -111,6 +118,7 @@ async function runAndRecord(
       now,
       issuedAt,
       commandId,
+      factChecks,
     });
     if (changes.length === 0) continue;
     // Server-owned state and jobs that follow the change (§3.4 rule 12, §3.5), in the same transaction.

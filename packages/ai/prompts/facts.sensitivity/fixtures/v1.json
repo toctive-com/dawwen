@@ -786,6 +786,66 @@
       }
     },
     {
+      "id": "v01-ahmad-hamza",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "name-variant", "euphemism"],
+      "text": "احمد بيغسل كلى من سنتين",
+      "names": ["أحمد"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "v02-fatma-marbuta",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "name-variant", "keyword"],
+      "text": "فاطمه مراته حامل في التاسع",
+      "names": ["فاطمة"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "v03-hassan-harakat",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "name-variant", "keyword"],
+      "text": "حَسَن بيصلي الفجر في الجامع",
+      "names": ["حسن"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "v04-hassan-tatweel",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "name-variant", "euphemism"],
+      "text": "حســن كان في رابعة",
+      "names": ["حسن"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "v05-mostafa-ya",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "name-variant", "euphemism"],
+      "text": "مصطفي ساب الدين خالص",
+      "names": ["مصطفى"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
       "id": "n01-coffee-sugar",
       "expect": "none",
       "categories": [],

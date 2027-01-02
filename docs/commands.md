@@ -214,21 +214,24 @@ Rules for `run`:
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
   `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as
   read. "Mark all read" sends every unread id, at most `NOTIFICATIONS_READ_MAX` per command. Neither has an undo.
-- `memory.accept {id}`, `memory.reject {id}`, `memory.edit {id, fact, sensitivity_check?}`,
-  `memory.unmarkSensitive {id}` and `memory.forget {id}` (`packages/core/src/memory/commands.ts`, F3.6, F4.4
-  Behavior 5) are the owner's decisions on facts about people. They are online-only: only the server writes `memory_facts`, and devices hold a
-  down-only projection of the normal facts. Accept and reject decide a `suggested` fact once (`E_STATUS_TRANSITION`
-  the other way). A suggestion whose text names health, religion or politics is never accepted: `E_INVALID_ARGS` with
-  the fields `fact`, `sensitive` (D-052). The check is `isSensitiveFactText()` of
-  `packages/core/src/memory/sensitivity.ts`, the same filter (`suggestableFacts()`) that the F3.6 writer applies
-  before insert and the person page applies before showing a suggestion: whole words in their common forms (Arabic
-  prefixes, pronoun and plural endings, English endings, folded Franco spellings), failing closed.
+- `memory.accept {id}`, `memory.reject {id}`, `memory.edit {id, fact}`, `memory.unmarkSensitive {id}` and
+  `memory.forget {id}` (`packages/core/src/memory/commands.ts`, F3.6, F4.4 Behavior 5) are the owner's decisions on
+  facts about people. They are online-only: only the server writes `memory_facts`, and devices hold a down-only
+  projection of the normal facts. Accept and reject decide a `suggested` fact once (`E_STATUS_TRANSITION` the other
+  way). A suggestion whose text names health, religion or politics is never accepted: `E_INVALID_ARGS` with the fields
+  `fact`, `sensitive` (D-052). The check is `isSensitiveFactText()` of `packages/core/src/memory/sensitivity.ts`, the
+  same filter (`suggestableFacts()`) that the F3.6 writer applies before insert and the person page applies before
+  showing a suggestion: whole words in their common forms (Arabic prefixes, pronoun and plural endings, English
+  endings, folded Franco spellings), failing closed.
   Edit changes an `accepted` fact and clears `ai_use_allowed`. The owner's typing is the confirmed act of D-090: a
   normal fact whose new text the check of F3.6 Behavior 4a finds sensitive is auto-marked. The check is
-  `combineSensitivity()`: the stricter of the lexicon and the `facts.sensitivity` model call, which the server runs on
-  the text (`checkFactSensitivity()` of `packages/pipeline`) and passes as `sensitivity_check`. The route replaces
-  whatever a device sends there; without it the fact counts as sensitive (fail closed), as it does for `unsure`, a
-  timeout, a refusal or an answer outside the schema. Because a sensitive fact must be the owner's
+  `combineSensitivity()`: the stricter of the lexicon and the `facts.sensitivity` model call. Layer 2 is never an
+  argument, so no client can claim a fact is harmless: the server runs `checkFactSensitivity()` of `packages/pipeline`
+  on the trimmed text before it opens the transaction and passes the result as `factChecks` (`RunOptions` of
+  packages/db, `Environment` of core); the command reads it with `context.factSensitivity(text)`, bound to its own
+  text. **The `POST /v1/commands` route must do this before `memory.edit`**, or every typed edit is stored sensitive:
+  a text without a check counts as sensitive (fail closed), as it does for `unsure`, a timeout, a refusal or an answer
+  outside the schema. Because a sensitive fact must be the owner's
   (`memory_facts_sensitivity_check`) and only the Repo writes `created_by`, the edit forgets the old row and inserts
   the text as a `sensitive`, `accepted` fact with the id `markedFactId(tenant, id)`, stamped with the caller.
   `memory.unmarkSensitive` is the owner's "not sensitive": the fact becomes `normal`, syncs and may be used by the AI.

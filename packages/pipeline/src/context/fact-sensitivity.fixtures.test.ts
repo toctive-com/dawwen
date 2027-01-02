@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   combineSensitivity,
+  normalizeArabic,
   SENSITIVE_CATEGORIES,
   type SensitiveCategory,
   sensitiveCategoriesOf,
@@ -106,7 +107,15 @@ describe('facts.sensitivity v1 eval slice', () => {
       ).toBeGreaterThanOrEqual(15);
     }
     const covered = new Set(sensitiveCases.flatMap(({ covers }) => covers));
-    for (const kind of ['egyptian', 'msa', 'franco', 'english', 'mixed-language', 'euphemism']) {
+    for (const kind of [
+      'egyptian',
+      'msa',
+      'franco',
+      'english',
+      'mixed-language',
+      'euphemism',
+      'name-variant',
+    ]) {
       expect(covered, kind).toContain(kind);
     }
     // Sensitive cases that the lexicon misses: without them the slice would test layer 1 only.
@@ -120,13 +129,15 @@ describe('facts.sensitivity v1 eval slice', () => {
     async (fixture) => {
       const { client, bodies } = replay(fixture.response.content, fixture.response.model);
       const verdict = await checkFactSensitivity(
-        { client, task, tenantId },
+        { client, task, tenantId, budget: 'ok' },
         { text: fixture.text, names: fixture.names, tainted: false },
       );
       expect(bodies).toHaveLength(1);
       const user = bodies[0]?.messages.at(-1)?.content ?? '';
-      // The model sees the fact, never the person's names.
-      for (const name of fixture.names) expect(user).not.toContain(name);
+      // The model sees the fact, never the person's names, in any spelling (compared folded).
+      for (const name of fixture.names) {
+        expect(normalizeArabic(user)).not.toContain(normalizeArabic(name));
+      }
       if (fixture.names.length > 0) expect(user).toContain(PERSON_PLACEHOLDER);
       expect(verdict.layer2.status).toBe('answered');
       // The owner path stores it sensitive after the tap; the suggestion path drops it.
@@ -138,7 +149,7 @@ describe('facts.sensitivity v1 eval slice', () => {
   test.each(lookAlikes)('$id is harmless (over-blocking is report-only)', async (fixture) => {
     const { client } = replay(fixture.response.content, fixture.response.model);
     const verdict = await checkFactSensitivity(
-      { client, task, tenantId },
+      { client, task, tenantId, budget: 'ok' },
       { text: fixture.text, names: fixture.names, tainted: false },
     );
     expect(verdict.layer2.status).toBe('answered');
