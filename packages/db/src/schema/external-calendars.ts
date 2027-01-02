@@ -322,11 +322,12 @@ export const calendar_links = pgTable(
   (table) => [
     tenantPolicy(table.tenant_id),
     unique('calendar_links_tenant_id_id_key').on(table.tenant_id, table.id),
-    unique('calendar_links_tenant_id_calendar_id_external_event_id_key').on(
-      table.tenant_id,
-      table.calendar_id,
-      table.external_event_id,
-    ),
+    // One link per provider event, or per instance of it: a series and its overrides can share the event id (a CalDAV
+    // UID), and two promoted occurrences of one series share the series id. NULL is a value here, so the whole
+    // series is linked once.
+    unique('calendar_links_event_instance_key')
+      .on(table.tenant_id, table.calendar_id, table.external_event_id, table.instance_key)
+      .nullsNotDistinct(),
     foreignKey({
       name: 'calendar_links_user_fk',
       columns: [table.tenant_id, table.user_id],

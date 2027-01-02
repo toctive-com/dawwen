@@ -572,8 +572,12 @@ export const TABLES = {
   // move `is_dawwen_target` and `sync_direction` (D-068, D-081). The cursor and the push channel stay here.
   calendars: {
     ...onServer,
-    // The provider's cursor and the push channel are bookkeeping of this instance.
-    export: { import: 'none', omit: ['sync_token', 'push_channel_id', 'push_expires_at'] },
+    // The provider's ids, cursor and push channel are bookkeeping of this instance; the channel never leaves the server
+    // (§2.13), its token hash included (binary columns are never exported anyway: it is named so nobody has to know).
+    export: {
+      import: 'none',
+      omit: ['external_id', 'sync_token', 'push_channel_id', 'push_token_hash', 'push_expires_at'],
+    },
     sync: {
       direction: 'both',
       bucket: 'user',
@@ -618,6 +622,9 @@ export const TABLES = {
     owner: 'user_id',
     workspace: 'direct',
     subject: 'mixed',
+    // A provider deletion is a tombstone. An event that leaves the server window (−60 … +180 days) is hard-deleted by
+    // the calendar sync worker (§9.4.1, F4.6 Behavior 4), without a deleted_at: `retention` has no "window end" rule
+    // for a table that also has tombstones, so that deletion is the worker's (open item of T4.6-02 in status.json).
     retention: 'tombstone',
     content: { title: 'row', description: 'row', location: 'row' },
     structural: ['provider_event_id', 'ical_uid', 'recurring_event_id', 'source_tz', 'etag'],

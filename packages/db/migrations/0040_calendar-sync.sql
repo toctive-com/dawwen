@@ -79,7 +79,7 @@ CREATE TABLE "calendar_links" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "calendar_links_tenant_id_id_key" UNIQUE("tenant_id","id"),
-	CONSTRAINT "calendar_links_tenant_id_calendar_id_external_event_id_key" UNIQUE("tenant_id","calendar_id","external_event_id"),
+	CONSTRAINT "calendar_links_event_instance_key" UNIQUE NULLS NOT DISTINCT("tenant_id","calendar_id","external_event_id","instance_key"),
 	CONSTRAINT "calendar_links_instance_check" CHECK ("calendar_links"."instance_key" IS NULL OR "calendar_links"."recurring_event_id" IS NOT NULL),
 	CONSTRAINT "calendar_links_external_event_id_check" CHECK ("calendar_links"."external_event_id" <> '')
 );

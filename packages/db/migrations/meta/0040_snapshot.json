@@ -1,5 +1,5 @@
 {
-  "id": "a5030bc0-0245-42df-920d-d17ca1477dc4",
+  "id": "18c996b3-ad8f-4407-9de1-b288b076c70c",
   "prevId": "90b5cfee-c046-4f18-98b8-0da486ed61cc",
   "version": "7",
   "dialect": "postgresql",
@@ -3682,13 +3682,14 @@
             "id"
           ]
         },
-        "calendar_links_tenant_id_calendar_id_external_event_id_key": {
-          "name": "calendar_links_tenant_id_calendar_id_external_event_id_key",
-          "nullsNotDistinct": false,
+        "calendar_links_event_instance_key": {
+          "name": "calendar_links_event_instance_key",
+          "nullsNotDistinct": true,
           "columns": [
             "tenant_id",
             "calendar_id",
-            "external_event_id"
+            "external_event_id",
+            "instance_key"
           ]
         }
       },

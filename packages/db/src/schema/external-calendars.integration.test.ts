@@ -446,9 +446,33 @@ describe('[§2.14.3] calendar_links', () => {
     await db.insert(calendar_links).values(link(work, { external_event_id: 'meeting' }));
     await violates(
       db.insert(calendar_links).values(link(work, { external_event_id: 'meeting' })),
-      'calendar_links_tenant_id_calendar_id_external_event_id_key',
+      'calendar_links_event_instance_key',
     );
     await db.insert(calendar_links).values(link(home, { external_event_id: 'meeting' }));
+  });
+
+  test('a series and instances of it that share its event id are linked each once (CalDAV UID, two promotions)', async () => {
+    const { calendar: id } = await connected();
+    const series = { external_event_id: 'weekly-uid', recurring_event_id: 'weekly-uid' };
+    const [first, second] = [
+      new Date('2027-01-11T08:00:00.000Z'),
+      new Date('2027-01-18T08:00:00.000Z'),
+    ];
+    await db
+      .insert(calendar_links)
+      .values(link(id, { ...series, recurring_event_id: null, origin: 'dawwen' }));
+    await db.insert(calendar_links).values(link(id, { ...series, instance_key: first }));
+    await db.insert(calendar_links).values(link(id, { ...series, instance_key: second }));
+    const key = 'calendar_links_event_instance_key';
+    // The same instance again, and the whole series again (NULL is not distinct), are refused.
+    await violates(
+      db.insert(calendar_links).values(link(id, { ...series, instance_key: first })),
+      key,
+    );
+    await violates(
+      db.insert(calendar_links).values(link(id, { ...series, recurring_event_id: null })),
+      key,
+    );
   });
 
   test('belongs to a calendar and an item of its tenant', async () => {
