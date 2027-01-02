@@ -129,6 +129,7 @@ development build shows them on a phone.
 | `Skeleton`, `EmptyState` | While something loads: put `aria-busy` on the list. When there is nothing: say what to do next |
 | `Tabs` | Parts of one page. The children are the part that shows. The bar at the bottom of the app is navigation and not this |
 | `SegmentedControl` | One of two to four short choices, such as "Day" and "Week". It changes something at once |
+| `ChoiceCards` | One of a few cards side by side, each holding more than a word, such as the two values of a field when two people are merged. The chosen card has the accent edge and a check; each card's `label` says its content to screen readers. The arrows move and choose, as in `SegmentedControl` |
 | `Menu` | A button with a few actions. It opens towards the side with more space. The one that deletes is last, with `isDanger` |
 | `MenuPanel` | The list of a menu without its button, for a chip with `opens` and for the menu of a row. `groups` stand one under the other with a `title`; a group with a `choice` (`one` or `many`) holds values, and `isChecked` marks the chosen ones with a check that screen readers say |
 | `Popover` | A small panel at the button that opened it, on web and desktop, such as the workspace switcher; a phone opens a `Sheet` instead. Give it the `anchor` from `measureInWindow()`. It opens towards the side with more space and closes like a `Menu`, which is built on it |
@@ -150,7 +151,7 @@ development build shows them on a phone.
 
 Everything that can be pressed is at least 48 high. The components know no language: pass texts from `t()`.
 
-**The keyboard.** Tab reaches `Tabs` and `SegmentedControl` once, and the arrows, Home and End move inside them. Left and right follow what
+**The keyboard.** Tab reaches `Tabs`, `SegmentedControl` and `ChoiceCards` once, and the arrows, Home and End move inside them. Left and right follow what
 the eye sees. In a `Menu`, up and down do it. In a `DateTimePicker`, Tab reaches the chosen day; the arrows move by a day or a week,
 Home and End go to the ends of the week, Page Up and Page Down to the month before and after (with Shift: the year), and Enter or
 the space bar chooses. Up and down change the hour and the minutes.

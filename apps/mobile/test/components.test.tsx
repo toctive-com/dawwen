@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The components as on a phone. packages/ui/test has the tests for the browser.
-import { Button, DirectionProvider, ProgressRing, Text, TextField } from '@dawwen/ui';
+import { Button, ChoiceCards, DirectionProvider, ProgressRing, Text, TextField } from '@dawwen/ui';
 import { fireEvent, render } from '@testing-library/react-native';
 import { AppThemeProvider } from '../src/theme';
 import { AccessibilityInfo, Dimensions, type HostInstance, View } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
+import { useState } from 'react';
 
 const open = () => renderRouter('./app', { initialUrl: '/dev/components' });
 
@@ -36,6 +37,44 @@ test('[F0.2-AC2] on a phone, an English title in the Arabic interface starts on 
     writingDirection: 'rtl',
     textAlign: 'start',
   });
+});
+
+test('choice cards: one of them is chosen, screen readers hear each by its label, a press chooses another', async () => {
+  const changes: string[] = [];
+  function Cards() {
+    const [value, setValue] = useState<'a' | 'b'>('a');
+    return (
+      <ChoiceCards
+        label="الاسم"
+        value={value}
+        onChange={(next) => {
+          changes.push(next);
+          setValue(next);
+        }}
+        testID="cards"
+        cards={[
+          { value: 'a', label: 'الاسم: حسن', children: <Text isContent>حسن</Text> },
+          { value: 'b', label: 'الاسم: حسن المخزن', children: <Text isContent>حسن المخزن</Text> },
+        ]}
+      />
+    );
+  }
+  await render(
+    <AppThemeProvider>
+      <DirectionProvider direction="rtl">
+        <Cards />
+      </DirectionProvider>
+    </AppThemeProvider>,
+  );
+  expect(screen.getByTestId('cards')).toHaveProp('role', 'radiogroup');
+  expect(screen.getByTestId('cards')).toHaveProp('aria-label', 'الاسم');
+  expect(screen.getByRole('radio', { name: 'الاسم: حسن' })).toBeChecked();
+  expect(screen.getByRole('radio', { name: 'الاسم: حسن المخزن' })).not.toBeChecked();
+  await fireEvent.press(screen.getByRole('radio', { name: 'الاسم: حسن المخزن' }));
+  expect(screen.getByRole('radio', { name: 'الاسم: حسن المخزن' })).toBeChecked();
+  // The chosen one again changes nothing.
+  await fireEvent.press(screen.getByRole('radio', { name: 'الاسم: حسن المخزن' }));
+  expect(changes).toEqual(['b']);
 });
 
 test('on a phone, a busy button tells the screen reader and ignores more presses', async () => {
