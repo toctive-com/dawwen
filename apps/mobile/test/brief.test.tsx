@@ -125,9 +125,9 @@ async function open(
     tables: { briefs, user_settings: [{ timezone: 'Africa/Cairo', numerals: 'latn' }] },
   });
   jest.mocked(startSync).mockResolvedValue({ client: fake.client, api: {} } as never);
-  await renderRouter('./app', { initialUrl: url });
+  const shown = await renderRouter('./app', { initialUrl: url });
   await waitFor(() => expect(fake.client.connect).toHaveBeenCalled());
-  return fake;
+  return { ...fake, shown };
 }
 
 /** The sound moved on, as `expo-audio` reports it. */
@@ -209,8 +209,49 @@ test('[F5.2] resumes a little before where any device stopped', async () => {
   await load();
   expect(mockSound.seekTo).toHaveBeenCalledWith(10_000);
   expect(mockSound.play).not.toHaveBeenCalled();
-  // Where it stands is lit, so the owner sees where it goes on.
+  // Nothing is lit before it plays, also where it resumes.
+  expect(screen.queryByTestId('brief-lit')).toBeNull();
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'تشغيل' })));
   expect(screen.getByTestId('brief-lit')).toHaveTextContent('أهم حاجة تكلّم المورد.');
+});
+
+test('[F5.2] opening a brief and leaving it without playing writes nothing', async () => {
+  const fake = await open('ar-EG', [briefRow('ar')]);
+  await screen.findByTestId('brief-player');
+  await load();
+  await fake.shown.unmount();
+  expect(reports(fake)).toEqual([]);
+});
+
+test('[F5.2] «رد» on a brief that was not played does not mark it played', async () => {
+  const fake = await open('ar-EG', [briefRow('ar')]);
+  await screen.findByTestId('brief-player');
+  await load();
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'رد' })));
+  expect(replyToBrief).toHaveBeenCalledTimes(1);
+  expect(reports(fake)).toEqual([]);
+});
+
+test('[F5.2] a skip while playing is not heard, and writes no chapter it jumped over', async () => {
+  const fake = await open('ar-EG', [briefRow('ar')]);
+  await screen.findByTestId('brief-player');
+  await load();
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'تشغيل' })));
+  await sounds({ positionMs: 1_000 });
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'الجزء التالي' })));
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'الجزء التالي' })));
+  // Where the skips landed was not heard: pausing there writes what was played before them.
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'إيقاف مؤقت' })));
+  expect(reports(fake)).toEqual([
+    { id: BRIEF_ID, listened_ms: 0 },
+    { id: BRIEF_ID, listened_ms: 1_000 },
+  ]);
+  // Playing on from there is heard.
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'تشغيل' })));
+  await sounds({ positionMs: 16_250 });
+  await sounds({ positionMs: 16_500 });
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'إيقاف مؤقت' })));
+  expect(reports(fake).at(-1)).toEqual({ id: BRIEF_ID, listened_ms: 16_500 });
 });
 
 test('[F5.2] a finished brief starts again from the beginning', async () => {

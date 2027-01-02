@@ -154,11 +154,15 @@ export interface BriefPlace {
   sentence: number;
 }
 
-/** The last one whose start is at or before `ms`, so a moment between two parts belongs to the one that started. */
+/**
+ * The last one whose start is at or before `ms`, so a moment between two parts belongs to the one that started. Of
+ * parts that start together (every chapter is at 0 without a duration), the first.
+ */
 function lastStarted<T extends { startMs: number }>(parts: readonly T[], ms: number): number {
   let found = parts.length > 0 ? 0 : -1;
   parts.forEach((part, index) => {
-    if (part.startMs <= ms) found = index;
+    const start = parts[found]?.startMs ?? 0;
+    if (part.startMs <= ms && part.startMs > start) found = index;
   });
   return found;
 }

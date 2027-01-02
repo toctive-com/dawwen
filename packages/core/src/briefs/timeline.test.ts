@@ -178,6 +178,12 @@ describe('[F5.2] the highlight follows the audio', () => {
     expect(briefPlaceAt(chapters, ms)).toEqual({ chapter, sentence });
   });
 
+  test('without a duration every chapter starts at 0, and the first is the one being read', () => {
+    const untimed = briefTimeline(SCRIPT, null);
+    expect(briefPlaceAt(untimed, 0)).toEqual({ chapter: 0, sentence: 0 });
+    expect(briefPlaceAt(untimed, 5_000)).toEqual({ chapter: 0, sentence: 0 });
+  });
+
   test('a brief without chapters lights nothing', () => {
     expect(briefPlaceAt([], 1_000)).toEqual({ chapter: -1, sentence: -1 });
   });

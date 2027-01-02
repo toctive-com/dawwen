@@ -68,18 +68,26 @@ export function useBriefPlayback({
   const reported = useRef<number | undefined>(undefined);
   const previous = useRef(audio.positionMs);
   const chapter = useRef(-1);
+  /** Whether the owner played it in this screen: until then nothing is written, so opening or «رد» is no play. */
+  const hasPlayed = useRef(false);
+  /** A seek happened: the next position is where it went, which was not heard. */
+  const jumped = useRef(false);
   const sendRef = useRef(report);
   useEffect(() => {
     sendRef.current = report;
   });
 
-  /** Writes what was heard, unless the last write said as much already. The first play always writes: it is `played_at`. */
+  /**
+   * Writes what was heard, unless the last write said as much already. The first play always writes: it is `played_at`.
+   * Nothing before the brief was played, except for a text-only brief, which is read.
+   */
   const flush = useCallback(() => {
+    if (!hasPlayed.current && !isTextOnly) return;
     const ms = briefListenedMs(heard.current);
     if (reported.current !== undefined && ms <= reported.current) return;
     reported.current = ms;
     sendRef.current(ms);
-  }, []);
+  }, [isTextOnly]);
 
   // Once loaded: to where the owner stopped on any device, and playing when the link asked for it.
   const isResumed = useRef(false);
@@ -91,6 +99,7 @@ export function useBriefPlayback({
     if (at > 0) seekTo(at);
     previous.current = at;
     if (autoplay) {
+      hasPlayed.current = true;
       play();
       flush();
     }
@@ -99,10 +108,15 @@ export function useBriefPlayback({
   // Follows the audio: what was heard grows, and a new chapter while playing is written.
   const { positionMs, isPlaying, didFinish } = audio;
   useEffect(() => {
-    heard.current = briefHeard(heard.current, previous.current, positionMs, isPlaying);
-    previous.current = positionMs;
     const now = briefPlaceAt(chapters, positionMs).chapter;
-    if (isPlaying && chapter.current !== -1 && now !== chapter.current) flush();
+    if (jumped.current) {
+      // Where a skip or a chapter landed: not heard, and no new chapter to write.
+      jumped.current = false;
+    } else {
+      heard.current = briefHeard(heard.current, previous.current, positionMs, isPlaying);
+      if (isPlaying && chapter.current !== -1 && now !== chapter.current) flush();
+    }
+    previous.current = positionMs;
     chapter.current = now;
   }, [positionMs, isPlaying, chapters, flush]);
 
@@ -127,15 +141,15 @@ export function useBriefPlayback({
 
   const jump = useCallback(
     (ms: number) => {
+      jumped.current = true;
       seekTo(ms);
-      previous.current = ms;
     },
     [seekTo],
   );
 
   return {
     chapters,
-    place: hasStarted || isPlaying || positionMs > 0 ? briefPlaceAt(chapters, positionMs) : NOTHING,
+    place: hasStarted || isPlaying ? briefPlaceAt(chapters, positionMs) : NOTHING,
     positionMs,
     durationMs,
     isPlaying,
@@ -147,6 +161,7 @@ export function useBriefPlayback({
       }
       // A finished brief starts again from the beginning.
       if (durationMs > 0 && positionMs >= durationMs) jump(0);
+      hasPlayed.current = true;
       play();
       setStarted(true);
       flush();

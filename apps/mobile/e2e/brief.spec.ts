@@ -78,8 +78,20 @@ test('[F5.2] the brief: chapters and transcript from the sync, «رد», and a r
     await expect(page.getByRole('dialog', { name: words.quickCapture })).toHaveCount(0);
   });
 
-  await test.step('nothing was heard of it, so the server still has it unplayed', async () => {
-    expect(await briefOnServer(email, yesterday)).toBe('f|0');
+  await test.step('opening it and «رد» are no play: the server still has it unplayed', async () => {
+    // A write would be uploaded within a few seconds (the text-only brief below is). The row must say unplayed on
+    // every read over that time, so a late upload fails the step instead of slipping past one read.
+    const reads: string[] = [];
+    await expect
+      .poll(
+        async () => {
+          reads.push(await briefOnServer(email, yesterday));
+          return reads.length;
+        },
+        { timeout: 20_000, intervals: [1_000] },
+      )
+      .toBeGreaterThanOrEqual(8);
+    expect(new Set(reads)).toEqual(new Set(['f|0']));
   });
 
   await test.step('today’s text-only brief, from the link of the notification, is read and marked played', async () => {
