@@ -24,7 +24,14 @@
         },
         "relationship": {
           "type": "string",
-          "enum": ["staff", "client", "supplier", "partner", "family", "other"],
+          "enum": [
+            "staff",
+            "client",
+            "supplier",
+            "partner",
+            "family",
+            "other"
+          ],
           "description": "staff, client, supplier, partner, family or other"
         },
         "workspaces": {
@@ -50,7 +57,10 @@
                 "description": "Their role there, or null"
               }
             },
-            "required": ["workspace_id", "role_title"],
+            "required": [
+              "workspace_id",
+              "role_title"
+            ],
             "additionalProperties": false
           },
           "description": "The businesses they work with; empty for a personal contact (length at most 5)"
@@ -68,7 +78,13 @@
           "description": "Notes the owner dictated, or null"
         }
       },
-      "required": ["display_name", "name_alt", "relationship", "workspaces", "notes"],
+      "required": [
+        "display_name",
+        "name_alt",
+        "relationship",
+        "workspaces",
+        "notes"
+      ],
       "additionalProperties": false
     },
     "unions": 3
@@ -86,7 +102,9 @@
           "description": "person handle from an earlier result, like P12"
         }
       },
-      "required": ["person_id"],
+      "required": [
+        "person_id"
+      ],
       "additionalProperties": false
     },
     "unions": 0
@@ -114,7 +132,10 @@
           "description": "The duplicates that go into it (length at most 10)"
         }
       },
-      "required": ["into_id", "person_ids"],
+      "required": [
+        "into_id",
+        "person_ids"
+      ],
       "additionalProperties": false
     },
     "unions": 0
@@ -144,7 +165,10 @@
           "description": "Only people of this business (and personal contacts), or null for everyone"
         }
       },
-      "required": ["query", "workspace_id"],
+      "required": [
+        "query",
+        "workspace_id"
+      ],
       "additionalProperties": false
     },
     "unions": 1
@@ -189,7 +213,14 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["staff", "client", "supplier", "partner", "family", "other"],
+              "enum": [
+                "staff",
+                "client",
+                "supplier",
+                "partner",
+                "family",
+                "other"
+              ],
               "description": "staff, client, supplier, partner, family or other"
             },
             {
@@ -211,7 +242,13 @@
           "description": "The new notes, \"\" to clear them, or null to keep them"
         }
       },
-      "required": ["person_id", "display_name", "name_alt", "relationship", "notes"],
+      "required": [
+        "person_id",
+        "display_name",
+        "name_alt",
+        "relationship",
+        "notes"
+      ],
       "additionalProperties": false
     },
     "unions": 4
