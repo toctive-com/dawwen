@@ -10,6 +10,7 @@
 // `NudgeComposeTrigger['kind']` is a subset of core's `NudgeKind`; later kinds add a variant, a template and a section
 // of the prompt (T6.2-10 `capacity_drift`, T7.4-05, T8.3-03). `postponement` is F5.4's (T5.4-03).
 import {
+  AiError,
   type AiClient,
   budgetRoute,
   type Message,
@@ -111,6 +112,11 @@ export type NudgeFallback =
   | 'budget'
   /** The call failed: every model of the chain, a timeout, or an answer outside the schema. `ai_usage` has it. */
   | 'failed'
+  /**
+   * The item is someone else's text and no model of the chain keeps nothing, so nothing was sent (`E_AI_NO_ZDR`,
+   * D-027, 03-ai §7.5). Not a failure of a model: a fix is a ZDR model in the task's chain.
+   */
+  | 'no_zdr'
   /** The answer was too long, or held a detail or a number that is not in the input (§7.3 rule 6, §6.3 grounding). */
   | 'rejected';
 
@@ -361,6 +367,7 @@ export async function composeNudge(
     // A cancelled send is not a failure of the model: the caller stops.
     if (deps.signal?.aborted) throw error;
     // The client records the failure in `ai_usage` (F3.7 AC5); the owner still gets the nudge.
+    if (error instanceof AiError && error.code === 'E_AI_NO_ZDR') return template('no_zdr');
     return template('failed');
   }
   const text = finishModelNudge(answer.output, input, request);
