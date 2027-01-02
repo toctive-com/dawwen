@@ -34,7 +34,9 @@ local rows replaced  ◄── PowerSync stream ◄── publication `powersync
    `clientCallable` and columns that only the server sets; the command checks its arguments when it runs. Then the same `core` command runs again,
    on Postgres, through `runCommand()` of `@dawwen/db`, which also writes `action_groups` and `action_log`.
 4. **The outcome** of each command is a row of `sync_commands`: `applied`, `reconciled` (the server kept its own row
-   and says which in `id_remap`) or `rejected` with an error code. A repeated upload gets the stored outcome.
+   and says which in `id_remap`, or the command adapted itself to the server's state and called
+   `CommandContext.reconcile()`, as `timer.start` does when it ends another device's session) or `rejected` with an
+   error code. A repeated upload gets the stored outcome.
 5. **PowerSync** reads the changes of the published tables from Postgres and sends them to the devices of the user or
    the tenant (`infra/powersync/sync.yaml`). They replace the local values once the device has nothing left to upload.
 

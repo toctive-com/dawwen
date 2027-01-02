@@ -24,7 +24,7 @@ import {
   DatabaseError,
   type JobQueue,
   NaturalKeyMatch,
-  runCommand,
+  runCommands,
   schema,
   serverOwnedColumns,
   type Transaction,
@@ -164,19 +164,29 @@ async function applyOne(
     args = remapIds(uploaded.args, batch.remap);
     return await tx.transaction(async (savepoint) => {
       const resolved = resolveUpload({ name: uploaded.name, v: uploaded.v, args }, owned, commands);
-      const group = await runCommand(savepoint, resolved.command, resolved.args, {
-        session: { tenantId: session.tenantId, userId: session.userId },
-        origin: {
-          source: 'ui',
-          actor: { kind: 'user', user_id: session.userId, device_id: session.deviceId },
-          ref: { command_id: uploaded.id },
+      const { groupId: group, reconciled } = await runCommands(
+        savepoint,
+        [{ command: resolved.command, args: resolved.args }],
+        {
+          session: { tenantId: session.tenantId, userId: session.userId },
+          origin: {
+            source: 'ui',
+            actor: { kind: 'user', user_id: session.userId, device_id: session.deviceId },
+            ref: { command_id: uploaded.id },
+          },
+          now: received,
+          issuedAt: row.issued_at,
+          deviceId: session.deviceId,
+          newId,
+          jobs,
         },
-        now: received,
-        issuedAt: row.issued_at,
-        newId,
-        jobs,
+      );
+      // The command's own semantics adapted it to what the server has (§3.4 rule 4), such as `timer.start`.
+      return store(savepoint, {
+        ...row,
+        action_group_id: group ?? null,
+        ...(reconciled ? { status: 'reconciled' as const } : {}),
       });
-      return store(savepoint, { ...row, action_group_id: group ?? null });
     });
   } catch (error) {
     if (error instanceof AlreadyDecided) return error.outcome;

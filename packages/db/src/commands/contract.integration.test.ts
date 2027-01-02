@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The Repo of the server keeps the same contract as the one of the devices (ADR-02).
-import { COMMAND_CONTRACT, type ContractBench, REPO_CONTRACT } from '@dawwen/core/contract';
+import {
+  COMMAND_CONTRACT,
+  CONTRACT_DEVICE_ID,
+  CONTRACT_OTHER_DEVICE_ID,
+  type ContractBench,
+  REPO_CONTRACT,
+} from '@dawwen/core/contract';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { setTimeout } from 'node:timers/promises';
@@ -9,7 +15,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
-import { tenants, user_settings, users } from '../schema/index.js';
+import { devices, tenants, user_settings, users } from '../schema/index.js';
 import { createRepo } from './repo.js';
 
 let postgres: TestPostgres;
@@ -35,6 +41,17 @@ beforeAll(async () => {
     role: 'owner',
   });
   await all.insert(user_settings).values({ ...common, id: testId(3), user_id: session.userId });
+  // The devices that the timer commands name on their sessions (`CommandContext.deviceId`).
+  await all.insert(devices).values(
+    [CONTRACT_DEVICE_ID, CONTRACT_OTHER_DEVICE_ID].map((id) => ({
+      id,
+      tenant_id: session.tenantId,
+      user_id: session.userId,
+      platform: 'web' as const,
+      form_factor: 'web' as const,
+      locale: 'ar' as const,
+    })),
+  );
   await owner.end();
 
   db = createDatabase(appUrl, { max: 2, onError: () => undefined });

@@ -69,6 +69,12 @@ export const VICTIM_SERIES = '01900000-0000-7000-8000-00000000f1b6';
 export const VICTIM_OCCURRENCE = '01900000-0000-7000-8000-00000000f1b7';
 export const VICTIM_OVERRIDE = '01900000-0000-7000-8000-00000000f1b8';
 export const VICTIM_SPLIT = '01900000-0000-7000-8000-00000000f1b9';
+/**
+ * A focus session of the attacker on its task and one of the victim on theirs (T5.7-02). Before each timer command the
+ * fuzz makes the attacker's the open one again, and before `timer.start` it leaves none open.
+ */
+export const ATTACKER_SESSION = '01900000-0000-7000-8000-00000000f1d0';
+export const VICTIM_SESSION = '01900000-0000-7000-8000-00000000f1d1';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -551,6 +557,53 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'notification.dismiss': {
     valid: () => ({ id: ATTACKER_NOTIFICATION }),
     attack: () => ({ id: VICTIM_NOTIFICATION }),
+  },
+  'timer.start': {
+    // A new id each time; each start ends the one before, of the same device, so it is applied.
+    valid: () => ({ id: newId(), mode: 'focus', item_id: ATTACKER_ITEM, minutes: 50 }),
+    attack: () => ({ id: newId(), mode: 'focus', item_id: VICTIM_ITEM, minutes: 50 }),
+    oracle:
+      'The id names the new session. Ids are global primary keys, so an id that exists in another tenant is refused where an unknown one is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown.',
+  },
+  'timer.pause': {
+    valid: () => ({ id: ATTACKER_SESSION }),
+    attack: () => ({ id: VICTIM_SESSION }),
+  },
+  'timer.resume': {
+    valid: () => ({ id: ATTACKER_SESSION }),
+    attack: () => ({ id: VICTIM_SESSION }),
+  },
+  'timer.stop': {
+    valid: () => ({ id: ATTACKER_SESSION, outcome: 'partial', note: 'وقفت عند الفواتير' }),
+    attack: () => ({ id: VICTIM_SESSION, outcome: 'done' }),
+    refusals: {
+      codes: ['E_STATUS_TRANSITION'],
+      reason:
+        'The first valid stop ends the session, and an ended session is final: every later stop of it, as the mutations of the fuzz send it, is refused as a step of an ended session.',
+    },
+  },
+  'timer.continue': {
+    valid: () => ({ id: ATTACKER_SESSION, new_id: newId() }),
+    attack: () => ({ id: VICTIM_SESSION, new_id: newId() }),
+    oracle:
+      'The id names the continuation. Ids are global primary keys, so an id that exists in another tenant is refused where an unknown one is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown.',
+    refusals: {
+      codes: ['E_STATUS_TRANSITION'],
+      reason:
+        'The first valid move ends the session for its continuation, and an ended session is final: every later move of it, as the mutations of the fuzz send it, is refused as a step of an ended session.',
+    },
+  },
+  'timer.extend': {
+    valid: () => ({ id: ATTACKER_SESSION, minutes: 15 }),
+    attack: () => ({ id: VICTIM_SESSION, minutes: 15 }),
+  },
+  'timer.setNextStep': {
+    valid: () => ({ id: ATTACKER_SESSION, next_step: 'ابعت العرض' }),
+    attack: () => ({ id: VICTIM_SESSION, next_step: 'fuzz attack' }),
+  },
+  'timer.expire': {
+    valid: () => ({ id: ATTACKER_SESSION }),
+    attack: () => ({ id: VICTIM_SESSION }),
   },
   'brief.markPlayed': {
     valid: () => ({ id: ATTACKER_BRIEF, listened_ms: 30_000 }),

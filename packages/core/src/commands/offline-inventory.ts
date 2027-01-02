@@ -117,4 +117,15 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   // F5.2 Behavior 6: the brief is prefetched and heard offline (AC 4), and the player resumes where it stopped; the
   // heard state reaches the other devices through the sync (§3.4.1 "Notifications, memory, planning").
   { name: 'brief.markPlayed', v: 1, milestone: 'M2', task: 'T5.2-01' },
+  // F5.7 and F6.5: a focus session or timer starts, pauses, resumes, ends, moves, extends and auto-ends offline (§3.4.1
+  // "timer.start/timer.stop, reconciled on the server"); the server runs them again and ends another device's open
+  // session (rule 4).
+  { name: 'timer.start', v: 1, milestone: 'M2', task: 'T5.7-02' },
+  { name: 'timer.pause', v: 1, milestone: 'M2', task: 'T5.7-02' },
+  { name: 'timer.resume', v: 1, milestone: 'M2', task: 'T5.7-02' },
+  { name: 'timer.stop', v: 1, milestone: 'M2', task: 'T5.7-02' },
+  { name: 'timer.continue', v: 1, milestone: 'M2', task: 'T5.7-02' },
+  { name: 'timer.extend', v: 1, milestone: 'M2', task: 'T5.7-02' },
+  { name: 'timer.setNextStep', v: 1, milestone: 'M2', task: 'T5.7-02' },
+  { name: 'timer.expire', v: 1, milestone: 'M2', task: 'T5.7-02' },
 ];

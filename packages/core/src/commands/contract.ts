@@ -3,6 +3,7 @@
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
 import { briefCases, briefRuns } from '../briefs/contract.js';
 import { CONTRACT_COMMAND_ID, captureRuns } from '../capture/contract.js';
+import { CONTRACT_DEVICE_ID, focusCases, focusRuns } from '../focus/contract.js';
 import { itemCases, itemRuns } from '../items/contract.js';
 import { itemCreateRuns } from '../items/create-contract.js';
 import { postponeCases, postponeRuns } from '../items/postpone-contract.js';
@@ -484,6 +485,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   ...notificationCases(),
   ...reminderCases(),
   ...briefCases(),
+  ...focusCases(),
 ];
 
 /** Fixed ids, because the runs are recorded for old clients. One workspace per command, so the lists do not meet. */
@@ -1247,7 +1249,10 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ...reminderRuns(),
   ...briefRuns(moment),
   ...recurrenceRuns(moment),
+  ...focusRuns(moment),
 };
+
+export { CONTRACT_DEVICE_ID, CONTRACT_OTHER_DEVICE_ID } from '../focus/contract.js';
 
 /** The same commands with the same arguments must change the same on every Repo. */
 export const COMMAND_CONTRACT: readonly ContractCase[] = COMMANDS.filter(
@@ -1274,6 +1279,7 @@ export const COMMAND_CONTRACT: readonly ContractCase[] = COMMANDS.filter(
             session,
             now: new Date(moment),
             commandId: CONTRACT_COMMAND_ID,
+            deviceId: CONTRACT_DEVICE_ID,
           }),
         );
       if (!after) {

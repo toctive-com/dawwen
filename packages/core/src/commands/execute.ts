@@ -13,6 +13,10 @@ export interface Environment {
   issuedAt?: Date | undefined;
   /** The id of the command envelope (`CommandContext.commandId`). */
   commandId?: string | undefined;
+  /** The device that issued the command (`CommandContext.deviceId`). */
+  deviceId?: string | undefined;
+  /** Called when the command reconciles (`CommandContext.reconcile`). */
+  onReconcile?: (() => void) | undefined;
 }
 
 /** Checks the arguments without running the command. The error names fields, not values. */
@@ -35,7 +39,7 @@ export function parseArgs<Args extends z.ZodType>(
 export async function executeCommand<Args extends z.ZodType, T extends Touches>(
   command: Command<string, Args, T>,
   args: z.input<Args>,
-  { repo, session, now, issuedAt, commandId }: Environment,
+  { repo, session, now, issuedAt, commandId, deviceId, onReconcile }: Environment,
 ): Promise<Change[]> {
   const parsed = parseArgs(command, args);
   const changes: Change[] = [];
@@ -61,6 +65,8 @@ export async function executeCommand<Args extends z.ZodType, T extends Touches>(
     // A device clock ahead of the server's never dates an action in the future.
     issuedAt: (issuedAt && issuedAt.getTime() < now.getTime() ? issuedAt : now).toISOString(),
     commandId,
+    deviceId,
+    reconcile: () => onReconcile?.(),
     get: (table, id) => repo.get(table, id),
     lock: (table, id) => repo.get(table, id, { lock: true }),
     find: (table, where) => repo.find(table, where),

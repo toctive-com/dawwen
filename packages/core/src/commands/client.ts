@@ -56,6 +56,7 @@ export async function issueCommand<Args extends z.ZodType, T extends Touches>(
   const changes = await executeCommand(command, uploaded as z.input<Args>, {
     ...environment,
     commandId: id,
+    deviceId,
   });
   const at = environment.now.toISOString();
   await outbox.addCommand({

@@ -1133,6 +1133,15 @@
       "status": "done",
       "updated": "2027-01-02"
     },
+    "T5.7-02": {
+      "status": "done",
+      "updated": "2027-01-02"
+    },
+    "T6.5-01": {
+      "status": "doing",
+      "updated": "2027-01-02",
+      "note": "Pulled forward by T5.7-02 (migration 0041): time_entries with the immutable columns, set-once confirmed_at and deleted_at (insert-only trigger), focus_session_id, voids_entry_id, ended_at NOT NULL, RLS, registry, sync stream and export entry. Open: plan_entry_id and calendar_link_id, because neither plan_entries nor calendar_links exists on main yet; the migration that adds them comes with F6.5 once those tables exist."
+    },
     "T7.2-01": {
       "status": "doing",
       "updated": "2026-12-31",
