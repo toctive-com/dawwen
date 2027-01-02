@@ -132,7 +132,7 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | `stt.transcribe` | v1 | `SttTranscript` (`schemas/stt.ts`) | `createOpenRouterLlmStt` (`src/speech`) | 7 cases, synthetic |
 | `search.rewrite` | v1 | `SearchRewrite` (`schemas/search.ts`) | `renderSearchRewriteRequest`, `resolveSearchRewrite`, `fallbackSearchPlan` | 18 cases, synthetic |
 | `close.day` | v1 | `CloseDayResult` (`schemas/close-day.ts`) | `renderCloseDayRequest`, `resolveCloseDayAnswer`, `closeDayFallback` | 12 cases, synthetic |
-| `nudge.compose` | v1 | `NudgeComposeResult` (`schemas/nudge.ts`) | `composeNudge`, `renderNudgeRequest`, `renderNudgeTemplate` (`packages/pipeline/src/nudge`) | 9 cases, synthetic |
+| `nudge.compose` | v2 | `NudgeComposeResult` (`schemas/nudge.ts`) | `composeNudge`, `renderNudgeRequest`, `renderNudgeTemplate` (`packages/pipeline/src/nudge`) | 19 cases, synthetic |
 
 `nudge.compose` words one nudge (E3 F3.7 Behavior 4): `{trigger, item, history}` in, `{title, body, cta}` out, title
 and body at most 140 characters together. The trigger's facts (a due label, a count) are computed by code and are the
@@ -142,6 +142,13 @@ form and `address_gender`, D-034, D-101). `composeNudge` uses the ar/en template
 `budgetRoute` says `template` (from 80 % of the budget), when the call fails, or when the answer is too long or holds a
 link, phone, email or number that is not in the input. Both paths isolate every value for the push, WhatsApp-to-self
 and email: `isolate()` for what the template puts in, `isolateRuns()` for Latin and digit runs in the model's Arabic.
+
+The trigger kinds are `deadline_risk`, `review_inbox` and, from prompt v2, `postponement` (E5 F5.4): `{count, carried}`,
+where `count` is how often the commitment was moved later (its `item_postponements` rows, at least 1) and `carried`
+says the moves were auto-close carries of a committed plan the owner never closed, which the text names neutrally
+(«الحاجة دي بتترحّل من يوم ليوم»). Its Arabic template says the count in words with core `counted()` («تلات مرات»,
+«حداشر مرة»), its English one with the plural of `nudges.postponement.times`; `nudges.postponement.times` in Arabic is
+the digit form for the intervention sheet. The grounding check reads numbers with core `numbersIn`.
 
 `text.cleanup` answers with strings only: the cleaned text, `franco_spans[{franco, arabic}]` and
 `replacements[{raw, clean, kind}]` with `kind` one of `self_correction`, `glossary`, `spelling`, `filler` and `franco`
