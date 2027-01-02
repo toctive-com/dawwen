@@ -69,6 +69,21 @@ describe('[F3.4-AC2] the fingerprint of the card', () => {
     expect(moved.fingerprint).toBe(fingerprint);
   });
 
+  test("ignores a person's last interaction, which the people.interaction job moves, and only on people", () => {
+    const person = {
+      id: 'p',
+      display_name: 'حسن',
+      last_interaction_at: '2027-01-02T09:00:00.000Z',
+    };
+    const moved = { ...person, last_interaction_at: '2027-01-02T11:00:00.000Z' };
+    expect(contentOf('people', moved)).toBe(contentOf('people', person));
+    expect(contentOf('people', { ...person, display_name: 'حسن علي' })).not.toBe(
+      contentOf('people', person),
+    );
+    // Another table with a column of that name keeps it as content.
+    expect(contentOf('items', moved)).not.toBe(contentOf('items', person));
+  });
+
   test('a card of no existing rows (it only creates) has a fingerprint too, and never goes stale', async () => {
     const none = await snapshotOf([], reader());
     expect(none.entityRefs).toEqual([]);
@@ -77,6 +92,6 @@ describe('[F3.4-AC2] the fingerprint of the card', () => {
   });
 
   test('a gone row is not the same as an empty one', () => {
-    expect(contentOf(undefined)).not.toBe(contentOf({}));
+    expect(contentOf('items', undefined)).not.toBe(contentOf('items', {}));
   });
 });

@@ -20,6 +20,15 @@ export interface PreviewSnapshot {
  */
 const NOT_CONTENT: ReadonlySet<string> = new Set(['in_window', 'updated_at', 'search_norm']);
 
+/**
+ * The same, for one table: columns the server derives from other rows, which a job moves while the card waits. A card
+ * that shows a person (a pending merge, a rename) must not go stale because the `people.interaction` job moved
+ * `last_interaction_at` after an item of theirs was completed.
+ */
+const NOT_CONTENT_OF: Readonly<Record<string, ReadonlySet<string>>> = {
+  people: new Set(['last_interaction_at']),
+};
+
 /** The rows that existed before the call and that it changes. A row the call creates has nothing to go stale. */
 export function entityRefsOf(changes: readonly Change[]): string[] {
   const refs = changes
@@ -28,11 +37,14 @@ export function entityRefsOf(changes: readonly Change[]): string[] {
   return [...new Set(refs)].sort();
 }
 
-/** The content of one row, or `∅` when it is gone (deleted, or never there for this tenant). */
-export function contentOf(row: Row | undefined): string {
+/** The content of one row of `table`, or `∅` when it is gone (deleted, or never there for this tenant). */
+export function contentOf(table: string, row: Row | undefined): string {
   if (row === undefined) return '∅';
+  const derived = NOT_CONTENT_OF[table];
   return stableJson(
-    Object.fromEntries(Object.entries(row).filter(([key]) => !NOT_CONTENT.has(key))),
+    Object.fromEntries(
+      Object.entries(row).filter(([key]) => !NOT_CONTENT.has(key) && !derived?.has(key)),
+    ),
   );
 }
 
@@ -50,7 +62,7 @@ export async function snapshotOf(
   const hash = createHash('sha256');
   for (const ref of refs) {
     const [table, id] = splitRef(ref);
-    hash.update(stableJson([ref, contentOf(await read(table, id))]));
+    hash.update(stableJson([ref, contentOf(table, await read(table, id))]));
   }
   return { entityRefs: refs, fingerprint: hash.digest('hex') };
 }
