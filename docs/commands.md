@@ -222,6 +222,11 @@ Rules for `run`:
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
   `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as
   read. "Mark all read" sends every unread id, at most `NOTIFICATIONS_READ_MAX` per command. Neither has an undo.
+- `brief.markPlayed {id, listened_ms}` (`packages/core/src/briefs/commands.ts`, F5.2 Behavior 6) is the only write of a
+  device to `briefs`, offline because the audio is prefetched and often heard without a network. It keeps the earliest
+  `played_at` (the `issuedAt` of the device that played it) and the furthest `listened_ms` (at most
+  `BRIEF_LISTENED_MAX`, an hour), so two devices that play the same brief agree in whatever order their uploads arrive.
+  Another user's brief is `E_NOT_FOUND`, also in the same tenant. It has no undo.
 - This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
   on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
   entities only for groups whose changes each have their own inverse, such as the items filed from one capture.
@@ -330,6 +335,26 @@ milestone after the feature is done.
   `capture.process`) on a `stately` queue, so a retry with a new command id sends nothing new. A command whose effect
   sends a job fails without `jobs`; `applyUpload()` requires it, and the API passes its sender (`AppOptions.jobs`).
   A device never writes `upload_state` (F1.2-AC7): `capture.create` declares only the device's columns.
+- **Several commands as one undo step:** `runCommands(tx, [{ command, args }, …], options)` of `@dawwen/db` runs them
+  in order and writes one `action_groups` row for all their changes, numbered in one `action_log` sequence; a run that
+  changes nothing writes no group. `runCommand` is the case of one command.
+- **The agent** runs commands only through its tools and `executeToolCall()` of `@dawwen/agent-tools` (E3 F3.2
+  Behavior 3). It takes the model's call (wire name and arguments) and the server's state of the turn (session,
+  channel, taint, the allow-list of the step, the conversation's workspace) and, in one `withTenant` transaction:
+  refuses an unknown or unlisted tool, arguments that do not fit its zod schema, and an `external` action in a
+  background run or in a tainted turn that the owner's own message did not ask for; holds `bulk`, `external` and
+  tainted writes for the owner (`awaiting_confirmation`); refuses a write past 50 in the turn or 200 in 24 hours;
+  runs the commands in a savepoint with `source='agent'` and `source_ref {tool_call_id, turn_id, conversation_id,
+  tool_name, args_hash}`, and rolls them back to ask the owner when they write a field the owner locked
+  (`item_field_locks`) or another workspace than the conversation's. A call held before running still runs in a
+  savepoint that is always rolled back, so its card lists those locked fields and workspaces too. A call the owner
+  approved (`turn.approval`, with what its card showed) runs past the caps, but is held again when its run writes a
+  locked field or a workspace the card did not show. The call's id is a UUIDv5 of its key `sha256(conversation_id,
+  message_id, tool_call_index)`: a call that ran already returns the projection of its group's changes and runs
+  nothing, and the same key with another tool or other arguments is refused (`idempotency_conflict`). Agent writes of
+  one user are serialized by an advisory lock; the owner's own commands do not take it. **Limit** until
+  `agent_tool_calls` stores each call and its result (T3.1-17, T3.2-17): only a call that changed something leaves a
+  trace, so a retried call that changed nothing, failed or was held runs again on the current state.
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and

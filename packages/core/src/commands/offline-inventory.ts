@@ -114,4 +114,7 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'occurrences.reassign', v: 1, milestone: 'M1', task: 'T4.3-04' },
   { name: 'items.splitSeries', v: 1, milestone: 'M1', task: 'T4.3-04' },
   { name: 'items.joinSeries', v: 1, milestone: 'M1', task: 'T4.3-04' },
+  // F5.2 Behavior 6: the brief is prefetched and heard offline (AC 4), and the player resumes where it stopped; the
+  // heard state reaches the other devices through the sync (§3.4.1 "Notifications, memory, planning").
+  { name: 'brief.markPlayed', v: 1, milestone: 'M2', task: 'T5.2-01' },
 ];

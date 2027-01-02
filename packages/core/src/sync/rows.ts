@@ -4,10 +4,12 @@
 // table that devices write gets its schema here with its migration, and `@dawwen/sync` tests that the columns agree with
 // the generated client tables.
 import { z } from 'zod';
+import { BRIEF_LISTENED_MAX, briefHolds } from '../briefs/row.js';
 import { CAPTURE_TEXT_MAX } from '../capture/limits.js';
 import { CORRECTION_FIELD_PATTERN, CORRECTION_SNIPPET_MAX } from '../corrections.js';
 import {
   addressGenderSchema,
+  briefStatusSchema,
   captureContentSchema,
   captureFailureCodeSchema,
   captureIntentSchema,
@@ -16,10 +18,14 @@ import {
   captureRequestKindSchema,
   captureRequestStatusSchema,
   captureSourceSchema,
+  contentProvenanceSchema,
   duePrecisionSchema,
   extractionReviewStatusSchema,
   fieldLockActorSchema,
   filingStateSchema,
+  focusModeSchema,
+  focusOutcomeSchema,
+  focusStateSchema,
   itemEnergySchema,
   itemPersonRoleSchema,
   itemPrioritySchema,
@@ -44,6 +50,7 @@ import {
   workspaceIconSchema,
   workspaceKindSchema,
 } from '../enums.js';
+import { FOCUS_NEXT_STEP_MAX, focusSessionHolds } from '../focus/row.js';
 import {
   hasStatus,
   dayOccurrenceKey,
@@ -352,6 +359,32 @@ export const DEVICE_ROWS = {
       message: 'A snoozed reminder needs snoozed_until',
       path: ['snoozed_until'],
     }),
+  // The running timer of F5.7 and F6.5 (02 §2.7), a normal LWW row. One open session per user is a rule of the command
+  // that starts one (`timer.start`), with a partial unique index on the server behind it.
+  focus_sessions: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      item_id: z.uuid().nullable().default(null),
+      workspace_id: z.uuid(),
+      device_id: z.uuid(),
+      mode: focusModeSchema,
+      started_at: instant,
+      planned_end_at: instant.nullable().default(null),
+      ended_at: instant.nullable().default(null),
+      paused_ms: z.int().min(0).default(0),
+      state: focusStateSchema.default('active'),
+      outcome: focusOutcomeSchema.nullable().default(null),
+      next_step: z.string().min(1).max(FOCUS_NEXT_STEP_MAX).nullable().default(null),
+      continued_from_id: z.uuid().nullable().default(null),
+      in_window: z.boolean().default(true),
+    })
+    // The CHECKs of `focus_sessions` (packages/db focus.ts).
+    .refine(focusSessionHolds, {
+      message:
+        'An ended session has ended_at and may have an outcome, after it started; it does not continue itself',
+      path: ['state'],
+    }),
   // Written by the server; a device sets only `read_at` and `status` (read, dismissed).
   notifications: z
     .strictObject({
@@ -374,6 +407,30 @@ export const DEVICE_ROWS = {
     .refine((row) => row.status !== 'read' || row.read_at !== null, {
       message: 'A read notification has read_at',
       path: ['read_at'],
+    }),
+  // Written by the worker; a device sets only `played_at` and `listened_ms` (`brief.markPlayed`, F5.2).
+  briefs: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      plan_id: z.uuid().nullable().default(null),
+      date,
+      locale: localeSchema,
+      script: z.json().nullable().default(null),
+      script_hash: z.string().nullable().default(null),
+      voice: z.string().nullable().default(null),
+      audio_object_key: z.string().nullable().default(null),
+      duration_ms: z.int().min(0).nullable().default(null),
+      status: briefStatusSchema.default('scheduled'),
+      played_at: instant.nullable().default(null),
+      listened_ms: z.int().min(0).max(BRIEF_LISTENED_MAX).default(0),
+      content_provenance: contentProvenanceSchema.default('self'),
+      in_window: z.boolean().default(true),
+    })
+    // The CHECKs of `briefs` (packages/db briefs.ts).
+    .refine(briefHolds, {
+      message: 'A brief that nobody played has heard nothing, and a ready one has its audio',
+      path: ['played_at'],
     }),
   // A capture as the device holds it (02 §2.5): `capture.create` writes the device's columns, the server the others.
   captures: z.strictObject({

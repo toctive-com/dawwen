@@ -507,6 +507,56 @@ export const TABLES = {
     content: { alias: 'row', alias_norm: 'row' },
     structural: [],
   },
+  // The running timer (F5.7 focus sessions, F6.5 manual timers, §2.7): a normal LWW row that devices write through the
+  // focus and timer commands. On devices while open (`ended_at` NULL) and 90 days after it ended. One open session per
+  // user is command semantics (`timer.start`), not a natural key, so a second create is refused (§3.4 rule 11). The
+  // logged time is in `time_entries`; the archive keeps the sessions to read, and the import does not run them again.
+  focus_sessions: {
+    ...onServer,
+    export: { import: 'none' },
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: [],
+      window: { column: 'ended_at', days: 90 },
+    },
+    owner: 'user_id',
+    workspace: 'direct',
+    subject: 'mixed',
+    content: { next_step: 'row' },
+  },
+  // The morning brief (F5.2), one per user and day. The worker writes it; devices get the last 30 days and change only
+  // `played_at` and `listened_ms` (`brief.markPlayed`). Its id is the UUIDv5 of tenant, user and date (§3.4 rule 11).
+  // `retention.apply` empties the script at 90 days; the audio goes by the TTS lifecycle of the object store (§9.4.1).
+  briefs: {
+    ...onServer,
+    // Generated again by the worker after an import; the archive keeps what was heard.
+    export: { import: 'none' },
+    sync: {
+      direction: 'down',
+      bucket: 'user',
+      serverOwned: [
+        'plan_id',
+        'date',
+        'locale',
+        'script',
+        'script_hash',
+        'voice',
+        'audio_object_key',
+        'duration_ms',
+        'status',
+        'content_provenance',
+        'created_at',
+        'updated_at',
+      ],
+      window: { column: 'date', days: 30 },
+    },
+    merge: 'deterministic_id',
+    owner: 'user_id',
+    subject: 'mixed',
+    content: { script: { redactAfterDays: 90 } },
+    structural: ['script_hash', 'voice', 'audio_object_key'],
+  },
   // Facts about people (F3.6). Devices get a projection: the user's normal facts that are suggested or accepted and not
   // deleted, with the columns of §2.13 and the `tenant_id` that every stream filters by. Sensitive facts stay here.
   memory_facts: {
@@ -743,4 +793,7 @@ export const PENDING_FOREIGN_KEYS: readonly PendingForeignKey[] = [
     task: 'T3.5-02',
     onDelete: 'set null',
   },
+  // A brief names the plan it read (§2.7). Plans are regenerated, not purged, while their brief exists; the key keeps
+  // the brief when a plan goes all the same.
+  { table: 'briefs', column: 'plan_id', parent: 'plans', task: 'T5.1-01', onDelete: 'set null' },
 ];

@@ -27,7 +27,7 @@ const listSchema = defineToolSchema({
 const complete = defineTool(completeSchema, {
   command: completeTask,
   args: ({ item_ids }) => item_ids.map((id) => ({ id })),
-  project: ({ calls }) => ({ completed: calls.length }),
+  project: ({ changes }) => ({ changed: changes.length }),
 });
 
 const list = defineTool(listSchema, {
@@ -58,8 +58,9 @@ describe('[F3.2] defineTool', () => {
   test('a write tool turns one call into one command call per item, all valid command arguments', () => {
     const calls = complete.args({ item_ids: ['a', 'b'] }, context);
     expect(calls).toEqual([{ id: 'a' }, { id: 'b' }]);
-    expect(complete.project({ calls, changes: [] }, { item_ids: ['a', 'b'] })).toEqual({
-      completed: 2,
+    const change = { entity_type: 'items', entity_id: 'a', before: null, after: {} };
+    expect(complete.project({ changes: [change, change] }, { item_ids: ['a', 'b'] })).toEqual({
+      changed: 2,
     });
   });
 

@@ -207,6 +207,15 @@ export type NotificationStatus = z.infer<typeof notificationStatusSchema>;
 /** One send to one device or address: `sent` when the provider took it, `delivered` on its receipt (Expo). */
 export const deliveryStatusSchema = z.enum(['sent', 'delivered', 'failed']);
 export type DeliveryStatus = z.infer<typeof deliveryStatusSchema>;
+/** What a running timer is for (02 §2.7): a focus session of F5.7, or a manual timer of F6.5. */
+export const focusModeSchema = z.enum(['focus', 'timer']);
+export type FocusMode = z.infer<typeof focusModeSchema>;
+/** `ended` is final; a session that moves to another device ends and a continuation starts (F5.7 Behavior 7). */
+export const focusStateSchema = z.enum(['active', 'paused', 'ended']);
+export type FocusState = z.infer<typeof focusStateSchema>;
+/** How an ended session went (F5.7 Behavior 6): `abandoned` also when it was auto-ended (F5.7 edge cases). */
+export const focusOutcomeSchema = z.enum(['done', 'partial', 'abandoned']);
+export type FocusOutcome = z.infer<typeof focusOutcomeSchema>;
 /**
  * What a scheduled run starts (02 §7.2). One value per owner, added with its job: `reminder` (F4.3, rule_id = the
  * reminder); `nudge` (F3.7, rule_id = the `nudge_rules` row, `payload.kind` its kind); the briefs, plans and reviews
@@ -422,3 +431,23 @@ export const capturePartRoleSchema = z.enum(['self', 'external']);
 export const captureFailureCodeSchema = z.enum(
   CAPTURE_FAILURE_CODES as [CaptureFailureCode, ...CaptureFailureCode[]],
 );
+/**
+ * Where a morning brief is on its way (02-architecture §2.7, E5 F5.2 Behavior 1): `scheduled` at T−30, `scripting` and
+ * `synthesizing` at T−15, then `ready` with audio, `text_only` when TTS failed or the AI budget is `capped`, or `failed`.
+ * Server-owned: only the worker moves it.
+ */
+export const briefStatusSchema = z.enum([
+  'scheduled',
+  'scripting',
+  'synthesizing',
+  'ready',
+  'text_only',
+  'failed',
+]);
+export type BriefStatus = z.infer<typeof briefStatusSchema>;
+/**
+ * Whose content a generated row (a brief, a plan, a review) was made from (02-architecture §9.3 rule 2a): `external`
+ * when any of its inputs came from someone else's text. Server-owned.
+ */
+export const contentProvenanceSchema = z.enum(['self', 'external']);
+export type ContentProvenance = z.infer<typeof contentProvenanceSchema>;

@@ -12,3 +12,4 @@ export {
   type QueryTool,
 } from './define.js';
 export { TOOLS, toolRegistry } from './registry.js';
+export * from './executor/index.js';

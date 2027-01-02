@@ -27,6 +27,7 @@ import {
   auth_passkeys,
   auth_sessions,
   auth_verifications,
+  briefs,
   calendar_overrides,
   capture_requests,
   captures,
@@ -34,6 +35,7 @@ import {
   devices,
   entity_aliases,
   extraction_reviews,
+  focus_sessions,
   idempotency_keys,
   item_field_locks,
   item_occurrence_overrides,
@@ -187,6 +189,16 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(reminders)
     .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
+  await db.insert(focus_sessions).values({
+    id,
+    tenant_id,
+    user_id,
+    item_id: id,
+    workspace_id: id,
+    device_id: id,
+    mode: 'focus',
+    started_at: later,
+  });
   await db.insert(scheduled_runs).values({ id, tenant_id, user_id, rule_id: id, kind: 'reminder' });
   await db.insert(captures).values({
     id,
@@ -200,6 +212,14 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(notifications)
     .values({ id, tenant_id, user_id, kind: 'reminder', dedupe_key: `reminder:${id}` });
+  await db.insert(briefs).values({
+    id,
+    tenant_id,
+    user_id,
+    date: '2026-12-29',
+    locale: 'ar',
+    status: 'text_only',
+  });
   await db
     .insert(notification_deliveries)
     .values({ id, tenant_id, notification_id: id, device_id: id, channel: 'push', status: 'sent' });
