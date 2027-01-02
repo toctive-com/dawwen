@@ -132,14 +132,20 @@ export async function executeToolCall(
 
   return deps.db.withTenant(turn.session, async (tx) => {
     const repo = createRepo(tx, turn.session.tenantId, agentActor(turn), turn.session.userId);
+    // The conversation's workspace may have been deleted since it began. Only a tool that leads out of it runs then,
+    // and it runs in the portfolio.
+    let scoped = turn;
     if (turn.workspaceId !== null) {
       const workspace = await repo.get('workspaces', turn.workspaceId);
       if (!workspace || workspace['deleted_at'] !== null) {
-        return { ...id, status: 'rejected', error: notFound(['workspaces']) };
+        if (tool.kind !== 'query' || tool.runsWithoutWorkspace !== true) {
+          return { ...id, status: 'rejected', error: notFound(['workspaces']) };
+        }
+        scoped = { ...turn, workspaceId: null };
       }
     }
     if (tool.kind === 'query') {
-      const rows: unknown = await tool.query(queryContext(tx, turn, deps), input);
+      const rows: unknown = await tool.query(queryContext(tx, scoped, deps), input);
       return {
         ...id,
         status: 'executed',

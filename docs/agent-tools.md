@@ -51,7 +51,11 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
   (`set_scope` → `useActiveScope().setScope`) and ignores a type from a newer server. `workspaces.switch` is the example
   (`packages/agent-tools/src/workspaces.ts`).
 - **What the screens show.** `ui(result, input)` is the outcome's `ui`: what a chat shows besides the text, with real
-  ids, such as the choices of `workspaces.switch` that `WorkspaceChoices` of `@dawwen/ui` renders as chips.
+  ids, such as the choices of `workspaces.switch` (`workspaceSwitchUiSchema` of `@dawwen/core`) that
+  `WorkspaceChoices` of `@dawwen/ui` renders as chips.
+- **A deleted conversation workspace.** Every call is refused as `not_found` when the conversation's workspace is
+  gone, except a read with `runsWithoutWorkspace: true` (`workspaces.list`, `workspaces.switch`), which runs in the
+  portfolio so the owner can leave it.
 
 ## The export
 

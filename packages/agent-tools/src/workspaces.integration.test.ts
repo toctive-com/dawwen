@@ -9,6 +9,7 @@ import {
   clientActionSchema,
   createWorkspace,
   type Session,
+  workspaceSwitchUiSchema,
 } from '@dawwen/core';
 import {
   createDatabase,
@@ -205,6 +206,7 @@ describe('[T4.1-09] workspaces.list and workspaces.switch through the executor',
     expect(asked.clientAction).toBeNull();
     const { choices } = asked.result as { choices: { h: string; name: string }[] };
     expect(choices.map(({ name }) => name).sort()).toEqual(['كافيه الزمالك', 'كافيه النور']);
+    expect(workspaceSwitchUiSchema.safeParse(asked.ui).success).toBe(true);
     const chips = asked.ui as { kind: string; choices: { workspace_id: string; name: string }[] };
     expect(chips.kind).toBe('choices');
     expect(chips.choices.map(({ workspace_id, name }) => `${name}:${workspace_id}`).sort()).toEqual(
@@ -284,5 +286,42 @@ describe('[T4.1-09] workspaces.list and workspaces.switch through the executor',
       deps,
     );
     expect(unarchive).toMatchObject({ status: 'failed', error: { code: 'not_found' } });
+  });
+});
+
+describe('[T4.1-09] a conversation whose workspace was deleted', () => {
+  test('the list and the switch still run, in the portfolio; every other tool is not found', async () => {
+    const closed = await workspaceOf('فرع مقفول', 'a9');
+    // Deletion is F0.10's (`deletion_requests`); here the row is marked as its job would leave it.
+    await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [A]);
+    await owner.query(`UPDATE workspaces SET deleted_at = now() WHERE id = $1`, [closed]);
+    const handles = memoryHandleMap();
+    const turn = turnOf(handles, { workspaceId: closed });
+
+    const listed = executed(
+      await executeToolCall(callOf('workspaces__list', { include_archived: false }), turn, deps),
+    );
+    const result = listed.result as { workspaces: { name: string }[]; active: string | null };
+    expect(result.active).toBeNull();
+    expect(result.workspaces.map(({ name }) => name)).toContain('المطعم');
+    expect(result.workspaces.map(({ name }) => name)).not.toContain('فرع مقفول');
+
+    const switched = executed(await executeToolCall(switchCall({ name: 'المطعم' }), turn, deps));
+    expect(switched.clientAction).toEqual({
+      type: 'set_scope',
+      scope: { kind: 'workspace', id: ids.restaurant },
+    });
+    const portfolio = executed(await executeToolCall(switchCall({ portfolio: true }), turn, deps));
+    expect(portfolio.clientAction).toEqual({ type: 'set_scope', scope: { kind: 'portfolio' } });
+
+    for (const [name, args] of [
+      ['people__search', { query: 'حسن', workspace_id: null }],
+      ['workspaces__unarchive', { workspace_id: 'W1' }],
+    ] as const) {
+      expect(await executeToolCall(callOf(name, args), turn, deps)).toMatchObject({
+        status: 'rejected',
+        error: { code: 'not_found', fields: ['workspaces'] },
+      });
+    }
   });
 });

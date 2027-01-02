@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { clientActionSchema, type Row, unarchiveWorkspace, type Where } from '@dawwen/core';
+import {
+  clientActionSchema,
+  type Row,
+  unarchiveWorkspace,
+  type Where,
+  workspaceSwitchUiSchema,
+} from '@dawwen/core';
 import { testId } from '@dawwen/testing';
 import { describe, expect, test } from 'vitest';
 import type { CallContext, QueryContext } from './define.js';
@@ -10,6 +16,7 @@ import {
   matchWorkspace,
   readWorkspaces,
   SWITCH_CHOICES_MAX,
+  SWITCH_GUESS_MIN_LETTERS,
   type SwitchResult,
   switchWorkspaceTool,
   unarchiveWorkspaceTool,
@@ -64,10 +71,10 @@ const tables: Record<string, Row[]> = {
     workspace(agency, 'الوكالة', 'a4', { name_alt: 'The agency', archived_at: NOW }),
     workspace(gone, 'المكتب', 'a5', { deleted_at: NOW }),
     workspace(cafeNour, 'كافيه النور', 'a6'),
-    workspace(cafeZamalek, 'كافيه الزمالك', 'a7'),
+    // A colour and an icon this version does not know: the chip gets null, and the screen its default look.
+    workspace(cafeZamalek, 'كافيه الزمالك', 'a7', { color: 'ultraviolet', icon: null }),
   ],
   entity_aliases: [
-    alias(1101, restaurant, 'el mat3am'),
     alias(1102, restaurant, 'زايد'),
     // The name itself is an alias row too: not repeated as another name.
     alias(1103, restaurant, 'المطعم'),
@@ -122,9 +129,12 @@ async function switchTo(
     result,
     model: switchWorkspaceTool.project(result, input),
     clientAction: switchWorkspaceTool.clientAction?.(result, input) ?? null,
-    ui: switchWorkspaceTool.ui?.(result, input) ?? null,
+    ui: checkedUi(switchWorkspaceTool.ui?.(result, input) ?? null),
   };
 }
+
+/** Every ui payload is the shape the chips read. */
+const checkedUi = (ui: unknown) => (ui === null ? null : workspaceSwitchUiSchema.parse(ui));
 
 const ref = (id: string) => ({ $handle: 'workspace', id });
 const hintOf = (model: unknown) => (model as { hint?: string }).hint ?? '';
@@ -198,7 +208,7 @@ describe('[T4.1-09] workspaces.list', () => {
   test('other names are the trusted aliases still in their days, not the name again', async () => {
     const found = await readWorkspaces(contextOf(tables));
     const byId = new Map(found.map((workspace) => [workspace.id, workspace]));
-    expect(byId.get(restaurant)?.otherNames).toEqual(['el mat3am', 'زايد']);
+    expect(byId.get(restaurant)?.otherNames).toEqual(['زايد']);
     expect(byId.get(factory)?.otherNames).toEqual(['مصنع العاشر']);
   });
 
@@ -214,7 +224,7 @@ describe('[T4.1-09] workspaces.list', () => {
       name: 'المطعم',
       name_alt: 'Zayed Kitchen',
       kind: 'business',
-      other_names: ['el mat3am', 'زايد'],
+      other_names: ['زايد'],
       archived: false,
     });
     expect(shown(agency)).toMatchObject({ h: ref(agency), archived: true });
@@ -237,7 +247,8 @@ describe('[T4.1-09] workspaces.switch', () => {
     ['the name without its article', 'مطعم'],
     ['the other spelling', 'zayed kitchen'],
     ['an alias the owner gave', 'زايد'],
-    ['a Franco alias', 'el mat3am'],
+    ['Franco with a spoken article and no alias', 'el mat3am'],
+    ['Franco without the article', 'mat3am'],
   ])('switches by %s, with the set_scope directive', async (_case, name) => {
     const { result, model, clientAction, ui } = await switchTo({ name });
     expect(result).toMatchObject({ kind: 'found', workspace: { id: restaurant } });
@@ -257,6 +268,7 @@ describe('[T4.1-09] workspaces.switch', () => {
         workspace_id: restaurant,
         name: 'المطعم',
         name_alt: 'Zayed Kitchen',
+        kind: 'business',
         color: 'orange',
         icon: 'store',
         archived: false,
@@ -302,8 +314,15 @@ describe('[T4.1-09] workspaces.switch', () => {
       ].sort((a, b) => a.name.length - b.name.length),
     });
     expect(hintOf(model)).toContain('workspaces.switch with the handle');
-    const chips = ui as { kind: string; choices: { workspace_id: string; archived: boolean }[] };
+    const chips = ui as {
+      kind: string;
+      choices: { workspace_id: string; archived: boolean; color: unknown; icon: unknown }[];
+    };
     expect(chips.kind).toBe('choices');
+    expect(chips.choices.find(({ workspace_id }) => workspace_id === cafeZamalek)).toMatchObject({
+      color: null,
+      icon: null,
+    });
     expect(
       chips.choices.map(({ workspace_id, archived }) => [workspace_id, archived]).sort(),
     ).toEqual(
@@ -312,6 +331,41 @@ describe('[T4.1-09] workspaces.switch', () => {
         [cafeZamalek, false],
       ].sort(),
     );
+  });
+
+  test.each(['ال', 'الـ', 'el', 'the'])('an article alone (%s) names no business', async (name) => {
+    const { result, clientAction, ui } = await switchTo({ name });
+    expect(result).toEqual({ kind: 'none' });
+    expect(clientAction).toBeNull();
+    expect(ui).toBeNull();
+  });
+
+  test('a letter or two that fits several businesses is choices, never a switch', async () => {
+    const { result, clientAction } = await switchTo({ name: 'م' });
+    expect(result.kind).toBe('ambiguous');
+    expect(clientAction).toBeNull();
+  });
+
+  test.each([
+    ['شخ', personal],
+    ['الزم', cafeZamalek],
+  ])(
+    'a short name (%s) that fits one business only is asked about, not switched',
+    async (name, id) => {
+      const { result, model, clientAction, ui } = await switchTo({ name });
+      expect(result).toMatchObject({ kind: 'ambiguous', choices: [{ id }] });
+      expect(model).toMatchObject({ status: 'ambiguous', choices: [{ h: ref(id) }] });
+      expect(clientAction).toBeNull();
+      expect(ui).toMatchObject({ kind: 'choices' });
+    },
+  );
+
+  test('from three letters a business that starts with the name is switched to', async () => {
+    expect((await switchTo({ name: 'شخص' })).result).toMatchObject({
+      kind: 'found',
+      workspace: { id: personal },
+    });
+    expect(SWITCH_GUESS_MIN_LETTERS).toBe(3);
   });
 
   test('the choices are at most five', () => {

@@ -69,6 +69,12 @@ export interface QueryImplementation<Input extends ToolInput, Result> {
    * question, a deep link. Null: nothing.
    */
   ui?: (result: Result, input: z.output<Input>) => Json | null;
+  /**
+   * Runs even when the conversation's workspace is gone (deleted since the conversation began), in the portfolio:
+   * `workspaces.list` and `workspaces.switch` are how the owner leaves it. Every other tool is refused as `not_found`
+   * there, so nothing reads or writes in a workspace that no longer exists.
+   */
+  runsWithoutWorkspace?: true;
 }
 
 export type CommandTool<
@@ -132,6 +138,10 @@ export function defineTool(
   for (const part of ['clientAction', 'ui'] as const) {
     const given: unknown = implementation[part];
     if (given !== undefined && typeof given !== 'function') fail(`${part} is not a function`);
+  }
+  const { runsWithoutWorkspace } = implementation;
+  if (runsWithoutWorkspace !== undefined && runsWithoutWorkspace !== true) {
+    fail('runsWithoutWorkspace is true or absent');
   }
   // A query changes nothing, so there is nothing to confirm and nothing to escalate.
   if (schema.tier !== 'read') fail('a query is a read');
