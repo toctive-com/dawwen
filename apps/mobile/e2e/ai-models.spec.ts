@@ -9,22 +9,31 @@ import { expect, test } from './fixtures';
 import { newOwner, signInByCode } from './steps';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-/** `TASK_KEYS` of packages/ai. */
-const TASKS = 29;
 /** In the catalog snapshot, with structured output, and not the default of `extract.items`. */
 const CHOSEN = 'openai/gpt-6-luna';
+
+/** The catalog of a namespace, as the app reads it. */
+function catalogOf(language: string, namespace: string): Record<string, string | undefined> {
+  return JSON.parse(
+    readFileSync(
+      join(__dirname, '../../../packages/i18n/catalogs', language, `${namespace}.json`),
+      'utf8',
+    ),
+  ) as Record<string, string | undefined>;
+}
+
+/** How many tasks the screen lists: the catalog names each `TASK_KEYS` entry of packages/ai once, as `task.*`. */
+function taskCount(language: string): number {
+  return Object.keys(catalogOf(language, 'ai_models')).filter((key) => key.startsWith('task.'))
+    .length;
+}
 
 /** The words of the section, from the catalog the app uses, so this spec needs no copy of them. */
 function wordsOf(
   language: string,
   namespace = 'ai_models',
 ): (key: string, values?: Record<string, string>) => string {
-  const catalog = JSON.parse(
-    readFileSync(
-      join(__dirname, '../../../packages/i18n/catalogs', language, `${namespace}.json`),
-      'utf8',
-    ),
-  ) as Record<string, string | undefined>;
+  const catalog = catalogOf(language, namespace);
   return (key, values = {}) => {
     const text = catalog[key];
     if (text === undefined)
@@ -42,7 +51,7 @@ test('[F0.9-AC3] the owner picks an unevaluated model after confirming, keeps it
   await signInByCode(page, words, await newOwner(language));
   await page.goto('/settings/ai-models');
   const tasks = page.getByTestId('ai-tasks');
-  await expect(tasks.getByRole('button')).toHaveCount(TASKS);
+  await expect(tasks.getByRole('button')).toHaveCount(taskCount(language));
   const row = page.getByTestId('ai-task-extract.items');
   await expect(row).toContainText(say('task.extract_items'));
   await expect(row).toContainText(say('layer.default'));
