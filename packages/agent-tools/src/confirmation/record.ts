@@ -61,6 +61,7 @@ export function toolCallRowOf(
     case 'rejected':
     case 'failed':
       // Arguments the executor refused are kept as the model sent them (parsed JSON), for the audit.
+      // Missing arguments are stored as the JSON value null (`recordToolCall`).
       return { ...base, args: request.args ?? null, risk: null, status: 'failed' };
   }
 }

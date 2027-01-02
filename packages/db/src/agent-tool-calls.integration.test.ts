@@ -224,6 +224,17 @@ describe('[F3.4] recording and moving a call', () => {
     expect(again).toEqual(first);
   });
 
+  test('a call refused without arguments keeps the JSON value null', async () => {
+    const call = callOf({ status: 'failed', risk: null, args: null });
+    const row = await app.withTenant(monaScope, (tx) => recordToolCall(tx, call));
+    expect(row.args).toBeNull();
+    const { rows } = await client.query<{ type: string }>(
+      `SELECT jsonb_typeof(args) AS type FROM agent_tool_calls WHERE id = $1`,
+      [call.id],
+    );
+    expect(rows).toEqual([{ type: 'null' }]);
+  });
+
   test('a move the machine does not allow is refused before it reaches the database', async () => {
     const id = await callIn('awaiting_confirmation');
     await app.withTenant(monaScope, async (tx) => {

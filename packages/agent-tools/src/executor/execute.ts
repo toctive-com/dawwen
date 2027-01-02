@@ -292,9 +292,12 @@ async function runWrite(
       stale: approval !== null,
     }) as const;
   // The rows the owner saw on the card, read again before anything runs (F3.4 Behavior 2, AC2).
+  // Locked, as the commands lock them: an owner's change that commits after this check would otherwise be written over
+  // by the run below. A change that committed before it is seen here; one that comes later waits for this transaction.
+  const readLocked = (table: string, rowId: string) => repo.get(table, rowId, { lock: true });
   const changedSince =
     approval !== null &&
-    (await snapshotOf(approval.snapshot.entityRefs, read)).fingerprint !==
+    (await snapshotOf(approval.snapshot.entityRefs, readLocked)).fingerprint !==
       approval.snapshot.fingerprint;
   const known = escalationsBefore(risk, turn);
   const now = deps.now();

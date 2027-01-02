@@ -197,6 +197,18 @@ async function propose(itemIds: readonly string[], turnId = newId(), moment = no
   return call;
 }
 
+/** Until a session of the test database waits for a row lock. */
+async function waitForLockWait() {
+  for (let tries = 0; tries < 200; tries++) {
+    const { rows } = await owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted`,
+    );
+    if ((rows[0]?.n ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('Nothing waited for a lock');
+}
+
 const decide = (
   toolCallId: string,
   decision: 'approve' | 'reject',
@@ -309,6 +321,34 @@ describe('[F3.4-AC2] approve after a row of the card changed', () => {
     expect((await decide(call.id, 'approve', later)).status).toBe('executed');
     expect((await titlesOf([changed])).get(changed)).toBe('اتنقلت للأرشيف');
     expect(await agentGroupsOf(call.id)).toHaveLength(1);
+  });
+
+  test('an owner change that commits while the approve checks the card is seen, not written over', async () => {
+    const ids = await notes();
+    const call = await propose(ids);
+    const [changed = ''] = ids;
+    let release = () => undefined as void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => undefined as void;
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    // The owner's edit from the app holds the row, uncommitted, when the approve arrives.
+    const edit = db.withTenant(session, async (tx) => {
+      await asOwner(tx, updateItem, { id: changed, patch: { title: 'غيّرتها وهو بيأكد' } });
+      locked();
+      await released;
+    });
+    await isLocked;
+    const approving = decide(call.id, 'approve');
+    try {
+      await waitForLockWait();
+    } finally {
+      release();
+    }
+    await edit;
+    const result = await approving;
+    expect(result.status).toBe('repreviewed');
+    expect((await titlesOf([changed])).get(changed)).toBe('غيّرتها وهو بيأكد');
+    expect(await agentGroupsOf(call.id)).toEqual([]);
   });
 
   test('a change of another field of a row the card shows counts too', async () => {

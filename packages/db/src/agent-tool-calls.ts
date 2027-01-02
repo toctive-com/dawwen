@@ -37,7 +37,9 @@ export class IllegalToolCallMove extends Error {
 export async function recordToolCall(tx: Transaction, call: NewToolCall): Promise<ToolCallRow> {
   const [inserted] = await tx
     .insert(agent_tool_calls)
-    .values(call)
+    // A call refused without arguments (none sent, or not JSON) keeps the JSON value null: Drizzle would send a JS
+    // null as SQL NULL, which the column refuses.
+    .values({ ...call, args: call.args ?? sql`'null'::jsonb` })
     .onConflictDoNothing({
       target: [agent_tool_calls.tenant_id, agent_tool_calls.idempotency_key],
     })
