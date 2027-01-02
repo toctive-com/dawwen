@@ -78,6 +78,8 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
     subject_id: uuidOf(`people-id-${n}-0`),
   }),
   action_groups: () => ({ actor: '{"kind":"system"}' }),
+  // A new call is proposed, with its risk; the moves of its status are in agent-tool-calls.integration.test.ts.
+  agent_tool_calls: () => ({ status: 'proposed', risk: 'write' }),
   // A kind is a lowercase name, which the made-up text is not.
   notifications: () => ({ kind: 'reminder' }),
   // A reminder's run names its reminder.
