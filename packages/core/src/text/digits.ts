@@ -2,7 +2,6 @@
 // Decimal digits of every script as Western 0–9 (03-ai §6.4 numeric grounding, §7.3 rule 6). `normalizeArabic` and
 // `canonicalizeForChecks` map Arabic-Indic and Persian digits only, so a model answer in Bengali «৫০০» or Devanagari
 // «५००» digits would slip past a check that reads `\d`. The output validators read numbers through this helper.
-// (The `nudge.compose` validator of PR #272 has a private `numbersIn` of the same rule; it can switch to this one.)
 
 const DIGIT = /\p{Nd}/u;
 const DIGITS = /\p{Nd}/gu;

@@ -8,6 +8,7 @@ import { POSTPONE_COMMANDS } from '../items/postpone.js';
 import { RECURRENCE_COMMANDS } from '../items/recurrence.js';
 import { SPLIT_MERGE_COMMANDS } from '../items/split-merge.js';
 import { SUBTASK_COMMANDS } from '../items/subtasks.js';
+import { MEMORY_COMMANDS } from '../memory/commands.js';
 import { NOTIFICATION_COMMANDS } from '../notifications/commands.js';
 import { PERSON_COMMANDS } from '../people/commands.js';
 import { PERSON_MERGE_COMMANDS } from '../people/merge.js';
@@ -52,6 +53,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   ...CAPTURE_COMMANDS,
   ...NOTIFICATION_COMMANDS,
   ...REMINDER_COMMANDS,
+  ...MEMORY_COMMANDS,
   ...BRIEF_COMMANDS,
 ];
 

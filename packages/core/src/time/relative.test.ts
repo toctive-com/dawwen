@@ -346,10 +346,182 @@ const rows: Row[] = [
     expected: { value: date('2027-01-10') },
   },
   {
-    title: 'R06 «الحد الساعة 11» said Sunday at noon is 23:00 today',
+    // The weekday names the day, so 11 keeps its 11:00 reading (as on any other Sunday), which has passed: R06 rolls a
+    // week. Tonight's 23:00 is still within 18 h, so it is the other option and F2.9 asks.
+    title:
+      'R06 «الحد الساعة 11» said Sunday at noon is next Sunday 11:00, asking about tonight 23:00',
     now: '2027-01-10T12:00:00+02:00',
     spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun', time: clock(11) },
+    expected: {
+      value: instant('2027-01-17T11:00:00+02:00'),
+      rule: 'R06',
+      confidence: 0.6,
+      ambiguity: {
+        options: [
+          { key: 'pm', value: instant('2027-01-10T23:00:00+02:00') },
+          { key: 'am', value: instant('2027-01-17T11:00:00+02:00') },
+        ],
+      },
+    },
+  },
+  {
+    title: 'R06 «الحد الساعة 11» said Sunday at 11:30 asks the same',
+    now: '2027-01-10T11:30:00+02:00',
+    spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun', time: clock(11) },
+    expected: {
+      value: instant('2027-01-17T11:00:00+02:00'),
+      confidence: 0.6,
+      ambiguity: {
+        options: [
+          { key: 'pm', value: instant('2027-01-10T23:00:00+02:00') },
+          { key: 'am', value: instant('2027-01-17T11:00:00+02:00') },
+        ],
+      },
+    },
+  },
+  {
+    title: 'R06 «الحد الساعة 11» under `ask`, said Sunday at noon, offers tonight',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun', time: clock(11) },
+    settings: { time_prefs: { bare_hour_policy: 'ask' } },
+    expected: {
+      value: instant('2027-01-17T11:00:00+02:00'),
+      confidence: 0.6,
+      ambiguity: {
+        options: [
+          { key: 'pm', value: instant('2027-01-10T23:00:00+02:00') },
+          { key: 'am', value: instant('2027-01-17T11:00:00+02:00') },
+        ],
+      },
+    },
+  },
+  {
+    title: 'R06 «الحد ده الساعة 11» said Sunday at noon is tonight 23:00, asking about next Sunday',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: {
+      raw: 'الحد ده الساعة 11',
+      anchor: 'weekday',
+      weekday: 'sun',
+      qualifier: 'this',
+      time: clock(11),
+    },
+    expected: {
+      value: instant('2027-01-10T23:00:00+02:00'),
+      confidence: 0.6,
+      ambiguity: {
+        options: [
+          { key: 'pm', value: instant('2027-01-10T23:00:00+02:00') },
+          { key: 'am', value: instant('2027-01-17T11:00:00+02:00') },
+        ],
+      },
+    },
+  },
+  {
+    title: 'R06 «الحد الساعة 11» said Sunday at 23:30 is next Sunday 11:00 with no question',
+    now: '2027-01-10T23:30:00+02:00',
+    spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun', time: clock(11) },
+    expected: { value: instant('2027-01-17T11:00:00+02:00'), ambiguity: null, confidence: 1 },
+  },
+  {
+    title: 'R06 «الحد الساعة 11» said Sunday at 10:00 is today 11:00, asking about 23:00 (R03)',
+    now: SUN,
+    spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun', time: clock(11) },
+    expected: {
+      value: instant('2027-01-10T11:00:00+02:00'),
+      confidence: 0.6,
+      ambiguity: {
+        options: [
+          { key: 'am', value: instant('2027-01-10T11:00:00+02:00') },
+          { key: 'pm', value: instant('2027-01-10T23:00:00+02:00') },
+        ],
+      },
+    },
+  },
+  {
+    title:
+      'R06 «الحد الساعة 11» with the hour only in the words, said Sunday at noon, is next Sunday',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: { raw: 'الحد الساعة 11', anchor: 'weekday', weekday: 'sun' },
+    expected: { value: instant('2027-01-17T11:00:00+02:00'), confidence: 0.6 },
+  },
+  {
+    title: 'R06 «الحد الساعة 5» said Sunday at noon is 17:00 today (one reading, still ahead)',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: { raw: 'الحد الساعة 5', anchor: 'weekday', weekday: 'sun', time: clock(5) },
+    expected: { value: instant('2027-01-10T17:00:00+02:00') },
+  },
+  {
+    title: 'R06 «الحد الساعة 11 بالليل» said Sunday at noon is 23:00 today (the qualifier wins)',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: {
+      raw: 'الحد الساعة 11 بالليل',
+      anchor: 'weekday',
+      weekday: 'sun',
+      time: clock(11),
+      part_of_day: 'night',
+    },
     expected: { value: instant('2027-01-10T23:00:00+02:00') },
+  },
+  {
+    title: 'R01 «النهارده الساعة 11» said at noon is still 23:00 today (the next occurrence)',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: { raw: 'النهارده الساعة 11', anchor: 'today', time: clock(11) },
+    expected: { value: instant('2027-01-10T23:00:00+02:00') },
+  },
+  {
+    title:
+      'R14 «الحد من 8 لـ10» said Sunday at noon is next Sunday 08:00–10:00, asking about tonight',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: {
+      raw: 'الحد من 8 لـ10',
+      role: 'start',
+      relation: 'range',
+      anchor: 'weekday',
+      weekday: 'sun',
+      time: clock(8),
+      range_end: point({ raw: '', time: clock(10) }),
+    },
+    expected: {
+      value: range('2027-01-17T06:00:00.000Z', '2027-01-17T08:00:00.000Z'),
+      confidence: 0.6,
+      ambiguity: {
+        options: [
+          { key: 'pm', value: range('2027-01-10T18:00:00.000Z', '2027-01-10T20:00:00.000Z') },
+          { key: 'am', value: range('2027-01-17T06:00:00.000Z', '2027-01-17T08:00:00.000Z') },
+        ],
+      },
+    },
+  },
+  {
+    title:
+      'R14 «الحد ده من 8 لـ10» said Sunday at noon is tonight 20:00–22:00, asking about next Sunday',
+    now: '2027-01-10T12:00:00+02:00',
+    spec: {
+      raw: 'الحد ده من 8 لـ10',
+      role: 'start',
+      relation: 'range',
+      anchor: 'weekday',
+      weekday: 'sun',
+      qualifier: 'this',
+      time: clock(8),
+      range_end: point({ raw: '', time: clock(10) }),
+    },
+    expected: {
+      value: range('2027-01-10T18:00:00.000Z', '2027-01-10T20:00:00.000Z'),
+      confidence: 0.6,
+    },
+  },
+  {
+    // «3 أيام» is a count of days: the «الصبح» after it is the time of that day (09:00), not 03:00.
+    title: 'R02 «بعد 3 ايام الصبح» is 09:00 three days on, not 03:00',
+    now: SUN,
+    spec: {
+      raw: 'بعد 3 ايام الصبح',
+      anchor: 'today',
+      part_of_day: 'morning',
+      offset: offset({ days: 3 }),
+    },
+    expected: { value: instant('2027-01-13T09:00:00+02:00') },
   },
   {
     title: 'R06 «الحد 8 الصبح» said Sunday at noon is next Sunday',

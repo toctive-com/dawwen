@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { AiError, type NudgeComposeResult, type ResolvedTask } from '@dawwen/ai';
+import { type NudgeKind } from '@dawwen/core';
 import { stripBidiControls } from '@dawwen/i18n';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, expectTypeOf, test, vi } from 'vitest';
 import {
   type ComposeDeps,
   composeNudge,
@@ -9,9 +10,9 @@ import {
   MAX_NUDGE_HISTORY,
   MAX_TEMPLATE_DUE,
   type NudgeComposeInput,
+  type NudgeComposeKind,
   type NudgeReader,
   type NudgeText,
-  numbersIn,
   renderNudgeRequest,
   renderNudgeTemplate,
   visibleLength,
@@ -40,6 +41,17 @@ const deadline = (
   history: [],
   reader,
   ...more,
+});
+const postponed = (
+  title: string,
+  count: number,
+  reader: NudgeReader,
+  more: { carried?: boolean; provenance?: 'self' | 'external' } = {},
+): NudgeComposeInput => ({
+  trigger: { kind: 'postponement', count, carried: more.carried ?? false },
+  item: { title, provenance: more.provenance ?? 'self' },
+  history: [],
+  reader,
 });
 const inbox = (count: number, reader: NudgeReader): NudgeComposeInput => ({
   trigger: { kind: 'review_inbox', count },
@@ -189,7 +201,7 @@ describe('renderNudgeRequest', () => {
     expect(system).not.toMatch(/\{\{[a-z_]+\}\}/);
     expect(system).not.toContain('جرد المخزن');
     expect(user).toBe('<item_title id="f00d">\nجرد المخزن\n</item_title id="f00d">');
-    expect(request).toMatchObject({ thirdParty: false, promptVersion: '1' });
+    expect(request).toMatchObject({ thirdParty: false, promptVersion: '2' });
   });
 
   test('persona follows the reader: gender, and English without Arabic address rules', () => {
@@ -373,20 +385,7 @@ describe('template edge cases', () => {
   });
 });
 
-describe('numbersIn: grounding reads every script of digits', () => {
-  test.each([
-    ['3:30', ['3', '30']],
-    ['٣:٣٠', ['3', '30']],
-    ['۱۲', ['12']],
-    ['９９', ['99']],
-    ['৯৯', ['99']],
-    ['९८', ['98']],
-    ['𝟗𝟗', ['99']],
-    ['no digits', []],
-  ])('%j', (text, numbers) => {
-    expect(numbersIn(text)).toEqual(numbers);
-  });
-
+describe('grounding reads every script of digits (core numbersIn)', () => {
   test.each(['９９ ملاحظة', '৯৯ ملاحظة'])(
     'a number in %j that the input lacks is rejected',
     (body) => {
@@ -396,4 +395,176 @@ describe('numbersIn: grounding reads every script of digits', () => {
       ).toBeNull();
     },
   );
+});
+
+test('every kind the composer words is a nudge_rules kind', () => {
+  expectTypeOf<NudgeComposeKind>().toExtend<NudgeKind>();
+});
+
+describe('postponement (F5.4, T5.4-03)', () => {
+  test('[F5.4-AC6] Arabic says the count in words, with Egyptian agreement and no blame', () => {
+    expect(showAll(renderNudgeTemplate(postponed('تقرير الضرايب', 4, ar({ gender: 'm' })))))
+      .toMatchInlineSnapshot(`
+        {
+          "body": "«⁅تقرير الضرايب⁆». تحب تبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟",
+          "cta": "الاختيارات",
+          "title": "الحاجة دي اتأجلت أربع مرات",
+        }
+      `);
+  });
+
+  test.each([
+    [1, 'الحاجة دي اتأجلت مرة واحدة'],
+    [2, 'الحاجة دي اتأجلت مرتين'],
+    [3, 'الحاجة دي اتأجلت تلات مرات'],
+    [10, 'الحاجة دي اتأجلت عشر مرات'],
+    [11, 'الحاجة دي اتأجلت حداشر مرة'],
+    [103, 'الحاجة دي اتأجلت مية وتلات مرات'],
+  ])('Arabic count %i agrees with «مرة» (core counted)', (count, title) => {
+    expect(stripBidiControls(renderNudgeTemplate(postponed('x', count, ar())).title)).toBe(title);
+  });
+
+  test.each([
+    [1, 'Postponed once'],
+    [2, 'Postponed 2 times'],
+    [7, 'Postponed 7 times'],
+  ])('English count %i takes its plural', (count, title) => {
+    expect(stripBidiControls(renderNudgeTemplate(postponed('x', count, en)).title)).toBe(title);
+  });
+
+  test('the Arabic count has no digits, whatever numerals the reader chose', () => {
+    const nudge = renderNudgeTemplate(postponed('x', 5, ar({ numerals: 'arab' })));
+    expect(stripBidiControls(nudge.title + nudge.body)).not.toMatch(/\p{Nd}/u);
+  });
+
+  test.each([
+    ['m', 'تحب تبدأ'],
+    ['f', 'تحبي تبدئي'],
+    [undefined, 'نبدأ بخطوة'],
+  ] as const)('the question agrees with gender %s', (gender, words) => {
+    const body = renderNudgeTemplate(postponed('x', 3, ar({ gender }))).body;
+    expect(body).toContain(words);
+  });
+
+  test('carried by auto-close: says so neutrally, with the count in the body (F5.4 edge case)', () => {
+    expect(showAll(renderNudgeTemplate(postponed('مراجعة العقود', 3, ar(), { carried: true }))))
+      .toMatchInlineSnapshot(`
+        {
+          "body": "«⁅مراجعة العقود⁆» اتأجلت تلات مرات. نبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟",
+          "cta": "الاختيارات",
+          "title": "الحاجة دي بتترحّل من يوم ليوم",
+        }
+      `);
+    expect(
+      showAll(renderNudgeTemplate(postponed('Update the price list', 2, en, { carried: true }))),
+    ).toMatchInlineSnapshot(`
+        {
+          "body": "“⁅Update the price list⁆” moved 2 times. Start with a small step now, split it, or leave it for later?",
+          "cta": "See options",
+          "title": "This one keeps moving day to day",
+        }
+      `);
+  });
+
+  test('in English, the Arabic title is isolated', () => {
+    const nudge = renderNudgeTemplate(postponed('تجديد الرخصة', 3, en));
+    expect(nudge.body).toContain(`${FSI}تجديد الرخصة${PDI}`);
+  });
+
+  test('a long title is cut so that title and body fit 140 characters', () => {
+    for (const carried of [false, true]) {
+      for (const reader of [ar({ gender: 'f' }), en]) {
+        const nudge = renderNudgeTemplate(postponed('ب'.repeat(200), 103, reader, { carried }));
+        expect(visibleLength(nudge.title) + visibleLength(nudge.body)).toBeLessThanOrEqual(140);
+        expect(balanced(nudge.body)).toBe(true);
+      }
+    }
+  });
+
+  test.each([0, -1, 2.5, Number.NaN])('a count of %d is refused', (count) => {
+    expect(() => renderNudgeTemplate(postponed('x', count, ar()))).toThrow(RangeError);
+  });
+
+  test('postponement needs its item', () => {
+    expect(() => renderNudgeTemplate({ ...postponed('x', 3, ar()), item: null })).toThrow(
+      /postponement needs its item/,
+    );
+  });
+
+  test('the prompt gets the kind and its facts; the title only in its block', () => {
+    const request = renderNudgeRequest(postponed('تصليح التكييف', 4, ar(), { carried: true }), {
+      random: () => 'f00d',
+    });
+    const [system, user] = request.messages.map(({ content }) => content as string);
+    expect(system).toContain('kind: postponement\nfacts: {"count":4,"carried":true}');
+    expect(system).toContain('`postponement`:');
+    expect(system).not.toContain('تصليح التكييف');
+    expect(user).toBe('<item_title id="f00d">\nتصليح التكييف\n</item_title id="f00d">');
+    expect(request.thirdParty).toBe(false);
+  });
+
+  test('a count the facts lack is rejected; the facts’ own count is grounded', () => {
+    const input = postponed('تصليح التكييف', 3, ar());
+    const request = renderNudgeRequest(input);
+    const answer = (body: string) =>
+      finishModelNudge({ title: 'التكييف', body, cta: 'الاختيارات' }, input, request);
+    expect(answer('تصليح التكييف اتأجل 3 مرات. نقسّمه؟')).not.toBeNull();
+    expect(answer('تصليح التكييف اتأجل ٣ مرات. نقسّمه؟')).not.toBeNull();
+    expect(answer('تصليح التكييف اتأجل 5 مرات. نقسّمه؟')).toBeNull();
+  });
+
+  describe('composeNudge with a mocked AI', () => {
+    const task = {
+      key: 'nudge.compose',
+      enabled: true,
+      models: ['anthropic/claude-haiku-5.5'],
+      budgetFallback: 'template',
+    } as unknown as ResolvedTask;
+    const input = postponed('ترتيب الأرشيف', 4, ar({ gender: 'f' }));
+    const deps = (chat: ComposeDeps['client']['chat'], budget: ComposeDeps['budget'] = 'ok') => ({
+      client: { chat },
+      task,
+      budget,
+      tenantId: 't-1',
+    });
+
+    test('the model words it when the budget allows', async () => {
+      const chat = vi.fn().mockResolvedValue({
+        output: {
+          title: 'الأرشيف اتأجل 4 مرات',
+          body: 'ترتيب الأرشيف اتأجل 4 مرات. تحبي نبدأ برف واحد النهارده؟',
+          cta: 'الاختيارات',
+        },
+        model: 'anthropic/claude-haiku-5.5',
+      });
+      const nudge = await composeNudge(input, deps(chat));
+      expect(nudge).toMatchObject({ source: 'model', model: 'anthropic/claude-haiku-5.5' });
+      expect(show(nudge.body)).toContain('⁅4⁆');
+      expect(chat.mock.calls[0]?.[0]).toMatchObject({
+        thirdParty: false,
+        output: { name: 'nudge' },
+      });
+    });
+
+    test.each([
+      ['over budget', 'capped', null, 'budget'],
+      ['refused', 'ok', new AiError('E_AI_REFUSED', 'the model declined'), 'failed'],
+      ['unavailable', 'ok', new AiError('E_AI_NETWORK', 'down'), 'failed'],
+    ] as const)(
+      '%s: the template, in the reader’s language',
+      async (_, budget, error, fallback) => {
+        const chat = vi.fn().mockRejectedValue(error);
+        const nudge = await composeNudge(input, deps(chat, budget));
+        expect(nudge).toEqual({ ...renderNudgeTemplate(input), source: 'template', fallback });
+        expect(stripBidiControls(nudge.title)).toBe('الحاجة دي اتأجلت أربع مرات');
+        expect(chat).toHaveBeenCalledTimes(budget === 'ok' ? 1 : 0);
+      },
+    );
+
+    test('someone else’s title goes only to providers that keep nothing', async () => {
+      const chat = vi.fn().mockRejectedValue(new AiError('E_AI_NETWORK', 'down'));
+      await composeNudge(postponed('ابعت العقد', 3, ar(), { provenance: 'external' }), deps(chat));
+      expect(chat.mock.calls[0]?.[0]).toMatchObject({ thirdParty: true });
+    });
+  });
 });

@@ -910,17 +910,12 @@ describe('R16 Hijri days with a part of the day (T2.4-05 × T2.4-03)', () => {
     ).toEqual(refused('hijri_event_with_time'));
   });
 
-  test('R16 a span, a clock time or «آخر النهار» with a Hijri event is not built yet', () => {
+  test('R16 a span or «آخر النهار» with a Hijri event is not built yet', () => {
     for (const fields of [
       {
         raw: 'في رمضان بعد الفطار',
         hijri_event: 'ramadan' as const,
         part_of_day: 'after_iftar' as const,
-      },
-      {
-        raw: 'أول يوم رمضان الساعة 5',
-        hijri_event: 'ramadan_start' as const,
-        time: { hour: 5, minute: 0, clock: '12h_spoken' as const },
       },
       {
         raw: 'أول يوم رمضان آخر النهار',

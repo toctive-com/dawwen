@@ -23,6 +23,9 @@ import {
   extractionReviewStatusSchema,
   fieldLockActorSchema,
   filingStateSchema,
+  focusModeSchema,
+  focusOutcomeSchema,
+  focusStateSchema,
   itemEnergySchema,
   itemPersonRoleSchema,
   itemPrioritySchema,
@@ -47,6 +50,7 @@ import {
   workspaceIconSchema,
   workspaceKindSchema,
 } from '../enums.js';
+import { FOCUS_NEXT_STEP_MAX, focusSessionHolds } from '../focus/row.js';
 import {
   hasStatus,
   dayOccurrenceKey,
@@ -354,6 +358,32 @@ export const DEVICE_ROWS = {
     .refine((row) => snoozeHolds(row.status, row.snoozed_until), {
       message: 'A snoozed reminder needs snoozed_until',
       path: ['snoozed_until'],
+    }),
+  // The running timer of F5.7 and F6.5 (02 §2.7), a normal LWW row. One open session per user is a rule of the command
+  // that starts one (`timer.start`), with a partial unique index on the server behind it.
+  focus_sessions: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      item_id: z.uuid().nullable().default(null),
+      workspace_id: z.uuid(),
+      device_id: z.uuid(),
+      mode: focusModeSchema,
+      started_at: instant,
+      planned_end_at: instant.nullable().default(null),
+      ended_at: instant.nullable().default(null),
+      paused_ms: z.int().min(0).default(0),
+      state: focusStateSchema.default('active'),
+      outcome: focusOutcomeSchema.nullable().default(null),
+      next_step: z.string().min(1).max(FOCUS_NEXT_STEP_MAX).nullable().default(null),
+      continued_from_id: z.uuid().nullable().default(null),
+      in_window: z.boolean().default(true),
+    })
+    // The CHECKs of `focus_sessions` (packages/db focus.ts).
+    .refine(focusSessionHolds, {
+      message:
+        'An ended session has ended_at and may have an outcome, after it started; it does not continue itself',
+      path: ['state'],
     }),
   // Written by the server; a device sets only `read_at` and `status` (read, dismissed).
   notifications: z

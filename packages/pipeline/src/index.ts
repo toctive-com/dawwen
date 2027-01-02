@@ -141,7 +141,6 @@ export {
   type NudgeReader,
   type NudgeRequest,
   type NudgeText,
-  numbersIn,
   renderNudgeRequest,
   renderNudgeTemplate,
   visibleLength,
