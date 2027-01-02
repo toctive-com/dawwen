@@ -5,11 +5,13 @@
 import { attributesOf, failSpan, measure, withProviderSpan } from '@dawwen/observability';
 import { z } from 'zod';
 import type { ResolvedTask } from '../registry/resolve.js';
+import type { Catalog } from '../registry/types.js';
 import type { CallUsage, UsageRecord, UsageSubject } from '../usage/usage.js';
 import {
   cancelled,
   type Deadline,
   isPrivate,
+  routableEntries,
   MAX_JITTER_MS,
   pause,
   timeoutOf,
@@ -82,6 +84,7 @@ export interface TranscriptionAnswer {
 
 export interface TranscriberDeps {
   fetch: typeof globalThis.fetch;
+  catalog: () => Catalog;
   headers: Record<string, string>;
   record: (row: Omit<UsageRecord, 'id'>) => Promise<void>;
   now: () => number;
@@ -181,7 +184,7 @@ export function transcriptionBody(
 }
 
 export function createTranscriber(deps: TranscriberDeps) {
-  const { fetch, headers, record, now, random } = deps;
+  const { fetch, headers, catalog, record, now, random } = deps;
 
   /** One request to one model. Writes one row, whatever happens. */
   function send(
@@ -291,8 +294,10 @@ export function createTranscriber(deps: TranscriberDeps) {
   }
 
   return async function transcribe(request: TranscriptionRequest): Promise<TranscriptionAnswer> {
-    const { task, models, signal, deadline } = request;
-    if (models.length === 0) throw new Error(`${task.key}: no model to transcribe with`);
+    const { task, signal, deadline } = request;
+    if (request.models.length === 0) throw new Error(`${task.key}: no model to transcribe with`);
+    // Other people's audio only to models with an endpoint that keeps nothing, or nothing is sent (D-027).
+    const models = routableEntries(task, request.models, catalog(), request);
     const data = Buffer.from(request.audio.data).toString('base64');
     let retried = false;
     for (let index = 0; ;) {

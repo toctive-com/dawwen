@@ -27,6 +27,19 @@ export interface PersonInteractionJob {
   person_id: string;
 }
 
+/**
+ * Materializes the nudge runs of one user again (E3 F3.7 Behavior 2, 02-architecture §7.2): sent with a change of
+ * `user_settings` that moves their times (zone, city, work days, prayer settings; `nudgeClockMoved`). Payload:
+ * `NudgeMaterializeJob`, keyed by the user. The worker reads the settings when it runs, so a late or repeated job
+ * writes the same times.
+ */
+export const NUDGE_MATERIALIZE = 'nudge.materialize';
+
+export interface NudgeMaterializeJob {
+  tenant_id: string;
+  user_id: string;
+}
+
 export interface Job {
   name: string;
   data: Record<string, unknown>;
@@ -52,6 +65,9 @@ export const SENT_QUEUES: Readonly<Record<string, Omit<Queue, 'name'>>> = {
   // No key, one job per command: a job that waits for a person may be claimed while another command that links them
   // has not committed yet, so merging the second into it would lose that link. The job is one idempotent statement.
   [PERSON_INTERACTION]: { policy: 'standard' },
+  // Per user one job waiting and one running. A send while one waits is dropped; the waiting job still sees the change,
+  // because the worker reads the settings `FOR SHARE` and so waits for the command that holds the row to commit.
+  [NUDGE_MATERIALIZE]: { policy: 'stately' },
 };
 
 export interface SenderOptions {

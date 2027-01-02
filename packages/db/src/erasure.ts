@@ -2,7 +2,7 @@
 // What erasing a person removes of what Dawwen remembers about them (02-architecture §9.6(c) step 1, D-052, D-053;
 // E3 F3.6). `person.erase` (T0.10-13) calls it inside its own transaction, under `dawwen_ops`, before it deletes the
 // `people` row: every fact about the person or from content that the erasure purges, whatever its status or
-// sensitivity, the person's aliases and their links to items. Deleted rows leave devices with them (§2.13).
+// sensitivity, the person's aliases and their links to items, and the records of merges they took part in. Deleted rows leave devices with them (§2.13).
 //
 // Writes that race the erasure: a fact names its person through a foreign key that cascades (`memory_facts.person_id`),
 // so one written meanwhile goes with the `people` row, and one written after fails. Aliases name their entity without
@@ -18,7 +18,7 @@ import { assertUuid, type Transaction } from './database.js';
 import { entity_aliases } from './schema/aliases.js';
 import { item_people } from './schema/items.js';
 import { memory_facts } from './schema/memory.js';
-import { people } from './schema/people.js';
+import { people, person_merges } from './schema/people.js';
 
 export interface PersonErasureScope {
   personId: string;
@@ -33,6 +33,8 @@ export interface PersonMemoryCounts {
   memory_facts: number;
   entity_aliases: number;
   item_people: number;
+  /** Records of merges that the person took part in (T4.4-07): they hold the aliases of the people of the merge. */
+  person_merges: number;
 }
 
 const among = (column: Parameters<typeof inArray>[0], ids: readonly string[] = []): SQL =>
@@ -54,6 +56,10 @@ function scopeOf({ personId, purgedItemIds, purgedCaptureIds }: PersonErasureSco
       eq(entity_aliases.entity_id, personId),
     ),
     item_people: eq(item_people.person_id, personId),
+    person_merges: or(
+      eq(person_merges.into_id, personId),
+      sql`${personId}::uuid = ANY(${person_merges.person_ids})`,
+    ),
   };
 }
 
@@ -74,6 +80,7 @@ export async function countPersonMemory(
     memory_facts: await count(tx, 'memory_facts', where.memory_facts),
     entity_aliases: await count(tx, 'entity_aliases', where.entity_aliases),
     item_people: await count(tx, 'item_people', where.item_people),
+    person_merges: await count(tx, 'person_merges', where.person_merges),
   };
 }
 
@@ -95,9 +102,12 @@ export async function erasePersonMemory(
   const facts = await tx.delete(memory_facts).where(where.memory_facts);
   const aliases = await tx.delete(entity_aliases).where(where.entity_aliases);
   const links = await tx.delete(item_people).where(where.item_people);
+  // A merge of the person can no longer be undone once they are erased, and its record names them.
+  const merges = await tx.delete(person_merges).where(where.person_merges);
   return {
     memory_facts: facts.rowCount ?? 0,
     entity_aliases: aliases.rowCount ?? 0,
     item_people: links.rowCount ?? 0,
+    person_merges: merges.rowCount ?? 0,
   };
 }

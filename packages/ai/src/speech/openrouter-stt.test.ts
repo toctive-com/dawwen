@@ -307,6 +307,26 @@ describe('the openrouter-stt adapter', () => {
     ]);
   });
 
+  test('[D-027] third-party audio with no zero-retention model in the run: nothing is read or sent', async () => {
+    const task = speech(CHIRP, ['openai/whisper-1', SCRIBE]);
+    const { transcribe, bodies, rows, read } = setUp([answers(TEXT)], { readAudio: true });
+    const call = transcribe({
+      audio: { key: 't/x/captures/y/original.opus', format: 'opus', durationMs: 4000 },
+      call: { task, thirdParty: true, models: [CHIRP, 'openai/whisper-1'] },
+    });
+    await expect(call).rejects.toMatchObject({ code: 'E_AI_NO_ZDR' });
+    expect(bodies).toEqual([]);
+    expect(rows).toEqual([]);
+    expect(read).toEqual([]);
+  });
+
+  test('[D-027] third-party audio skips the retaining models of the run', async () => {
+    const task = speech(CHIRP, [SCRIBE]);
+    const { transcribe, bodies } = setUp([answers(TEXT)]);
+    await transcribe({ call: { task, thirdParty: true, models: [CHIRP, SCRIBE] } });
+    expect(bodies.map(({ model }) => model)).toEqual([SCRIBE]);
+  });
+
   test('takes only transcription models of its task', async () => {
     const mixed = speech(FLASH, [SCRIBE]);
     const { transcribe, bodies } = setUp([answers(TEXT)]);

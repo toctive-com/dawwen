@@ -33,6 +33,9 @@ export const ATTACKER_PERSON = '01900000-0000-7000-8000-00000000f170';
 export const ATTACKER_PERSON_LINK = '01900000-0000-7000-8000-00000000f171';
 export const VICTIM_PERSON = '01900000-0000-7000-8000-00000000f172';
 export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
+/** A second person of the attacker, on the task with a due date, that `people.merge` merges into the first (T4.4-07). */
+export const ATTACKER_MERGED_PERSON = '01900000-0000-7000-8000-00000000f174';
+export const ATTACKER_MERGED_PERSON_ITEM_LINK = '01900000-0000-7000-8000-00000000f175';
 /** A recording of the attacker whose audio never arrived, and a capture of the victim (T1.2-07). */
 export const ATTACKER_CAPTURE = '01900000-0000-7000-8000-00000000f190';
 export const VICTIM_CAPTURE = '01900000-0000-7000-8000-00000000f191';
@@ -492,6 +495,29 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'people.unlinkWorkspace': {
     valid: () => ({ person_id: ATTACKER_PERSON, workspace_id: ATTACKER_WORKSPACE }),
     attack: (world) => ({ person_id: VICTIM_PERSON, workspace_id: victimWorkspace(world) }),
+  },
+  // The merge of the second person into the first, its undo and its redo (F4.4 Behavior 6, T4.4-07), in the order of
+  // the registry: each valid step applied from what the steps before it leave.
+  'people.merge': {
+    valid: () => ({
+      into: ATTACKER_PERSON,
+      ids: [ATTACKER_MERGED_PERSON],
+      patch: { notes: 'fuzz merged' },
+    }),
+    attack: () => ({ into: ATTACKER_PERSON, ids: [VICTIM_PERSON] }),
+    refusals: {
+      codes: ['E_NOT_FOUND'],
+      reason:
+        'The first valid merge deletes the person that goes, so every later merge of the same person, as the mutations of the fuzz send it, finds no person to merge.',
+    },
+  },
+  'people.unmerge': {
+    valid: () => ({ id: ATTACKER_MERGED_PERSON }),
+    attack: () => ({ id: VICTIM_PERSON }),
+  },
+  'people.remerge': {
+    valid: () => ({ id: ATTACKER_MERGED_PERSON }),
+    attack: () => ({ id: VICTIM_PERSON }),
   },
   // A new id each time; the server stores it and sends it to the pipeline in the upload's transaction (§3.5).
   'capture.create': {

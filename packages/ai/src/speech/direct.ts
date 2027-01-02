@@ -112,7 +112,7 @@ export async function keyOf(
 export function assertPrivacy(provider: SpeechProviderId, zdr: boolean, call: SttCall): void {
   if (isPrivate(call) && !zdr) {
     throw new AiError(
-      'E_AI_NO_PROVIDER',
+      'E_AI_NO_ZDR',
       `${provider} keeps audio on this route, so it may not receive it`,
     );
   }

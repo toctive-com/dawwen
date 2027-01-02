@@ -82,6 +82,11 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'people.relinkItem', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.linkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.unlinkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  // F4.4 Behavior 6: people are merged offline (02 §3.4.1 "Organization": `people.merge`), in one action group that one
+  // undo reverts (F4.4-AC3): `people.unmerge` brings a person back in the undo, `people.remerge` takes them in the redo.
+  { name: 'people.merge', v: 1, milestone: 'M2', task: 'T4.4-07' },
+  { name: 'people.unmerge', v: 1, milestone: 'M2', task: 'T4.4-07' },
+  { name: 'people.remerge', v: 1, milestone: 'M2', task: 'T4.4-07' },
   // F1.3: a typed capture is saved offline and goes to the pipeline once the server has it; F1.1 records the same way.
   // F1.2: the startup reconciler reports a lost recording offline (§3.4.1 "Capture", rule 12).
   { name: 'capture.create', v: 1, milestone: 'M1', task: 'T1.2-07' },

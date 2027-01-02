@@ -4,7 +4,14 @@
 // with `singletonKey = <run id>:<due time>` (02-architecture §7.2), so a run starts one job however often the tick
 // restarts. A retry of the job proposes the same candidates again; those already stored as a notification
 // (`notifications.dedupe_key`, unique per tenant) are left out, so nothing reaches the owner twice.
-import { type NudgeKind, nudgeDedupeKey, nudgeKindSchema, nudgeRuleId } from '@dawwen/core';
+import {
+  dueNudgeRun,
+  type NudgeKind,
+  nextNudgeRunAt,
+  nudgeDedupeKey,
+  nudgeKindSchema,
+  nudgeRuleId,
+} from '@dawwen/core';
 import { type Database, type DueRun, schema, type Transaction } from '@dawwen/db';
 import { type Logger, withJobSpan } from '@dawwen/observability';
 import type { OnApplicationBootstrap } from '@nestjs/common';
@@ -14,8 +21,13 @@ import { z } from 'zod';
 import { DEAD_LETTERS } from '../nightly.js';
 import type { RunHandler, RunPlan } from '../scheduler.js';
 import type { TriggerRegistry } from './registry.js';
-import { lastRunAt, nextRunAt, userZone } from './schedule.js';
-import { candidateSchema, DEFAULT_GRACE_MINUTES, type ValidCandidate } from './trigger.js';
+import { userClock, userZone } from './schedule.js';
+import {
+  candidateSchema,
+  DEFAULT_GRACE_MINUTES,
+  type NudgeTrigger,
+  type ValidCandidate,
+} from './trigger.js';
 
 export const NUDGE_EVALUATE = 'nudge.evaluate';
 
@@ -34,7 +46,7 @@ export const evaluationJobSchema = z.object({
 export type EvaluationJob = z.infer<typeof evaluationJobSchema>;
 
 /** The `scheduled_runs.payload` of a nudge run. */
-const runPayloadSchema = z.object({ kind: nudgeKindSchema });
+export const runPayloadSchema = z.object({ kind: nudgeKindSchema });
 
 /** A candidate the owner has not been sent yet, with the `notifications.dedupe_key` it would be stored under. */
 export interface ProposedNudge extends Omit<ValidCandidate, 'dedupe_key'> {
@@ -178,33 +190,22 @@ async function storedKeys(tx: Transaction, keys: string[]): Promise<Set<string>>
 }
 
 /**
- * A due nudge run starts `nudge.evaluate` and moves to the trigger's next time in the user's zone. After downtime the
- * run fires once, for the latest time of its schedule that has come, if that is within the trigger's grace; otherwise
- * it is skipped, so a worker that was down sends no burst of missed nudges (§7.2). A run whose kind has no trigger, or
- * whose rule id is not the kind's, stops (`next_run_at` NULL) until T3.7-02 materializes it again.
+ * A due nudge run starts `nudge.evaluate` and moves to the trigger's next time, from the user's zone, work days and
+ * prayer holds as they are now (a settings change since the row was written counts from here on). After downtime the
+ * run fires once, for the latest occurrence that has come, if that is within the trigger's grace; otherwise it is
+ * skipped, so a worker that was down sends no burst of missed nudges (§7.2). A run whose kind has no trigger, or whose
+ * rule id is not the kind's, stops (`next_run_at` NULL) until the materializer (materialize.ts) starts it again.
  */
 export function nudgeRunHandler(registry: TriggerRegistry): RunHandler {
   return {
     kind: 'nudge',
     plan: async (run: DueRun, tx: Transaction, now: Date): Promise<RunPlan> => {
-      const payload = runPayloadSchema.safeParse(run.payload);
-      const trigger = payload.success ? registry.get(payload.data.kind) : undefined;
-      if (
-        !payload.success ||
-        !trigger ||
-        run.ruleId !== nudgeRuleId(run.tenantId, run.userId, payload.data.kind)
-      ) {
-        return { next: null, skipped: 'unknown' };
-      }
-      const zone = await userZone(tx, run.userId);
-      const next = nextRunAt(trigger.schedule, now, zone);
+      const trigger = triggerOf(registry, run);
+      if (!trigger) return { next: null, skipped: 'unknown' };
+      const clock = await userClock(tx, run.userId);
+      const next = nextNudgeRunAt(trigger.schedule, now, clock);
       const graceMs = (trigger.graceMinutes ?? DEFAULT_GRACE_MINUTES) * 60_000;
-      const dueAt = occurrenceToRun(
-        run.nextRunAt,
-        lastRunAt(trigger.schedule, now, zone),
-        now,
-        graceMs,
-      );
+      const dueAt = dueNudgeRun(trigger.schedule, run.nextRunAt, now, graceMs, clock);
       if (!dueAt) return { next, skipped: 'late' };
       const data: EvaluationJob = {
         tenant_id: run.tenantId,
@@ -218,17 +219,14 @@ export function nudgeRunHandler(registry: TriggerRegistry): RunHandler {
   };
 }
 
-/**
- * The time a due run fires for: the later of the row's time and the schedule's latest time at or before `now` (after
- * downtime the row may have missed several; it fires once, for the latest), when that is within the grace; none when it
- * is older.
- */
-export function occurrenceToRun(
-  stored: Date,
-  latest: Date,
-  now: Date,
-  graceMs: number,
-): Date | undefined {
-  const due = latest > stored ? latest : stored;
-  return now.getTime() - due.getTime() <= graceMs ? due : undefined;
+/** The trigger a nudge run is for: its payload names a registered kind, and its rule id is that kind's rule. */
+export function triggerOf(
+  registry: TriggerRegistry,
+  run: Pick<DueRun, 'tenantId' | 'userId' | 'ruleId' | 'payload'>,
+): NudgeTrigger | undefined {
+  const payload = runPayloadSchema.safeParse(run.payload);
+  const trigger = payload.success ? registry.get(payload.data.kind) : undefined;
+  return trigger && run.ruleId === nudgeRuleId(run.tenantId, run.userId, trigger.kind)
+    ? trigger
+    : undefined;
 }

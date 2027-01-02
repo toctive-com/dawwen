@@ -247,6 +247,7 @@ A feature is active only when the master switch **and** its own flag are on.
 | `tags` | id, tenant_id, workspace_id NULL (NULL = tenant-wide), name, color, name_norm (server-only: `normalizeArabic(name)`, written by the `Repo`, §3.4.2) | Unique on `name_norm` among live rows, per workspace and among the tenant-wide tags (two partial unique indexes, migration 0022; devices compare the same fold in JavaScript within the same `workspace_id`); merge policy `upsert_remap` (§3.4 rule 11). `name` 1–60 chars. |
 | `people` | id, tenant_id, display_name, name_alt, phone_e164, email, wa_id, relationship (`staff`/`client`/`supplier`/`partner`/`family`/`other`), notes, avatar_key, last_interaction_at | Tenant-level so one person can span businesses. CHECKs (migration 0018): `display_name`/`name_alt` 1–100 chars (`PERSON_NAME_MAX`); `phone_e164` E.164 (`phoneE164Schema`, parsing what the user typed is T4.4-02); `wa_id` the digits of the number; `email` ≤ 254 chars with one `@`; `relationship` defaults to `other`. Index on `(tenant_id, phone_e164)` of live rows for the picked-contact lookup and duplicate suggestions (F4.4). |
 | `person_workspaces` | id (UUIDv5 of tenant + `person_workspaces` + person_id + workspace_id), tenant_id, person_id, workspace_id, role_title, deleted_at | Which businesses a person belongs to. Composite FKs `(tenant_id, person_id)` and `(tenant_id, workspace_id)`; unique `(tenant_id, person_id, workspace_id)` over removed rows too; `role_title` 1–60 chars. Link-table rules below. |
+| `person_merges` | id, tenant_id, into_id, person_ids uuid[], command_id, aliases jsonb (the `entity_aliases` rows of all of them before the merge), created_alias_ids uuid[], facts jsonb (`[{id, person_id}]` of the `memory_facts` it moved), last_interaction_before, last_interaction_after, undone_at | Server-only (T4.4-07): the fix-up of `people.merge` records what it changed besides the command, so that `people.unmerge` gives every alias row back with its id and each moved fact back to its person, and `people.remerge` merges again; `person.erase` purges the rows that name the person. Composite FK `(tenant_id, into_id)` to `people`; retention 30 days after `created_at` (the undo window is 7 days); not exported. |
 | `items` | see 2.4 | Central table. |
 | `item_tags` | id (UUIDv5 of tenant + `item_tags` + item_id + tag_id), tenant_id, item_id, tag_id, deleted_at | Link-table rules below. Migration 0022. |
 | `item_people` | id (UUIDv5 of tenant + `item_people` + item_id + person_id + role), tenant_id, item_id, person_id, role (`assignee`/`waiting_on`/`mentioned`/`attendee`/`requester`), deleted_at | Migration 0022 (with `items`, completing T4.4-01). The role enum is canonical: 03-ai `ExtractResult.people[].role` must use exactly these values; "the owner will do it" = no `item_people` row (§2.14.1). Link-table rules below. |
@@ -1715,6 +1716,27 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   neither. `dawwen_ops` finds the tenants with rows due (RLS policy `jobs`, ids and times only); each tenant's rows are
   then taken as `dawwen_app` in that tenant's scope, one savepoint per row, so a failing row or tenant never stops the
   others. Nudge rows: `kind='nudge'`, `rule_id` = the `nudge_rules` id, `payload.kind` the nudge kind (T3.7-01).
+- **Nudge run materialization (T3.7-02).** The times come from `core/notifications/nudge-schedule.ts`
+  (`nextNudgeRunAt`, `dueNudgeRun`), pure and shared by the worker and the API: a trigger's schedule (`interval` on a UTC
+  grid, or `daily` at a wall time; optional `days`: `work_days` or fixed weekdays) in the user's zone, skipping days
+  outside it, with a time the clocks skip moved to the end of the gap and a repeated one taken once; an occurrence
+  inside a prayer hold moves to the hold's end. Holds exist only with `religious_features_enabled`: adhan →
+  +`prayer_quiet_min` for the five prayers (`features.prayer_anchors`), Friday Dhuhr − 30 → +`jumuah_block_min`
+  (`features.jumuah_block`), at the user's city (Cairo without one). Ramadan holds stay with the policy (T3.7-03).
+  The worker writes one row per registered trigger and user (id and `rule_id` deterministic; until the `nudge_rules`
+  table exists every kind runs on its trigger's default) in three ways: `nudge.materialize {tenant_id, user_id}`
+  (queue `stately`, key = user), sent by a command in its own transaction when a `user_settings` change moves the clock
+  (zone, city, religious switch, work days, prayer settings: `nudgeClockMoved`). A send while a job for the user waits
+  is dropped by `stately`; that job still reads the change, because the materializer reads `user_settings` `FOR
+  SHARE` first and so waits for the command, which holds the row (`lockSettings`) from before its send until its
+  commit. Then `nudge.materialize_sweep` every hour
+  and on boot, for every user (new accounts, new triggers, changed time-zone data); and the tick, which moves each run
+  with the clock as it is when the run fires. The materializer writes only changed times (each write raises
+  `lock_version`), reads the current time only after it holds the user's rows (locked in id order), leaves a row that
+  is already due to the tick and never writes a time at or before the row's `last_run_at` (a recompute never drops or
+  repeats a run), and inserts with `ON CONFLICT DO NOTHING`; lock order is settings, then runs, and the tick takes rows
+  `SKIP LOCKED`, so nothing deadlocks. The sweep is one pass over all users, not batched or checkpointed (to revisit
+  when the tenant count grows).
 - Reminders use the same mechanism (`reminders.fire_at` → `notify.send`).
 
 ### 7.3 Prayer times & calendar specifics

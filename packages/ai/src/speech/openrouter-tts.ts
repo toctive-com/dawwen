@@ -7,7 +7,7 @@
 // call (T3.3-90) confirms it.
 import type { AiClient } from '../client/client.js';
 import { AiError } from '../client/errors.js';
-import { isPrivate } from '../client/call.js';
+import { routableModels } from '../client/call.js';
 import {
   charsOf,
   type SpeechAnswer,
@@ -189,7 +189,7 @@ export function createOpenRouterTts(options: OpenRouterTtsOptions): TtsProvider 
     }
     const run = runOf(call.task, call.models, catalog());
     // Other people's words go only to endpoints that keep nothing: without one, nothing is sent (F3.3 Behavior 7a).
-    const allowed = isPrivate(call) ? run.filter((model) => catalog().get(model)?.hasZdr) : run;
+    const allowed = routableModels(call.task, run, catalog(), call);
     const models = allowed.flatMap((id) => {
       const can = ttsAbilitiesOf(id);
       const voice = voiceFor(id, request.voice);
@@ -207,12 +207,7 @@ export function createOpenRouterTts(options: OpenRouterTtsOptions): TtsProvider 
       return [{ id, fields }];
     });
     if (models.length === 0) {
-      throw new AiError(
-        'E_AI_NO_PROVIDER',
-        allowed.length === 0
-          ? 'no model of the run keeps nothing, and the text quotes other people'
-          : `no model of the run reads ${format} with this voice`,
-      );
+      throw new AiError('E_AI_NO_PROVIDER', `no model of the run reads ${format} with this voice`);
     }
     const answer = await client.speak({
       task: call.task,

@@ -1,6 +1,6 @@
 {
-  "id": "384cc0a7-c5c6-42a9-80a7-58fdcd207e3c",
-  "prevId": "a8ba4258-3d5e-42bc-8da7-33ebcf314882",
+  "id": "4c4764d8-ad0e-4ca3-8714-31c57b8ddc0a",
+  "prevId": "58d8571b-b528-4313-9713-5177b9bb274e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9251,6 +9251,185 @@
         "people_email_check": {
           "name": "people_email_check",
           "value": "char_length(\"people\".\"email\") <= 254 AND \"people\".\"email\" ~ '^[^@[:space:]]+@[^@[:space:]]+$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.person_merges": {
+      "name": "person_merges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "into_id": {
+          "name": "into_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_ids": {
+          "name": "person_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "command_id": {
+          "name": "command_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aliases": {
+          "name": "aliases",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_alias_ids": {
+          "name": "created_alias_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "facts": {
+          "name": "facts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'"
+        },
+        "last_interaction_before": {
+          "name": "last_interaction_before",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_interaction_after": {
+          "name": "last_interaction_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "undone_at": {
+          "name": "undone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "person_merges_tenant_id_person_ids_idx": {
+          "name": "person_merges_tenant_id_person_ids_idx",
+          "columns": [
+            {
+              "expression": "person_ids",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "person_merges_tenant_id_into_id_idx": {
+          "name": "person_merges_tenant_id_into_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "into_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "person_merges_tenant_id_tenants_id_fk": {
+          "name": "person_merges_tenant_id_tenants_id_fk",
+          "tableFrom": "person_merges",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "person_merges_into_fk": {
+          "name": "person_merges_into_fk",
+          "tableFrom": "person_merges",
+          "tableTo": "people",
+          "columnsFrom": [
+            "tenant_id",
+            "into_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"person_merges\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"person_merges\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "person_merges_person_ids_check": {
+          "name": "person_merges_person_ids_check",
+          "value": "cardinality(\"person_merges\".\"person_ids\") >= 1"
         }
       },
       "isRLSEnabled": false
