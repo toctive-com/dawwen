@@ -61,6 +61,7 @@ describe('[F3.2] client and server entries', () => {
       'TOOLS',
       'agentHandleMap',
       'argsHashOf',
+      'callOf',
       'defineTool',
       'entityRef',
       'executeToolCall',

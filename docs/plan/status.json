@@ -990,6 +990,10 @@
       "updated": "2027-01-01",
       "note": "Tag manager /w/tags (Workspaces -> Tags): tags by scope with live item counts; rename (a normalized name of another tag of the scope offers the merge instead), merge with its preview first (items that get the kept tag, those with both, total after; bulk above 5 names the count) and delete, each with an undo toast that runs the inverse commands. Group manager /w/:workspaceId/groups (from the project list): create, rename, move up/down, delete (ungroups, undo restores and regroups) and each project's group. Routes registered as M2 rows. The alias of a merged name is T4.2-10."
     },
+    "T4.2-11": {
+      "status": "done",
+      "updated": "2027-01-02"
+    },
     "T4.2-15": {
       "status": "doing",
       "updated": "2026-12-30",
