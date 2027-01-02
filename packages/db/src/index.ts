@@ -47,6 +47,18 @@ export {
   trustedAlias,
   writeAliases,
 } from './commands/aliases.js';
+export {
+  entityRefsOfGroup,
+  expireDueToolCalls,
+  expireOverlappingToolCalls,
+  IllegalToolCallMove,
+  lockToolCall,
+  moveToolCall,
+  type NewToolCall,
+  recordToolCall,
+  type ToolCallPatch,
+  type ToolCallRow,
+} from './agent-tool-calls.js';
 export { createRepo, withNameNorm } from './commands/repo.js';
 export {
   INTERACTION_SOURCES,

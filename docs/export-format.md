@@ -139,6 +139,7 @@ disagree about a table, its Export or its Import. **Export** is `jsonl` (with th
 | `calendar_overrides` | jsonl | commands | The tenant's own rows only: confirmed or shifted Ramadan/Eid dates and the owner's days off. The curated holidays of the system tenant are reference data and are not in the archive; the new instance has its own. A computed row keeps its id, which `(kind, hijri_year)` gives. |
 | `action_groups` | jsonl | history | As they are: rows older than 90 days carry the content-free summary (§9.4.1). |
 | `action_log` | jsonl | history | As they are: redacted rows keep only field names (`redacted_at` set). |
+| `agent_tool_calls` | jsonl without `idempotency_key`, `preview_fingerprint` | none | The agent's tool calls and what the owner decided on each card (F3.4): tool, arguments, risk, status, result, preview and when it was decided or expired. The import never runs or asks about them again; a card that was waiting stays as the archive has it. |
 | `security_events` | jsonl | none | The security activity of the account (02 §9.4). |
 | `security_alerts` | jsonl | none | What the owner was told; ids, kinds and counts only. |
 | `ai_task_config` | jsonl | commands | The owner's AI overrides. A model the new instance does not know falls back to the code default. |

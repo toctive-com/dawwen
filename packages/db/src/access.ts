@@ -45,6 +45,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   action_log: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Written once per command and never changed, so a replay gets what the first upload got. The sweep moves `in_window`.
   sync_commands: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
+  // The server writes tool calls and moves their confirmation state, also the expiry job (as `dawwen_app`, per tenant).
+  // The sweep moves `in_window`; `retention.apply` scrubs their text and the purge of a conversation deletes them.
+  agent_tool_calls: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Sign-up adds the Personal workspace (F4.1-AC1).
   workspaces: { dawwen_app: WRITE, dawwen_auth: ADD },
   // `person.erase` locks the person's row while it erases their memory (SELECT … FOR UPDATE needs UPDATE).

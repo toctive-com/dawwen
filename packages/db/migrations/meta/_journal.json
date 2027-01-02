@@ -281,6 +281,13 @@
       "when": 1798860150081,
       "tag": "0039_focus-sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798867893044,
+      "tag": "0042_agent-tool-calls",
+      "breakpoints": true
     }
   ]
 }

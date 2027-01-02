@@ -637,6 +637,31 @@ export const TABLES = {
     content: { before: aged, after: aged, inverse: aged, explanation: aged },
     structural: ['command', 'entity_type'],
   },
+  // The agent's tool calls and their confirmation state (F3.4, §2.9). Written by the server only; devices get the last
+  // 30 days for the confirmation card and the tool chips. The key and the fingerprint of the card are the executor's.
+  // Free text in `args`/`result` follows `agent_message_days` (D-047; 30 days when tainted, §9.4.1): `retention.apply`
+  // scrubs it (T3.1-19, T3.2-16). Not imported: an archive's proposals are never run again.
+  agent_tool_calls: {
+    ...history,
+    export: { import: 'none', omit: ['idempotency_key', 'preview_fingerprint'] },
+    sync: {
+      direction: 'down',
+      bucket: 'user',
+      serverOwned: 'all',
+      window: { column: 'created_at', days: 30 },
+      onlyOnServer: ['idempotency_key', 'preview_fingerprint'],
+    },
+    retention: { after: 'created_at', days: 365 },
+    content: { args: 'row', result: 'row', preview: 'row' },
+    structural: [
+      'tool_name',
+      'idempotency_key',
+      'escalations',
+      'locked_fields',
+      'entity_refs',
+      'preview_fingerprint',
+    ],
+  },
   sync_commands: {
     ...history,
     export: 'excluded',

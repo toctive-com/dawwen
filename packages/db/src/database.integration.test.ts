@@ -22,6 +22,7 @@ import {
   action_log,
   ai_model_catalog,
   ai_task_config,
+  agent_tool_calls,
   ai_usage,
   auth_identities,
   auth_passkeys,
@@ -189,6 +190,19 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(reminders)
     .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
+  await db.insert(agent_tool_calls).values({
+    id,
+    tenant_id,
+    user_id,
+    conversation_id: id,
+    turn_id: id,
+    message_id: id,
+    call_index: 0,
+    tool_name: 'items.complete',
+    args: { item_ids: [id] },
+    risk: 'write',
+    idempotency_key: `key-${id}`,
+  });
   await db.insert(focus_sessions).values({
     id,
     tenant_id,
