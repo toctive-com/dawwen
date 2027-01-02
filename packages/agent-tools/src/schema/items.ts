@@ -29,6 +29,8 @@ export const setItemStatusSchema = defineToolSchema({
       status: t(`items.status_${status}`),
     }),
   scope: 'workspace',
+  owner: 'F4.2',
+  milestone: 'M2',
 });
 
 export const ITEM_TOOL_SCHEMAS = [setItemStatusSchema] as const;

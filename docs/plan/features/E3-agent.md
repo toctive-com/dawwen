@@ -442,7 +442,7 @@ WhatsApp/background runs) can call safely, with ar/en previews and full audit.
 2. **Canonical tool catalog (single source of truth).** This table is the only place tool names, risk tiers,
    owning features and milestones are defined. A feature task that adds a tool must add its row here in the same
    change; T3.2-15 generates `docs/dev/tools.md` from the registry and a CI test fails if the registry and this table
-   disagree (name, risk, milestone). Risk is the default tier; `risk(input, ctx)` may only escalate it (count >
+   disagree (name, risk, owner feature, milestone; `pnpm tool-catalog`). Risk is the default tier; `risk(input, ctx)` may only escalate it (count >
    `BULK_THRESHOLD` = 5, cross-workspace, taint, locked fields, a new person per D-050, a sensitive fact per F3.6). "Implemented in" is the task that ships the tool.
 
 | Tool | Risk | Owner feature | Implemented in | M | Notes |
@@ -454,9 +454,9 @@ WhatsApp/background runs) can call safely, with ar/en previews and full audit.
 | `tools.more` | read | F3.2 | T3.2-90 | M2 | Core meta tool (03-ai §5.10): `tools.more({query})` returns up to 5 matching tool schemas from the catalog this turn is allowed to use (channel/taint filtered); they join the extension set for the rest of the turn. Rate metric target ≤ 10 % of turns |
 | `items.create` | write (> 5 = bulk) | F3.2 | T3.2-04 | M2 | Dates via `WhenSpec` or raw phrase resolved by F2.4; `created_by.kind='agent'` |
 | `items.update` | write | F3.2 | T3.2-04 | M2 | Field patch incl. priority, title, due, energy; locked field → confirmation. Replaces F4.2's `items.set_priority` |
-| `items.set_status` | write / bulk | F4.2 | T4.2-11 | M2 | Any status-machine transition (waiting, in_progress, cancelled…); `items.complete`/`items.reopen` are shortcuts for the two most frequent |
-| `items.complete` / `items.reopen` | write / bulk | F3.2 | T3.2-04 | M2 | |
-| `items.postpone` | write / bulk | F3.2 | T3.2-04 | M2 | Uses resolver; increments `postponed_count` (F5.4) |
+| `items.set_status` | write (> 5 = bulk) | F4.2 | T4.2-11 | M2 | Any status-machine transition (waiting, in_progress, cancelled…); `items.complete`/`items.reopen` are shortcuts for the two most frequent |
+| `items.complete` / `items.reopen` | write (> 5 = bulk) | F3.2 | T3.2-04 | M2 | |
+| `items.postpone` | write (> 5 = bulk) | F3.2 | T3.2-04 | M2 | Uses resolver; increments `postponed_count` (F5.4) |
 | `items.move` | write; cross-workspace = bulk | F3.2 | T3.2-04 | M2 | Workspace/project/goal change |
 | `items.reorder` | write | F3.2 | T3.2-04 | M2 | Fractional `sort_key`; "رتّب" = one group |
 | `items.bulk_update` | bulk | F3.2 | T3.2-04 | M2 | Field patch on N ids (never an unbounded filter) |

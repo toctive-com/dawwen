@@ -84,6 +84,19 @@ describe('[F3.2] defineToolSchema', () => {
     );
   });
 
+  test('[F3.2] keeps the owner feature and milestone of the catalog, given together and well formed', () => {
+    const owned = defineToolSchema({ ...completeSchema, owner: 'F3.2', milestone: 'M2' });
+    expect([owned.owner, owned.milestone]).toEqual(['F3.2', 'M2']);
+    expect(() => defineToolSchema({ ...completeSchema, owner: 'F3.2' })).toThrow(/together/);
+    expect(() => defineToolSchema({ ...completeSchema, milestone: 'M2' })).toThrow(/together/);
+    expect(() =>
+      defineToolSchema({ ...completeSchema, owner: 'E3' as never, milestone: 'M2' }),
+    ).toThrow(/not a feature/);
+    expect(() =>
+      defineToolSchema({ ...completeSchema, owner: 'F3.2', milestone: 'm2' as never }),
+    ).toThrow(/not like M2/);
+  });
+
   test('describe renders the preview through the caller’s translator (ar/en)', () => {
     const seen: unknown[] = [];
     const context = (locale: 'ar' | 'en'): PreviewContext => ({

@@ -36,6 +36,8 @@ export const listProjectsSchema = defineToolSchema({
   tier: 'read',
   describe: (_input, { t }) => t('tools.projects.list'),
   scope: 'tenant',
+  owner: 'F4.2',
+  milestone: 'M2',
 });
 
 export const createProjectSchema = defineToolSchema({
@@ -59,6 +61,8 @@ export const createProjectSchema = defineToolSchema({
   tier: 'write',
   describe: ({ name }, { t }) => t('tools.projects.create', { name }),
   scope: 'workspace',
+  owner: 'F4.2',
+  milestone: 'M2',
 });
 
 /** The fields of `projects.update` that `project.update` writes: null keeps a field. */
@@ -106,6 +110,8 @@ export const updateProjectSchema = defineToolSchema({
       : t('tools.projects.update_and_set_status', { count, status });
   },
   scope: 'workspace',
+  owner: 'F4.2',
+  milestone: 'M2',
 });
 
 export const moveProjectSchema = defineToolSchema({
@@ -120,6 +126,8 @@ export const moveProjectSchema = defineToolSchema({
   tier: 'bulk',
   describe: (_input, { t }) => t('tools.projects.move'),
   scope: 'tenant',
+  owner: 'F4.2',
+  milestone: 'M2',
 });
 
 export const PROJECT_TOOL_SCHEMAS = [
