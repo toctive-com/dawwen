@@ -29,6 +29,12 @@ export const handleKindSchema = z.enum(Object.keys(HANDLE_KINDS) as [HandleKind,
 /** Any handle: one capital letter and up to six digits. Strict-schema compatible (Behavior 7). */
 export const HANDLE = /^[A-Z]\d{1,6}$/;
 
+/**
+ * A handle as the allocator writes it: a number from 1 without leading zeros (`agent_handles_handle_check`). `I0` and
+ * `I01` match `HANDLE` but are never issued, so they are malformed, not hallucinated.
+ */
+export const CANONICAL_HANDLE = /^[A-Z][1-9]\d{0,5}$/;
+
 /** The largest number of a handle: six digits. */
 export const HANDLE_MAX = 999_999;
 

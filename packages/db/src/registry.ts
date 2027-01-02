@@ -244,13 +244,15 @@ export const TABLES = {
     structural: ['created_by'],
   },
   // The handles of an agent conversation (F3.2 Behavior 3a, §2.9): ids and handle strings, no text anybody wrote. Only
-  // the executor reads them, so they never leave the server, and an archive has no use for them. Kept with their
-  // conversation (`agent_message_days`, D-047); a hard-purged entity keeps its handle with `entity_id` emptied.
+  // the executor reads them, so they never leave the server, and an archive has no use for them. They live and die
+  // with their conversation (`agent_message_days`, D-047): no age of their own, or the counter of a live conversation
+  // could restart and give `W1` to another entity. The conversation's purge deletes them through the cascading key of
+  // `conversation_id` (PENDING_FOREIGN_KEYS); a hard-purged entity keeps its handle with `entity_id` emptied.
   agent_handles: {
     ...onServer,
     export: 'excluded',
     subject: 'mixed',
-    retention: { after: 'created_at', days: 365 },
+    retention: 'account',
     structural: ['handle'],
   },
   // The server part of a merge of people (T4.4-07), kept for its undo: the aliases before, by whole rows. It names the

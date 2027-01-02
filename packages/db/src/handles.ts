@@ -8,7 +8,7 @@
 // is never given twice. Issuing takes a transaction-scoped advisory lock of the conversation, so two tool calls of the
 // same conversation on two replicas cannot both take the same number; it is held until the caller's transaction ends.
 import { HANDLE_KINDS, HANDLE_MAX, handleAt, type HandleKind } from '@dawwen/core';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { assertUuid, type Transaction } from './database.js';
 import { agent_handles } from './schema/handles.js';
 
@@ -87,7 +87,10 @@ export async function issueHandles(
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${`agent-handles:${conversationId}`}, 0))`,
   );
-  const kinds = [...new Set([...unique.values()].map(({ kind }) => kind))];
+  const wanted = [...unique.values()];
+  const kinds = [...new Set(wanted.map(({ kind }) => kind))];
+  // The handles the entities have already, then the largest number of each kind: two indexed reads, whatever the size
+  // of the conversation.
   const existing = await tx
     .select({
       handle: agent_handles.handle,
@@ -98,15 +101,38 @@ export async function issueHandles(
     .where(
       and(
         eq(agent_handles.conversation_id, conversationId),
-        inArray(agent_handles.entity_kind, kinds),
+        or(
+          ...kinds.map((kind) =>
+            and(
+              eq(agent_handles.entity_kind, kind),
+              inArray(
+                agent_handles.entity_id,
+                wanted.filter((entity) => entity.kind === kind).map(({ id }) => id),
+              ),
+            ),
+          ),
+        ),
       ),
     );
-  const last = new Map<HandleKind, number>();
   for (const { handle, kind, id } of existing) {
-    last.set(kind, Math.max(last.get(kind) ?? 0, Number(handle.slice(1))));
-    if (id !== null && unique.has(entityKeyOf({ kind, id }))) {
-      handles.set(entityKeyOf({ kind, id }), handle);
-    }
+    if (id !== null) handles.set(entityKeyOf({ kind, id }), handle);
+  }
+  const last = new Map<HandleKind, number>();
+  if (handles.size < unique.size) {
+    const counts = await tx
+      .select({
+        kind: agent_handles.entity_kind,
+        last: sql<number>`max(substr(${agent_handles.handle}, 2)::int)`.mapWith(Number),
+      })
+      .from(agent_handles)
+      .where(
+        and(
+          eq(agent_handles.conversation_id, conversationId),
+          inArray(agent_handles.entity_kind, kinds),
+        ),
+      )
+      .groupBy(agent_handles.entity_kind);
+    for (const { kind, last: n } of counts) last.set(kind, n);
   }
 
   const rows: (typeof agent_handles.$inferInsert)[] = [];

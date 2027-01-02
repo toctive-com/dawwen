@@ -160,11 +160,13 @@ describe('[F3.2 Behavior 3a] agent_handles', () => {
 
   test('the application adds handles but never changes or deletes one', async () => {
     await issue([{ kind: 'item', id: x }]);
+    // Functions, so each write starts only when its rejection is awaited.
     for (const write of [
-      app.withTenant({ tenantId: A }, (tx) => tx.update(agent_handles).set({ tainted: true })),
-      app.withTenant({ tenantId: A }, (tx) => tx.delete(agent_handles)),
+      () =>
+        app.withTenant({ tenantId: A }, (tx) => tx.update(agent_handles).set({ tainted: true })),
+      () => app.withTenant({ tenantId: A }, (tx) => tx.delete(agent_handles)),
     ]) {
-      await expect(write).rejects.toMatchObject({ code: '42501' });
+      await expect(write()).rejects.toMatchObject({ code: '42501' });
     }
   });
 });

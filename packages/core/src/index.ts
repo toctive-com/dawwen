@@ -143,6 +143,7 @@ export {
 } from './agent/predict-tier.js';
 export { AGENT_RISKS, type AgentRisk, BULK_THRESHOLD, maxAgentRisk } from './agent/risk.js';
 export {
+  CANONICAL_HANDLE,
   HANDLE,
   HANDLE_KINDS,
   HANDLE_MAX,
