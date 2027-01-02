@@ -274,6 +274,13 @@
       "when": 1798858090177,
       "tag": "0038_briefs",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798860150081,
+      "tag": "0039_focus-sessions",
+      "breakpoints": true
     }
   ]
 }

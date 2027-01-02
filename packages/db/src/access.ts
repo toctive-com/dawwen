@@ -77,6 +77,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.
   notifications: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   notification_deliveries: { dawwen_app: WRITE, dawwen_ops: PURGE },
+  // Devices write sessions through the focus and timer commands; the worker auto-ends forgotten ones (F5.7). The sweep
+  // moves `in_window`.
+  focus_sessions: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
   // The worker writes briefs, and `brief.markPlayed` what was heard (F5.2). The sweep moves `in_window`, and
   // `retention.apply` empties the script at 90 days (§9.4.1).
   briefs: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },

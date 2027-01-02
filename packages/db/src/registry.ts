@@ -507,6 +507,24 @@ export const TABLES = {
     content: { alias: 'row', alias_norm: 'row' },
     structural: [],
   },
+  // The running timer (F5.7 focus sessions, F6.5 manual timers, §2.7): a normal LWW row that devices write through the
+  // focus and timer commands. On devices while open (`ended_at` NULL) and 90 days after it ended. One open session per
+  // user is command semantics (`timer.start`), not a natural key, so a second create is refused (§3.4 rule 11). The
+  // logged time is in `time_entries`; the archive keeps the sessions to read, and the import does not run them again.
+  focus_sessions: {
+    ...onServer,
+    export: { import: 'none' },
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: [],
+      window: { column: 'ended_at', days: 90 },
+    },
+    owner: 'user_id',
+    workspace: 'direct',
+    subject: 'mixed',
+    content: { next_step: 'row' },
+  },
   // The morning brief (F5.2), one per user and day. The worker writes it; devices get the last 30 days and change only
   // `played_at` and `listened_ms` (`brief.markPlayed`). Its id is the UUIDv5 of tenant, user and date (§3.4 rule 11).
   // `retention.apply` empties the script at 90 days; the audio goes by the TTS lifecycle of the object store (§9.4.1).

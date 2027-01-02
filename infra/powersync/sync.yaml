@@ -100,6 +100,10 @@ streams:
         FROM "extraction_reviews"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
+        SELECT "id", "tenant_id", "user_id", "item_id", "workspace_id", "device_id", "mode", "started_at", "planned_end_at", "ended_at", "paused_ms", "state", "outcome", "next_step", "continued_from_id", "in_window", "created_at", "updated_at"
+        FROM "focus_sessions"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
         SELECT "id", "tenant_id", "user_id", "subject_type", "subject_id", "fact", "source_item_id", "status", "created_at"
         FROM "memory_facts"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND ("sensitivity" = 'normal') AND ("status" = 'suggested' OR "status" = 'accepted') AND "deleted_at" IS NULL

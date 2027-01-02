@@ -88,6 +88,7 @@ export * from './planning/prefs.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
 export * from './items/subtasks.js';
+export * from './focus/row.js';
 export * from './reminders.js';
 export * from './reminders/commands.js';
 export * from './reminders/intent.js';
