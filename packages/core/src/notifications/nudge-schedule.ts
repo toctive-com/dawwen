@@ -169,6 +169,9 @@ function holdsOn(date: LocalDate, holds: NudgeHolds): Span[] {
   return spans;
 }
 
+/** The local days around an instant whose prayer holds can contain it. */
+const HOLD_DAYS = [-2, -1, 0, 1, 2] as const;
+
 /**
  * `instant`, or the end of the hold it falls in, and of the holds that this end falls in again (the Jumu'ah block holds
  * Dhuhr's quiet minutes). A hold is `[start, end)`: a run at its end is due.
@@ -180,8 +183,10 @@ export function outOfHolds(instant: Date, clock: NudgeClock): Date {
   // Each step moves to a later end; a day has at most six holds, so a few steps always settle.
   for (let step = 0; step < 16; step++) {
     const today = localDateOf(new Date(at), clock.zone);
-    // Isha's hold of the day before can reach past midnight.
-    const spans = [...holdsOn(addDays(today, -1), holds), ...holdsOn(today, holds)];
+    // The prayer times are those of the user's city, the days those of the user's zone, and the two can be a day
+    // apart (a zone west of the city has the city's next Fajr on its evening; Isha can reach past midnight). Two days
+    // each way cover any zone and any city.
+    const spans = HOLD_DAYS.flatMap((offset) => holdsOn(addDays(today, offset), holds));
     const inside = spans.filter(({ start, end }) => start <= at && at < end);
     if (inside.length === 0) return new Date(at);
     at = Math.max(...inside.map(({ end }) => end));

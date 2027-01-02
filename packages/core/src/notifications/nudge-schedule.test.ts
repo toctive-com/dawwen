@@ -363,3 +363,26 @@ describe('zones', () => {
     );
   });
 });
+
+describe('a zone far from the city of the prayer times', () => {
+  // Cairo's Fajr on Wednesday 6 January 2027 is 03:20 UTC: still the 5th in New York (22:20) and Honolulu (17:20).
+  const west = (zone: string) => nudgeClockOf({ timezone: zone, religious_features_enabled: true });
+
+  test.each(['America/New_York', 'Pacific/Honolulu'])(
+    '%s: a hold of the city’s next day holds the zone’s evening',
+    (zone) => {
+      expect(outOfHolds(at('2027-01-06T03:25:00Z'), west(zone))).toEqual(
+        at('2027-01-06T03:35:00Z'),
+      );
+      expect(
+        nextNudgeRunAt({ kind: 'interval', minutes: 5 }, at('2027-01-06T03:17:00Z'), west(zone)),
+      ).toEqual(at('2027-01-06T03:35:00Z'));
+    },
+  );
+
+  test('a zone east of the city: the city’s previous day holds the zone’s morning', () => {
+    // Cairo's Isha on 5 January is 16:32 UTC: already the 6th in Kiritimati (UTC+14, 06:32).
+    const east = nudgeClockOf({ timezone: 'Pacific/Kiritimati', religious_features_enabled: true });
+    expect(outOfHolds(at('2027-01-05T16:40:00Z'), east)).toEqual(at('2027-01-05T16:47:00Z'));
+  });
+});
