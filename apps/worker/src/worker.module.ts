@@ -15,6 +15,7 @@ import { type CostKeys, CostRollups } from './cost-rollups.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
 import { noDelivery, NudgeEvaluation, type NudgeSink } from './nudges/evaluate.js';
+import { NudgeMaterializer } from './nudges/materialize.js';
 import { TriggerRegistry } from './nudges/registry.js';
 import type { NudgeTrigger } from './nudges/trigger.js';
 import { PeopleInteractions } from './people-interactions.js';
@@ -111,6 +112,8 @@ export class WorkerModule {
           createConsoleMailer((text) => process.stdout.write(text)));
     const webOrigin = env.WEB_ORIGIN ?? 'http://localhost:8081';
     const clock = overrides.clock ?? (() => new Date());
+    // One registry for the tick, the evaluation and the materializer: they agree on the kinds that run.
+    const triggers = new TriggerRegistry(overrides.triggers);
     return {
       module: WorkerModule,
       imports: [BossModule.forRoot(env.DATABASE_URL, log, stopped)],
@@ -149,9 +152,14 @@ export class WorkerModule {
               app,
               log,
               clock,
-              new TriggerRegistry(overrides.triggers),
+              triggers,
               overrides.nudgeSink ?? noDelivery(log),
             ),
+        },
+        {
+          provide: NudgeMaterializer,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) => new NudgeMaterializer(boss, app, ops, log, clock, triggers),
         },
         {
           provide: SchedulerTick,

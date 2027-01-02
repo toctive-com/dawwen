@@ -2,23 +2,16 @@
 // The trigger interface of proactive nudges (E3 F3.7 Behavior 1). A trigger is deterministic code: it reads the
 // tenant's rows and proposes candidates; whether and when one reaches the owner is the policy's decision (F4.3
 // `decide()`, T3.7-03), and its text the composer's (T3.7-04). Triggers register in `registry.ts`, one per kind.
-import { NUDGE_KEY_PATTERN, type NudgeKind } from '@dawwen/core';
+import { NUDGE_KEY_PATTERN, type NudgeKind, type NudgeSchedule } from '@dawwen/core';
 import type { Transaction } from '@dawwen/db';
 import { z } from 'zod';
 
-/** `HH:MM`, 00:00–23:59. */
-const WALL_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-
 /**
- * When a trigger is evaluated for a user. `interval`: every `minutes`, on a grid from the epoch, so every user's runs
- * fall on the same minutes (60 → on the hour). `daily`: once a day at a wall-clock time in the user's zone. The user's
- * work days and prayer times come with T3.7-02, which materializes the runs.
+ * When a trigger is evaluated for a user (`core/notifications/nudge-schedule.ts`): every `minutes` on a grid from the
+ * epoch, or daily at a wall-clock time in the user's zone; on every day, the user's work days or fixed weekdays. The
+ * materializer (materialize.ts) and the tick turn it into UTC times with the user's zone, work days and prayer holds.
  */
-export const nudgeScheduleSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('interval'), minutes: z.int().min(1).max(1440) }),
-  z.object({ kind: z.literal('daily'), at: z.string().regex(WALL_TIME) }),
-]);
-export type NudgeSchedule = z.infer<typeof nudgeScheduleSchema>;
+export { type NudgeSchedule, nudgeScheduleSchema } from '@dawwen/core';
 
 /** The longest a per-subject cooldown may be: 30 days. */
 const MAX_COOLDOWN_H = 720;
