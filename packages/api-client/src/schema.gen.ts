@@ -756,7 +756,7 @@ export interface components {
              * @description Such as `extract.items` (03-ai §1.2)
              * @enum {string}
              */
-            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "facts.sensitivity" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
         };
         /** @description Replaces the tenant's layer for one task: a missing or null field takes the default again. With only `task_key`, it is "Reset to default". */
         AiTaskConfigChange: {
@@ -780,7 +780,7 @@ export interface components {
              * @description Such as `extract.items` (03-ai §1.2)
              * @enum {string}
              */
-            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "facts.sensitivity" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
         };
         AiTryRequest: {
             /** @description The model to try; it need not be evaluated */
@@ -790,7 +790,7 @@ export interface components {
              * @description Such as `extract.items` (03-ai §1.2)
              * @enum {string}
              */
-            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "facts.sensitivity" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
         };
         AiTryResult_Output: {
             /** @description The tenant's current main model, with the tenant's parameters */
@@ -800,7 +800,7 @@ export interface components {
              * @description Such as `extract.items` (03-ai §1.2)
              * @enum {string}
              */
-            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "facts.sensitivity" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
             /** @description The model to try, with the same parameters */
             tried: components["schemas"]["AiTryRun_Output"];
         };
@@ -1335,7 +1335,7 @@ export interface operations {
                 /** @description Comma list of capabilities that every model must have */
                 requires?: string;
                 /** @description Only the models this task can use, each with its last eval score for the task. Implies the capabilities of the task. */
-                task?: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+                task?: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "facts.sensitivity" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
             };
             header?: never;
             path?: never;
@@ -1366,7 +1366,7 @@ export interface operations {
         parameters: {
             query: {
                 /** @description Such as `extract.items` (03-ai §1.2) */
-                task: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+                task: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "facts.sensitivity" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
             };
             header?: never;
             path?: never;

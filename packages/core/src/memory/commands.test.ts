@@ -25,6 +25,8 @@ const session = {
 const OTHER_USER = '01900000-0000-7000-8000-000000000003';
 const FACT = (n: number) => `01900000-0000-7000-8000-0000000fac${n.toString(16).padStart(2, '0')}`;
 const now = new Date('2027-01-02T10:00:00.000Z');
+/** What `facts.sensitivity` answers for a harmless text. */
+const CLEAR = { status: 'answered', sensitivity: 'none', categories: [] } as const;
 
 function factsRepo(rows: Row[]): Repo {
   const find = (id: string) => rows.find((row) => row['id'] === id);
@@ -114,16 +116,72 @@ describe('the commands of facts about people (F3.6, D-052, D-090)', () => {
 
   test('edit changes an accepted fact; only accepted facts and real text are edited', async () => {
     const rows = [fact(1, { status: 'accepted' }), fact(2)];
-    await run(rows, editFact, { id: FACT(1), fact: '  بتفضّل الواتساب  ' });
+    await run(rows, editFact, {
+      id: FACT(1),
+      fact: '  بتفضّل الواتساب  ',
+      sensitivity_check: CLEAR,
+    });
     expect(rows[0]).toMatchObject({ fact: 'بتفضّل الواتساب', sensitivity: 'normal' });
-    expect(await refusal(run(rows, editFact, { id: FACT(2), fact: 'بيحب الشاي' }))).toEqual([
-      'E_STATUS_TRANSITION',
-      'status',
-    ]);
-    expect(await refusal(run(rows, editFact, { id: FACT(1), fact: '   ' }))).toEqual([
-      'E_INVALID_ARGS',
-      'fact',
-    ]);
+    expect(
+      await refusal(
+        run(rows, editFact, { id: FACT(2), fact: 'بيحب الشاي', sensitivity_check: CLEAR }),
+      ),
+    ).toEqual(['E_STATUS_TRANSITION', 'status']);
+    expect(
+      await refusal(run(rows, editFact, { id: FACT(1), fact: '   ', sensitivity_check: CLEAR })),
+    ).toEqual(['E_INVALID_ARGS', 'fact']);
+  });
+
+  test.each([
+    [
+      'the model flags a text the lexicon misses',
+      { status: 'answered', sensitivity: 'sensitive', categories: ['health'] },
+    ],
+    ['the model is unsure', { status: 'answered', sensitivity: 'unsure', categories: [] }],
+    [
+      'the model names a category with none',
+      { status: 'answered', sensitivity: 'none', categories: ['politics'] },
+    ],
+    ['the check timed out', { status: 'failed', reason: 'timeout' }],
+    ['the answer broke the schema', { status: 'failed', reason: 'bad_answer' }],
+    ['no check came with the command', undefined],
+  ] as const)(
+    '[F3.6-AC10] fail closed: an edit is auto-marked sensitive when %s',
+    async (_case, check) => {
+      const rows = [fact(1, { status: 'accepted' })];
+      const text = 'ركبته مش مساعداه ومستني يغيّر المفصل';
+      await run(rows, editFact, {
+        id: FACT(1),
+        fact: text,
+        ...(check === undefined ? {} : { sensitivity_check: check }),
+      });
+      expect(rows).toMatchObject([
+        { deleted_at: now.toISOString() },
+        { id: markedFactId(session.tenantId, FACT(1)), fact: text, sensitivity: 'sensitive' },
+      ]);
+    },
+  );
+
+  test('[F3.6-AC10] a lexicon hit stays sensitive when the model answers none', async () => {
+    const rows = [fact(1, { status: 'accepted' })];
+    await run(rows, editFact, { id: FACT(1), fact: 'عنده سكر', sensitivity_check: CLEAR });
+    expect(rows[1]).toMatchObject({ fact: 'عنده سكر', sensitivity: 'sensitive' });
+  });
+
+  test('a check that is not the schema of layer 2 is refused', async () => {
+    const rows = [fact(1, { status: 'accepted' })];
+    for (const wrong of [
+      { status: 'answered', sensitivity: 'fine', categories: [] },
+      { status: 'answered', sensitivity: 'none', categories: ['finance'] },
+      { status: 'failed', reason: 'bored' },
+      { status: 'answered', sensitivity: 'none', categories: [], extra: true },
+    ]) {
+      expect(
+        await refusal(
+          run(rows, editFact, { id: FACT(1), fact: 'بيحب الشاي', sensitivity_check: wrong }),
+        ),
+      ).toEqual(expect.arrayContaining(['E_INVALID_ARGS']));
+    }
   });
 
   test('[D-090] an edit into health, religion or politics auto-marks the fact sensitive, as the owner’s', async () => {

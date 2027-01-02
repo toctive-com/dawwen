@@ -125,7 +125,11 @@ describe('[F4.4-AC8] facts on the person page, decided by the owner (D-052)', ()
 
   test('edit and forget an accepted fact', async () => {
     const id = await addFact({ status: 'accepted', decided_at: new Date() });
-    await run(editFact, { id, fact: 'بيفضّل الواتساب' });
+    await run(editFact, {
+      id,
+      fact: 'بيفضّل الواتساب',
+      sensitivity_check: { status: 'answered', sensitivity: 'none', categories: [] },
+    });
     expect(await factOf(id)).toMatchObject({ fact: 'بيفضّل الواتساب' });
     await run(forgetFact, { id });
     expect((await factOf(id))?.deleted_at).toBeInstanceOf(Date);

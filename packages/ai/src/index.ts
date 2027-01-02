@@ -167,6 +167,7 @@ export {
   type FrancoSpan,
   francoSpanSchema,
 } from './schemas/cleanup.js';
+export { type FactSensitivity, factSensitivitySchema } from './schemas/fact-sensitivity.js';
 export {
   PROJECT_HANDLE,
   type RouteResult,

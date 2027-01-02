@@ -71,6 +71,7 @@ export interface Messages {
   "ai_models.purpose.extract_datetime": undefined;
   "ai_models.purpose.extract_image": undefined;
   "ai_models.purpose.extract_items": undefined;
+  "ai_models.purpose.facts_sensitivity": undefined;
   "ai_models.purpose.goal_breakdown": undefined;
   "ai_models.purpose.goal_match": undefined;
   "ai_models.purpose.intent_whatsapp": undefined;
@@ -112,6 +113,7 @@ export interface Messages {
   "ai_models.task.extract_datetime": undefined;
   "ai_models.task.extract_image": undefined;
   "ai_models.task.extract_items": undefined;
+  "ai_models.task.facts_sensitivity": undefined;
   "ai_models.task.goal_breakdown": undefined;
   "ai_models.task.goal_match": undefined;
   "ai_models.task.intent_whatsapp": undefined;
@@ -1334,6 +1336,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.purpose.extract_datetime": "قراءة تعبير تاريخ أو وقت القواعد الجاهزة ماقدرتش عليه.",
     "ai_models.purpose.extract_image": "قراءة لقطات الشاشة والفواتير والسبورات وصور المستندات.",
     "ai_models.purpose.extract_items": "تحويل التسجيل لمهام وملاحظات وتذكيرات بتفاصيلها.",
+    "ai_models.purpose.facts_sensitivity": "بيشوف المعلومة عن الشخص تخص صحته أو دينه أو سياسته ولا لأ.",
     "ai_models.purpose.goal_breakdown": "تقسيم الهدف لمراحل وعادات.",
     "ai_models.purpose.goal_match": "اقتراح الهدف اللي المهمة تبعه.",
     "ai_models.purpose.intent_whatsapp": "تحديد هل رسالة WhatsApp تسجيل ولا أمر ولا رد.",
@@ -1375,6 +1378,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.task.extract_datetime": "التواريخ والمواعيد",
     "ai_models.task.extract_image": "الصور",
     "ai_models.task.extract_items": "استخراج الحاجات",
+    "ai_models.task.facts_sensitivity": "فحص المعلومات الحساسة",
     "ai_models.task.goal_breakdown": "تقسيم الهدف",
     "ai_models.task.goal_match": "ربط بالهدف",
     "ai_models.task.intent_whatsapp": "رسايل WhatsApp",
@@ -2595,6 +2599,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.purpose.extract_datetime": "Reads a date or time phrase the built-in rules could not.",
     "ai_models.purpose.extract_image": "Reads screenshots, receipts, whiteboards and photos of documents.",
     "ai_models.purpose.extract_items": "Turns a note into tasks, notes and reminders with their details.",
+    "ai_models.purpose.facts_sensitivity": "Checks whether a fact about a person is about health, religion or politics.",
     "ai_models.purpose.goal_breakdown": "Breaks a goal into milestones and habits.",
     "ai_models.purpose.goal_match": "Suggests the goal a task belongs to.",
     "ai_models.purpose.intent_whatsapp": "Decides whether a WhatsApp message is a capture, a command or a reply.",
@@ -2636,6 +2641,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.task.extract_datetime": "Dates and times",
     "ai_models.task.extract_image": "Images",
     "ai_models.task.extract_items": "Extract items",
+    "ai_models.task.facts_sensitivity": "Sensitive fact check",
     "ai_models.task.goal_breakdown": "Goal breakdown",
     "ai_models.task.goal_match": "Goal match",
     "ai_models.task.intent_whatsapp": "WhatsApp messages",

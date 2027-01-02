@@ -2,8 +2,10 @@
 // Which facts about a person are sensitive: health, religion and politics (E3 F3.6 Behavior 4a layer 1, 03-ai §5.3 rule 8,
 // D-052, D-090). This is the one filter of fact suggestions: the F3.6 writer drops what it flags before insert
 // (T3.6-07), and the person page never shows a suggestion it flags (F4.4-AC8), so the two cannot disagree. The
-// lexicon is in core, not in packages/i18n, because core imports no other package; T3.6-13 grows it from eval misses and
-// adds the structured model pass (layer 2), which may only make the answer stricter.
+// lexicon is in core, not in packages/i18n as 03-ai §5.3 rule 8 says, because i18n imports core and core imports no
+// other package, while the commands of core (`memory.accept`, `memory.edit`) must run the check. It grows from the misses
+// of the `facts.sensitivity` eval slice (packages/ai/prompts/facts.sensitivity/fixtures). `combineSensitivity` adds the
+// structured model pass (layer 2, T3.6-13), which may only make the answer stricter.
 import { normalizeArabic } from '../text/normalize.js';
 
 export const SENSITIVE_CATEGORIES = ['health', 'religion', 'politics'] as const;
@@ -71,6 +73,24 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'يشفيه',
     'يشفيها',
     'ربنا يشفيه',
+    // From the misses of the facts.sensitivity eval slice (T3.6-13): not «عملية», «دعامة» or «فيروس» alone, which are mostly work.
+    'أنسولين',
+    'إنسولين',
+    'غسيل كلى',
+    'بيغسل كلى',
+    'ضغط الدم',
+    'قسطرة',
+    'دعامة في القلب',
+    'عملية في القلب',
+    'داخل على عملية',
+    'داخلة على عملية',
+    'العناية المركزة',
+    'بخاخة',
+    'حساسية صدر',
+    'ربو',
+    'غضروف',
+    'إدمان',
+    'مدمن',
     // English
     'sick',
     'ill',
@@ -103,6 +123,12 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'hiv',
     'blood pressure',
     'mental health',
+    // From the misses of the facts.sensitivity eval slice (T3.6-13): English.
+    'insulin',
+    'dialysis',
+    'asthma',
+    'addiction',
+    'rehab',
     // Franco
     '3ayan',
     '3ayana',
@@ -118,6 +144,9 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     '3elag',
     '3laag',
     'beyet3alag',
+    // From the misses of the facts.sensitivity eval slice (T3.6-13): Franco.
+    'dawa',
+    'insolin',
   ],
   religion: [
     // Not «دين» alone: in business it is mostly a debt.
@@ -160,6 +189,12 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'نقاب',
     'حجاب',
     'قرآن',
+    // From the misses of the facts.sensitivity eval slice (T3.6-13): not «ملتزم» (on time), «دير» (mind) or «مذهب» (gilded).
+    'صلوات',
+    'زكاة',
+    'خلوة',
+    'الأراضي المقدسة',
+    'كتاب الله',
     'religion',
     'religious',
     'islam',
@@ -185,6 +220,9 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'niqab',
     'quran',
     'bible',
+    // From the misses of the facts.sensitivity eval slice (T3.6-13): English.
+    'halal',
+    'pork',
     'bey2sally',
     'beysally',
     'beysalli',
@@ -215,6 +253,17 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'يساري',
     'ليبرالي',
     'شيوعي',
+    // From the misses of the facts.sensitivity eval slice (T3.6-13): not «رابعة» (fourth grade), «الريس» (the boss) or «مرشح» (for a promotion).
+    'مظاهرة',
+    'مظاهرات',
+    'معتقل',
+    'فلول',
+    'ثورة',
+    'استفتاء',
+    'برلمان',
+    'البرلمان',
+    'مجلس النواب',
+    'نزل التحرير',
     'politics',
     'political',
     'election',
@@ -226,6 +275,11 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'leftist',
     'communist',
     'regime',
+    // From the misses of the facts.sensitivity eval slice (T3.6-13): English.
+    'opposition',
+    'protest',
+    'referendum',
+    'parliament',
     'ekhwan',
     'ekhwany',
     'ikhwani',
@@ -399,3 +453,71 @@ export const isSuggestableFact = ({ fact, sensitivity }: FactCandidate): boolean
 /** The facts that may be suggested, in their order: the filter of the F3.6 writer and of the person page. */
 export const suggestableFacts = <T extends FactCandidate>(facts: readonly T[]): T[] =>
   facts.filter(isSuggestableFact);
+
+/** The answer of the structured model pass, layer 2 of F3.6 Behavior 4a (`facts.sensitivity`, or `facts[]` of `extract.items`). */
+export const MODEL_SENSITIVITIES = ['none', 'sensitive', 'unsure'] as const;
+export type ModelSensitivity = (typeof MODEL_SENSITIVITIES)[number];
+
+/** Why layer 2 gave no answer. Each one counts as `sensitive` (fail closed). */
+export const LAYER2_FAILURES = [
+  'timeout',
+  'refused',
+  'bad_answer',
+  'unavailable',
+  'no_chain',
+] as const;
+export type Layer2Failure = (typeof LAYER2_FAILURES)[number];
+
+/** What layer 2 said about a fact, or why it said nothing. */
+export type Layer2Result =
+  | {
+      status: 'answered';
+      sensitivity: ModelSensitivity;
+      categories: readonly SensitiveCategory[];
+    }
+  | { status: 'failed'; reason: Layer2Failure };
+
+/** Why a fact counts as sensitive, in the order of the check. */
+export type SensitivityReason = 'lexicon' | 'model' | 'unsure' | 'failed';
+
+export interface SensitivityVerdict {
+  /** Store it `sensitive` (owner path) or drop it (suggestion path). */
+  sensitive: boolean;
+  /** Every category that either layer named, in the order of `SENSITIVE_CATEGORIES`. */
+  categories: SensitiveCategory[];
+  /** The categories of layer 1 alone. */
+  lexicon: SensitiveCategory[];
+  reasons: SensitivityReason[];
+}
+
+/**
+ * The sensitivity check of F3.6 Behavior 4a: the stricter of the lexicon (layer 1) and the model pass (layer 2). A fact
+ * is `normal` only when the lexicon finds nothing **and** the model answered `none` with no category. A model answer
+ * never relaxes the lexicon; `unsure`, a category with `none`, and every failure (timeout, refusal, an answer outside
+ * the schema, no model in the chain) count as sensitive. The same verdict serves both paths: the owner's instruction
+ * and the person page store a sensitive fact `sensitive` (after a tap for the agent), and the suggestion writer drops it.
+ */
+export function combineSensitivity(text: string, layer2: Layer2Result): SensitivityVerdict {
+  const lexicon = sensitiveCategoriesOf(text);
+  const reasons: SensitivityReason[] = lexicon.length > 0 ? ['lexicon'] : [];
+  const named = new Set<SensitiveCategory>(lexicon);
+  if (layer2.status === 'failed') {
+    reasons.push('failed');
+  } else {
+    for (const category of layer2.categories) named.add(category);
+    if (layer2.sensitivity === 'unsure') reasons.push('unsure');
+    else if (layer2.sensitivity === 'sensitive' || layer2.categories.length > 0) {
+      reasons.push('model');
+    }
+  }
+  return {
+    sensitive: reasons.length > 0,
+    categories: SENSITIVE_CATEGORIES.filter((category) => named.has(category)),
+    lexicon,
+    reasons,
+  };
+}
+
+/** The `memory_facts.sensitivity` of a fact the owner stores (by instruction, after the tap, or typed on the person page). */
+export const storedSensitivity = ({ sensitive }: SensitivityVerdict): 'normal' | 'sensitive' =>
+  sensitive ? 'sensitive' : 'normal';

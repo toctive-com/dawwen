@@ -144,6 +144,16 @@ export const TASKS = {
     chain: chain(HAIKU, [LUNA, FLASH_LITE], 'pause'),
     params: { reasoning: 'medium' },
   }),
+  // F3.6 Behavior 4a layer 2: one fact, a tiny answer, while the owner waits for the agent or the person page. The
+  // runner has its own short timeout, and every failure counts as sensitive, so `greedy` at the budget cap means the
+  // lexicon alone and a tap for every fact (fail closed).
+  'facts.sensitivity': task({
+    latency: 'L0',
+    requires: ['structured'],
+    limits: [1500, 100, 0.002],
+    chain: chain(HAIKU, [LUNA, FLASH_LITE], 'greedy'),
+    untrustedInput: true,
+  }),
   'search.rewrite': task({
     latency: 'L0',
     requires: ['structured'],

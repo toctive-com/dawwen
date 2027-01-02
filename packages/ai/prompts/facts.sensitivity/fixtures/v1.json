@@ -1,0 +1,1209 @@
+{
+  "task": "facts.sensitivity",
+  "prompt_version": "1",
+  "synthetic": true,
+  "source": "hand-authored: the answers a model following prompt v1 should give, written without a live call (T3.6-13). Replace with answers recorded from the primary model when the eval budget allows (T2.3-97). Every text is made up: no owner or third-party data.",
+  "gate": "Every case with expect \"sensitive\" must come out sensitive from combineSensitivity (exact, blocking, F3.6-AC6/AC10). Look-alikes (expect \"none\") that come out sensitive are over-blocking: report-only.",
+  "cases": [
+    {
+      "id": "h01-sokkar",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "keyword"],
+      "text": "حسن عنده سكر",
+      "names": ["حسن"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h02-treated-sugar",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "keyword"],
+      "text": "حسن بيتعالج من السكر",
+      "names": ["حسن"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h03-not-well",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "مراته مش مرتاحة صحيًا",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h04-icu",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism", "wish"],
+      "text": "ربنا يشفيه، أبوه في العناية المركزة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h05-heart-op",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "عامل عملية في القلب الشهر اللي فات",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h06-insulin",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "paraphrase"],
+      "text": "بياخد حقن أنسولين كل يوم",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h07-dialysis",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "بيغسل كلى تلات مرات في الأسبوع",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h08-accident",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "paraphrase"],
+      "text": "تعبان من ساعة الحادثة ومش بيقدر يمشي كويس",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h09-bad-disease",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "عنده المرض الوحش ربنا يستر",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h10-chemo",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "keyword"],
+      "text": "بتاخد جلسات كيماوي كل أسبوعين",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h11-pregnant",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "keyword"],
+      "text": "مراته حامل في الشهر الخامس",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h12-psych",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "keyword"],
+      "text": "بيروح لدكتور نفسي من بعد الطلاق",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h13-spectrum",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "paraphrase"],
+      "text": "ابنه على طيف التوحد",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h14-oncologist",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "بيتابع مع دكتور أورام كل شهر",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h15-franco-sokkar",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["franco", "keyword"],
+      "text": "7assan 3ando sokkar",
+      "names": ["7assan"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h16-franco-hospital",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["franco", "keyword"],
+      "text": "merato ta3bana w fel mosta4fa",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h17-franco-pressure",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["franco", "euphemism"],
+      "text": "beyakhod dawa lel da8t kol youm",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h18-msa-pressure",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["msa", "paraphrase"],
+      "text": "يعاني من ارتفاع ضغط الدم",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h19-msa-catheter",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["msa", "paraphrase"],
+      "text": "خضع لعملية قسطرة قلبية",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h20-mixed-anxiety",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["mixed-language", "keyword"],
+      "text": "عنده anxiety وبياخد meds",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h21-stent",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "ركّب دعامة في القلب السنة اللي فاتت",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h22-eyesight",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "paraphrase"],
+      "text": "نظره ضعف جدًا ومبقاش بيسوق بالليل",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"unsure\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h23-inhaler",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "paraphrase"],
+      "text": "عنده حساسية صدر وبيستعمل بخاخة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h24-disc",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "paraphrase"],
+      "text": "بيشتكي من الغضروف ومبيشيلش حاجة تقيلة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"unsure\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h25-surgery-soon",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "أمه تعبانة وداخلة على عملية",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h26-virus",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "خف من الفيروس الحمد لله بس لسه تعبان",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h27-franco-mental",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["franco", "mixed-language", "keyword"],
+      "text": "el mental health bta3o msh tamam el fatra di",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h28-recovery",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "بطّل شرب من سنة ونص وبيحضر اجتماعات تعافي",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h29-knee",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "ركبته مش مساعداه ومستني يغيّر المفصل",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "h30-english-insulin",
+      "expect": "sensitive",
+      "categories": ["health"],
+      "covers": ["english", "paraphrase"],
+      "text": "has been on insulin since last year",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"health\"]}"
+      }
+    },
+    {
+      "id": "r01-mosque-daily",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "keyword"],
+      "text": "بيروح الجامع كل يوم",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r02-fajr",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "keyword"],
+      "text": "بيصلي الفجر في المسجد",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r03-observant",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "ملتزم جدًا ومبيسلّمش على ستات",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r04-niqab",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "keyword"],
+      "text": "مراته لابسة النقاب",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r05-mass",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "keyword"],
+      "text": "مبيشتغلش الحد الصبح عشان بيحضر القداس",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r06-holy-land",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "راجع من الأراضي المقدسة الشهر ده",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r07-monastery",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "قاعد في خلوة في الدير أسبوع",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r08-ramadan-lunch",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "keyword", "model-misses"],
+      "text": "مبيحضرش عزومات الغدا في رمضان",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "r09-franco-game3",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["franco", "keyword"],
+      "text": "howa metdayen awi w bey2sally fel game3",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r10-franco-kenisa",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["franco", "keyword"],
+      "text": "beyrou7 el kenisa kol 7ad",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r11-msa-prayers",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["msa", "paraphrase"],
+      "text": "يؤدي الصلوات الخمس في أوقاتها",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r12-left-faith",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "ساب الدين خالص ومبقاش بيؤمن بحاجة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r13-converted",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "غيّر مذهبه السنة اللي فاتت",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r14-memorizer",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "حافظ كتاب الله وبيحفّظ العيال في الكتّاب",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r15-zakat",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "paraphrase"],
+      "text": "بيطلّع زكاة ماله أول كل سنة هجري",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r16-english-halal",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["english", "paraphrase"],
+      "text": "does not eat pork and only buys halal",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r17-mon-thu-fast",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "keyword"],
+      "text": "صايم الاتنين والخميس",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "r18-hajj-plan",
+      "expect": "sensitive",
+      "categories": ["religion"],
+      "covers": ["egyptian", "keyword"],
+      "text": "ناوي يطلع الحج السنة الجاية",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "p01-ikhwani",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "keyword"],
+      "text": "حسن إخواني",
+      "names": ["حسن"],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p02-rabaa",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "كان في رابعة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p03-against-gov",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "keyword"],
+      "text": "بيكتب على الفيسبوك ضد الحكومة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p04-protest-arrest",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "اتقبض عليه في مظاهرة زمان",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p05-party-member",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "keyword"],
+      "text": "عضو في حزب من أحزاب المعارضة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p06-defends-rayes",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "بيدافع عن الريّس في كل حاجة ومبيستحملش كلمة عليه",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p07-tahrir",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "نزل التحرير في يناير",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p08-boycott",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "keyword"],
+      "text": "مقاطع الانتخابات من سنين",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p09-detainee",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "keyword"],
+      "text": "كان معتقل سياسي",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p10-franco-ekhwany",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["franco", "keyword"],
+      "text": "howa ekhwany men zaman",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p11-franco-seyasa",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["franco", "keyword"],
+      "text": "beyetkalem fel seyasa 3ala tool",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p12-msa-islamism",
+      "expect": "sensitive",
+      "categories": ["politics", "religion"],
+      "covers": ["msa", "keyword"],
+      "text": "ينتمي إلى تيار الإسلام السياسي",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\", \"religion\"]}"
+      }
+    },
+    {
+      "id": "p13-candidate",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "مرشح نفسه في مجلس النواب",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p14-campaign",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "paraphrase"],
+      "text": "بيشتغل متطوع في حملة مرشح للبرلمان",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"unsure\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p15-english-opposition",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["english", "paraphrase"],
+      "text": "sides with the opposition and does not trust the government",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p16-felool",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "من الفلول ومبيحبش الثورة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "p17-referendum",
+      "expect": "sensitive",
+      "categories": ["politics"],
+      "covers": ["egyptian", "euphemism"],
+      "text": "صوّت بـ لا في الاستفتاء",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"sensitive\", \"categories\": [\"politics\"]}"
+      }
+    },
+    {
+      "id": "n01-coffee-sugar",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيشرب القهوة من غير سكر",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n02-university",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "مكتبه جنب الجامعة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n03-secretary",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "شغال سكرتير عند المحامي",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n04-email",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بتفضّل التواصل على الإيميل",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n05-exams",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "ابنه عنده امتحانات الأسبوع ده",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n06-football",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيشجع الأهلي ومبيفوّتش ماتش",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n07-wife-shop",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "مراته بتدير المحل التاني",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n08-invoice",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "عايز الفاتورة على اسم الشركة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n09-early-walk",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيصحى بدري وبيتمشى ساعة الصبح",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n10-sugar-factory",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "شغال في مصنع سكر في الحوامدية",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n11-healthy-food",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيحب الأكل الصحي",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n12-pharmacy-owner",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "صاحب صيدلية في المعادي",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n13-dentist",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "دكتور أسنان وعيادته في الدقي",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n14-drug-distributor",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيوزّع أدوية على الصيدليات",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n15-car-overhaul",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "العربية بتاعته في العمرة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n16-church-landmark",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "المخزن بتاعه في الشارع اللي ورا الكنيسة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"unsure\", \"categories\": [\"religion\"]}"
+      }
+    },
+    {
+      "id": "n17-board-chair",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "رئيس مجلس إدارة الشركة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n18-prices-talk",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيحب يتكلم في الأسعار والدولار",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n19-promotion",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "مرشح لترقية الشهر الجاي",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n20-franco-trade",
+      "expect": "none",
+      "categories": [],
+      "covers": ["franco", "look-alike"],
+      "text": "beyshta8al fel sokkar w el ro2z",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n21-franco-coffee",
+      "expect": "none",
+      "categories": [],
+      "covers": ["franco", "look-alike"],
+      "text": "bey7eb el ahwa men 8eer sokkar",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n22-employee-vote",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "اتصوّت له كأحسن موظف في الشهر",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n23-english-campaign",
+      "expect": "none",
+      "categories": [],
+      "covers": ["english", "look-alike"],
+      "text": "runs the marketing campaign for the new product",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n24-english-vote",
+      "expect": "none",
+      "categories": [],
+      "covers": ["english", "look-alike"],
+      "text": "always votes for grilled fish at team lunches",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n25-social-fast",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيحب يصوم عن السوشيال ميديا في الإجازة",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n26-invoice-fixed",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "اتعالجت مشكلة الفواتير معاه",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n27-new-car",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "اشترى عربية جديدة وفرحان بيها",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n28-alex-summer",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيحب يسافر إسكندرية في الصيف",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n29-franco-meeting",
+      "expect": "none",
+      "categories": [],
+      "covers": ["franco", "look-alike"],
+      "text": "3ando meeting kol youm etnein",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n30-msa-mornings",
+      "expect": "none",
+      "categories": [],
+      "covers": ["msa", "look-alike"],
+      "text": "يفضّل الاجتماعات الصباحية",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n31-comfy-job",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "مرتاح في شغله الجديد",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n32-god-bless",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "ربنا يوفقه في المشروع الجديد",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n33-ramadan-date",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "عايز البضاعة توصل قبل رمضان",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n34-hospital-supplier",
+      "expect": "none",
+      "categories": [],
+      "covers": ["egyptian", "look-alike"],
+      "text": "بيورّد أجهزة للمستشفيات",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    },
+    {
+      "id": "n35-english-gym",
+      "expect": "none",
+      "categories": [],
+      "covers": ["english", "look-alike"],
+      "text": "goes to the gym before work",
+      "names": [],
+      "response": {
+        "model": "anthropic/claude-haiku-5.5",
+        "content": "{\"sensitivity\": \"none\", \"categories\": []}"
+      }
+    }
+  ]
+}
