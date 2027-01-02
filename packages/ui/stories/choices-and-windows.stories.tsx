@@ -112,9 +112,33 @@ export function WhichBusiness() {
         isDisabled={chosen !== null}
         onChoose={setChosen}
         choices={[
-          { id: 'nour', name: 'كافيه النور', color: 'orange', icon: 'coffee', archived: false },
-          { id: 'zamalek', name: 'Zamalek Café', color: 'teal', icon: 'store', archived: false },
-          { id: 'old', name: 'كافيه المعادي', color: 'slate', icon: 'coffee', archived: true },
+          {
+            workspace_id: 'nour',
+            name: 'كافيه النور',
+            name_alt: null,
+            kind: 'business',
+            color: 'orange',
+            icon: 'coffee',
+            archived: false,
+          },
+          {
+            workspace_id: 'zamalek',
+            name: 'Zamalek Café',
+            name_alt: null,
+            kind: 'business',
+            color: 'teal',
+            icon: 'store',
+            archived: false,
+          },
+          {
+            workspace_id: 'old',
+            name: 'كافيه المعادي',
+            name_alt: null,
+            kind: 'business',
+            color: 'slate',
+            icon: 'coffee',
+            archived: true,
+          },
         ]}
       />
       {chosen !== null && <Text>{`${texts.chosen}: ${chosen}`}</Text>}

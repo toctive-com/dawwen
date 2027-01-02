@@ -1,15 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { type WorkspaceChoice, WorkspaceChoices } from '../src/index.js';
+import type { WorkspaceSwitchUi } from '@dawwen/core';
+import { choiceLookOf, type WorkspaceChoice, WorkspaceChoices } from '../src/index.js';
 import { show } from './show.js';
 
 afterEach(cleanup);
 
 const CHOICES: readonly WorkspaceChoice[] = [
-  { id: 'nour', name: 'كافيه النور', color: 'orange', icon: 'coffee', archived: false },
-  { id: 'zamalek', name: 'كافيه الزمالك', color: 'teal', icon: 'store', archived: false },
-  { id: 'old', name: 'كافيه المعادي', color: 'slate', icon: 'coffee', archived: true },
+  {
+    workspace_id: 'nour',
+    name: 'كافيه النور',
+    name_alt: null,
+    kind: 'business',
+    color: 'orange',
+    icon: 'coffee',
+    archived: false,
+  },
+  {
+    workspace_id: 'zamalek',
+    name: 'كافيه الزمالك',
+    name_alt: null,
+    kind: 'business',
+    color: 'teal',
+    icon: 'store',
+    archived: false,
+  },
+  {
+    workspace_id: 'old',
+    name: 'كافيه المعادي',
+    name_alt: null,
+    kind: 'business',
+    color: 'slate',
+    icon: 'coffee',
+    archived: true,
+  },
 ];
 
 const choices = (patch: Partial<Parameters<typeof WorkspaceChoices>[0]> = {}) => (
@@ -49,4 +74,45 @@ test('[T4.1-09] once answered, or offline, the chips stay shown and do nothing',
   expect(chip.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(chip);
   expect(onChoose).not.toHaveBeenCalled();
+});
+
+test('[T4.1-09] the chips of a tool result: its ui payload shows as it is, with a default look', () => {
+  // The shape of `workspaceSwitchUiSchema` of core, which parses it where the result arrives.
+  const payload: WorkspaceSwitchUi = {
+    kind: 'choices',
+    choices: [
+      {
+        workspace_id: '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b',
+        name: 'شخصي',
+        name_alt: 'Personal',
+        kind: 'personal',
+        color: null,
+        icon: null,
+        archived: false,
+      },
+      {
+        workspace_id: '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c',
+        name: 'الورشة',
+        name_alt: null,
+        kind: 'business',
+        color: null,
+        icon: null,
+        archived: false,
+      },
+    ],
+  };
+  if (payload.kind !== 'choices') throw new Error('choices expected');
+  const onChoose = vi.fn();
+  show(choices({ choices: payload.choices, onChoose }));
+  fireEvent.click(screen.getByRole('button', { name: 'الورشة' }));
+  expect(onChoose).toHaveBeenCalledExactlyOnceWith('0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c');
+  expect(choiceLookOf(payload.choices[0] ?? CHOICES[0]!)).toEqual({ color: 'slate', icon: 'user' });
+  expect(choiceLookOf({ kind: 'business', color: null, icon: null })).toEqual({
+    color: 'slate',
+    icon: 'briefcase',
+  });
+  expect(choiceLookOf({ kind: 'business', color: 'teal', icon: 'store' })).toEqual({
+    color: 'teal',
+    icon: 'store',
+  });
 });

@@ -2,7 +2,7 @@
 // The chips of the agent's question "which business?" (E4 F4.1 Behavior 5, T4.1-09): when a spoken name fits several
 // businesses as well, `workspaces.switch` returns them as choices and the chat shows them here. A tap answers the
 // question. An archived business says so, so the owner knows that choosing it is the offer to bring it back.
-import type { WorkspaceColor, WorkspaceIcon } from '@dawwen/core';
+import type { WorkspaceChip, WorkspaceColor, WorkspaceIcon } from '@dawwen/core';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '../icons/icon.js';
 import { useTheme } from '../theme.js';
@@ -10,19 +10,28 @@ import { RADII, SPACING } from '../tokens.js';
 import { textOn, WORKSPACE_COLORS } from '../workspace-colors.js';
 import { Text } from './text.js';
 
-export interface WorkspaceChoice {
-  id: string;
-  name: string;
+/** One business of the question: a chip of `workspaceSwitchUiSchema` (`@dawwen/core`), as the tool result gives it. */
+export type WorkspaceChoice = WorkspaceChip;
+
+/** A business with no colour or icon of its own, or one this version does not know, still gets a valid look. */
+export const choiceLookOf = ({
+  kind,
+  color,
+  icon,
+}: Pick<WorkspaceChip, 'kind' | 'color' | 'icon'>): {
   color: WorkspaceColor;
   icon: WorkspaceIcon;
-  archived: boolean;
-}
+} => ({
+  color: color ?? 'slate',
+  icon: icon ?? (kind === 'personal' ? 'user' : 'briefcase'),
+});
 
 export interface WorkspaceChoicesProps {
   /** The question, which screen readers say as the name of the group: "أنهي واحدة؟". */
   label: string;
   choices: readonly WorkspaceChoice[];
-  onChoose: (id: string) => void;
+  /** With the `workspace_id` of the chip. */
+  onChoose: (workspaceId: string) => void;
   /** Next to an archived business: "مؤرشف" / "Archived". */
   archivedLabel: string;
   /** After an answer, or offline: shown, not pressable. */
@@ -43,19 +52,20 @@ export function WorkspaceChoices({
   return (
     <View role="group" aria-label={label} testID={testID} style={styles.row}>
       {choices.map((choice) => {
-        const fill = WORKSPACE_COLORS[theme][choice.color];
+        const look = choiceLookOf(choice);
+        const fill = WORKSPACE_COLORS[theme][look.color];
         const name = choice.archived ? `${choice.name} · ${archivedLabel}` : choice.name;
         return (
           <Pressable
-            key={choice.id}
+            key={choice.workspace_id}
             role="button"
             aria-label={name}
             aria-disabled={isDisabled}
             disabled={isDisabled}
             onPress={() => {
-              onChoose(choice.id);
+              onChoose(choice.workspace_id);
             }}
-            testID={testID && `${testID}-${choice.id}`}
+            testID={testID && `${testID}-${choice.workspace_id}`}
             style={({ pressed }) => [
               styles.chip,
               { backgroundColor: colors.surface, borderColor: colors.control },
@@ -70,7 +80,7 @@ export function WorkspaceChoices({
               importantForAccessibility="no-hide-descendants"
               style={[styles.badge, { backgroundColor: fill }]}
             >
-              <Icon name={choice.icon} size={14} color={textOn(fill)} />
+              <Icon name={look.icon} size={14} color={textOn(fill)} />
             </View>
             <Text variant="label" isContent style={styles.name}>
               {choice.name}
