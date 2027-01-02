@@ -145,6 +145,54 @@ describe('[F5.2] briefs reach the devices of their user for 30 days (02-architec
   });
 });
 
+describe('[F4.6] external calendars reach the devices of their user (02-architecture §2.13, T4.6-02)', () => {
+  const byName = (name: string) => tables.find((table) => table.name === name);
+
+  test('the calendars, without the cursor and the push channel, which stay on the server', () => {
+    expect(byName('calendars')).toMatchObject({ windowed: false, bucket: 'user', live: false });
+    const [sent] = received('calendars', {
+      name: 'Work',
+      color: 'teal',
+      sync_token: 'cursor',
+      external_id: 'primary',
+      push_channel_id: 'channel',
+      push_token_hash: new Uint8Array([1]),
+      push_expires_at: '2027-01-09T00:00:00.000Z',
+    });
+    expect(sent?.data).toMatchObject({ name: 'Work', color: 'teal' });
+    for (const column of [
+      'sync_token',
+      'external_id',
+      'push_channel_id',
+      'push_token_hash',
+      'push_expires_at',
+    ]) {
+      expect(sent?.data, column).not.toHaveProperty(column);
+    }
+  });
+
+  test('the events of −60 … +60 days, which the sweep turns on and off by start_at', () => {
+    expect(byName('calendar_events')).toMatchObject({ windowed: true, bucket: 'user' });
+    expect(TABLES.calendar_events.sync.window).toEqual({ column: 'start_at', days: 60, ahead: 60 });
+    const event = { start_at: '2027-03-01T09:00:00.000Z', organizer_is_self: 0n };
+    expect(received('calendar_events', event)).toHaveLength(1);
+    expect(received('calendar_events', { ...event, in_window: 0n })).toEqual([]);
+  });
+
+  test("the events, calendars and links never reach another user's devices of the tenant", () => {
+    const others = bucketsOf({ sub: 'sara', tenant_id: 'tenant-a' });
+    for (const name of ['calendars', 'calendar_events', 'calendar_links']) {
+      const [sent] = received(name);
+      expect(others, name).not.toContain(sent?.bucket);
+    }
+  });
+
+  test('the accounts, which name the credentials, never leave the server', () => {
+    expect(byName('calendar_accounts')).toBeUndefined();
+    expect(received('calendar_accounts')).toEqual([]);
+  });
+});
+
 describe('[F3.6] memory_facts reach devices as a projection (02-architecture §2.13)', () => {
   const sent = (change: SqliteRow) =>
     received('memory_facts', { id: 'f', subject_type: 'person', fact: 'x', ...change });
