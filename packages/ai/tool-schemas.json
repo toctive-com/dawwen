@@ -1,5 +1,43 @@
 [
   {
+    "name": "items.set_status",
+    "wire_name": "items__set_status",
+    "description": "Set the status of tasks and follow-ups: inbox (unfiled), todo, in_progress, waiting, done, cancelled or someday. A status the item cannot go to is refused. e.g. «خلّي تاسك المورد شغال فيها»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "item_ids": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^I\\d{1,6}$",
+            "description": "item handle from an earlier result, like I12"
+          },
+          "description": "(length at most 50)"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "inbox",
+            "todo",
+            "in_progress",
+            "waiting",
+            "done",
+            "cancelled",
+            "someday"
+          ]
+        }
+      },
+      "required": [
+        "item_ids",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 0
+  },
+  {
     "name": "people.create",
     "wire_name": "people__create",
     "description": "Add a new person. Search first: the owner always confirms with one tap, choosing to add them or to merge them into one of the similar people shown. e.g. «ضيف كريم بتاع الألوميتال، مورد في المصنع»",
@@ -252,5 +290,372 @@
       "additionalProperties": false
     },
     "unions": 4
+  },
+  {
+    "name": "projects.create",
+    "wire_name": "projects__create",
+    "description": "Start a project in a business. It goes to the end of the list of that business. e.g. «اعمل مشروع افتتاح فرع التجمع في المطعم»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^W\\d{1,6}$",
+              "description": "workspace handle from an earlier result, like W12"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The business, or null for this conversation's business"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name as the owner said it (length at least 1, length at most 60)"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at most 2000)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is about, or null"
+        },
+        "target_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The day it should be done by, as YYYY-MM-DD, or null"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "name",
+        "description",
+        "target_date"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 3
+  },
+  {
+    "name": "projects.list",
+    "wire_name": "projects__list",
+    "description": "List projects with their handles, business, status, group and how many items are open and done. e.g. «إيه المشاريع اللي شغالين عليها في المطعم؟»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^W\\d{1,6}$",
+              "description": "workspace handle from an earlier result, like W12"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only the projects of this business, or null for every business"
+        },
+        "statuses": {
+          "anyOf": [
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "paused",
+                  "done",
+                  "archived"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "active, paused, done or archived; null for active and paused"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "statuses"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 2
+  },
+  {
+    "name": "projects.move",
+    "wire_name": "projects__move",
+    "description": "Move a project, with all its items, to another business. Its group stays behind, and its items lose the tags of the old business. The owner confirms it first. e.g. «انقل مشروع التوريدات للمصنع»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^J\\d{1,6}$",
+          "description": "project handle from an earlier result, like J12"
+        },
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^W\\d{1,6}$",
+          "description": "The business it goes to"
+        }
+      },
+      "required": [
+        "project_id",
+        "workspace_id"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 0
+  },
+  {
+    "name": "projects.update",
+    "wire_name": "projects__update",
+    "description": "Edit a project: rename it, change its description or target day, or change its status (pause, resume, finish, archive, reopen). Null keeps a field; an empty string clears the description or the day. Archiving asks the owner first. e.g. «أرشف مشروع الحملة القديمة»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^J\\d{1,6}$",
+          "description": "project handle from an earlier result, like J12"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at least 1, length at most 60)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new name, or null to keep it"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at most 2000)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new description, \"\" to clear it, or null to keep it"
+        },
+        "target_date": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new target day as YYYY-MM-DD, \"\" to clear it, or null to keep it"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "done",
+                "archived"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "active, paused, done or archived; null keeps it"
+        }
+      },
+      "required": [
+        "project_id",
+        "name",
+        "description",
+        "target_date",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 5
+  },
+  {
+    "name": "tags.apply",
+    "wire_name": "tags__apply",
+    "description": "Tag items. The tag is found by name in each item's business or across all of them, and made in the item's business when there is none. e.g. «حط وسم ضرايب على التاسكات دي»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "item_ids": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^I\\d{1,6}$",
+            "description": "item handle from an earlier result, like I12"
+          },
+          "description": "(length at most 50)"
+        },
+        "tag": {
+          "type": "string",
+          "description": "The tag name as the owner said it, without # (length at least 1, length at most 60)"
+        }
+      },
+      "required": [
+        "item_ids",
+        "tag"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 0
+  },
+  {
+    "name": "tags.remove",
+    "wire_name": "tags__remove",
+    "description": "Take a tag off items. The tag stays for other items. e.g. «شيل وسم موردين من التاسك ده»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "item_ids": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^I\\d{1,6}$",
+            "description": "item handle from an earlier result, like I12"
+          },
+          "description": "(length at most 50)"
+        },
+        "tag": {
+          "type": "string",
+          "description": "The tag name as the owner said it, without # (length at least 1, length at most 60)"
+        }
+      },
+      "required": [
+        "item_ids",
+        "tag"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 0
+  },
+  {
+    "name": "workspaces.list",
+    "wire_name": "workspaces__list",
+    "description": "List the owner's businesses in their order, with their handles, other names and which one is active. Archived ones only when asked. e.g. «عندي كام شركة؟»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "include_archived": {
+          "type": "boolean",
+          "description": "True to list archived businesses too"
+        }
+      },
+      "required": [
+        "include_archived"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 0
+  },
+  {
+    "name": "workspaces.switch",
+    "wire_name": "workspaces__switch",
+    "description": "Show one business, or all of them, on the owner’s device. Give the name as said, or the handle of a business the owner chose, or portfolio. Changes no data. When names are close it returns choices to ask about; when the business is archived it returns an offer to unarchive it. e.g. «حوّلني على المطعم», «وريني كل الشركات»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "(length at least 1, length at most 60)"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The business as the owner said it, or null"
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^W\\d{1,6}$",
+              "description": "workspace handle from an earlier result, like W12"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The business the owner chose from a list, or null"
+        },
+        "portfolio": {
+          "type": "boolean",
+          "description": "True for all businesses; then name and workspace_id are null"
+        }
+      },
+      "required": [
+        "name",
+        "workspace_id",
+        "portfolio"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 2
+  },
+  {
+    "name": "workspaces.unarchive",
+    "wire_name": "workspaces__unarchive",
+    "description": "Bring back an archived business, with its items, once the owner agreed to the offer of workspaces.switch. e.g. «أيوه رجّع المطعم»",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^W\\d{1,6}$",
+          "description": "workspace handle from an earlier result, like W12"
+        }
+      },
+      "required": [
+        "workspace_id"
+      ],
+      "additionalProperties": false
+    },
+    "unions": 0
   }
 ]

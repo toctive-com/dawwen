@@ -91,12 +91,7 @@ const t = (locale: 'ar' | 'en'): PreviewContext => ({
   t: (key, values) => `${key}${values ? JSON.stringify(values) : ''}`,
 });
 
-const call: CallContext = {
-  workspaceId: null,
-  session: { tenantId: testId(1), userId: testId(2) },
-  now: NOW,
-  newId: () => testId(500),
-};
+const call: CallContext = { ...contextOf({}), newId: () => testId(500) };
 
 describe('[T4.4-09] the people tools in the catalog', () => {
   test('are registered with the risk of the canonical table, over the commands of the screens', () => {
@@ -202,7 +197,7 @@ describe('[T4.4-09] arguments', () => {
     expect(input?.safeParse(args).success).toBe(false);
   });
 
-  test('people.create runs one people.create with a new id; a business without a role gets none', () => {
+  test('people.create runs one people.create with a new id; a business without a role gets none', async () => {
     // Handles are resolved to ids before args run.
     const input = {
       ...valid['people.create'],
@@ -211,7 +206,7 @@ describe('[T4.4-09] arguments', () => {
         { workspace_id: shop, role_title: 'محاسب' },
       ],
     };
-    const args = createPersonTool.args(input, call);
+    const args = await createPersonTool.args(input, call);
     expect(createPerson.args.safeParse(args[0]).success).toBe(true);
     expect(args).toEqual([
       {
@@ -225,8 +220,8 @@ describe('[T4.4-09] arguments', () => {
     ]);
   });
 
-  test('people.update patches only the fields given; "" clears the other spelling and the notes', () => {
-    const args = updatePersonTool.args(
+  test('people.update patches only the fields given; "" clears the other spelling and the notes', async () => {
+    const args = await updatePersonTool.args(
       {
         person_id: testId(1),
         display_name: 'حسن علي',
@@ -242,8 +237,8 @@ describe('[T4.4-09] arguments', () => {
     expect(updatePerson.args.safeParse(args[0]).success).toBe(true);
   });
 
-  test('people.merge merges the people into the one that stays', () => {
-    const args = mergePeopleTool.args({ into_id: testId(1), person_ids: [testId(2)] }, call);
+  test('people.merge merges the people into the one that stays', async () => {
+    const args = await mergePeopleTool.args({ into_id: testId(1), person_ids: [testId(2)] }, call);
     expect(args).toEqual([{ into: testId(1), ids: [testId(2)] }]);
     expect(mergePeople.args.safeParse(args[0]).success).toBe(true);
   });
@@ -370,7 +365,7 @@ describe('[T4.4-09] people.get', () => {
 
 describe('[T4.4-09] people.create: the D-050 card', () => {
   const card = (display_name: string, name_alt: string | null = null) =>
-    createPersonTool.confirm?.card(contextOf(directory), {
+    createPersonTool.card?.(contextOf(directory), {
       display_name,
       name_alt,
       relationship: 'other',

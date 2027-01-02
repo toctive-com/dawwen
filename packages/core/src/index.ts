@@ -144,6 +144,18 @@ export {
   type TierWorkspace,
 } from './agent/predict-tier.js';
 export { AGENT_RISKS, type AgentRisk, BULK_THRESHOLD, maxAgentRisk } from './agent/risk.js';
+export {
+  type ClientAction,
+  clientActionSchema,
+  type ClientActionType,
+} from './agent/client-action.js';
+export {
+  WORKSPACE_CHOICES_MAX,
+  type WorkspaceChip,
+  workspaceChipSchema,
+  type WorkspaceSwitchUi,
+  workspaceSwitchUiSchema,
+} from './agent/workspace-switch-ui.js';
 export { normalizeArabic } from './text/normalize.js';
 export { numbersIn, toWesternDigits } from './text/digits.js';
 export { prepassArabic } from './text/prepass.js';

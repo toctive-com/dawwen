@@ -31,7 +31,7 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
 ## The server half
 
 `defineTool(schema, { command, args, project })` for a write, `defineTool(schema, { query, project })` for a read
-(`packages/agent-tools/src/people.ts` has both kinds).
+(`packages/agent-tools/src/people.ts` has both kinds; `projects.ts` and `tags.ts` use `also`).
 
 - **Args and queries get ids.** The executor resolves every `handleOf` argument through the conversation's `HandleMap`
   (`TurnContext.handles`) before `args` or `query` runs; a handle the conversation never gave is refused as
@@ -40,10 +40,29 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
 - **Projections name entities with `entityRef(kind, id)`.** The executor shows the model each as its handle (`P3`),
   issued on first sight, so a result holds no UUID. Leave out what never goes to a model: phones, emails and WhatsApp
   ids (03-ai §7.4) are at most `has_phone`.
+- **Args may read, and may run more than one command.** `args(input, context)` may be async and read rows with
+  `context.get` / `context.find` before the commands run (the tag of a name, the end of a list); the commands still
+  lock and check what they need. It returns the calls of the call's one action group, in order: arguments of `command`,
+  or `callOf(other, args)` for a command listed in `also` (`projects.update` sets the status with `project.setStatus`
+  after the fields; `tags.apply` runs `tags.create` first for a tag that is not there). The registry checks every
+  command of `also` like `command`. A `CommandError` thrown by `args` is the model's refusal, like a command's.
+- **The card.** `card(context, input)` is what the confirmation card shows besides the preview when a call is held,
+  read after the dry run: the similar people of a new person (D-050), the items a project takes to another business
+  (`projects.move`, F4.2-AC3). Ids stay ids there: the card is the owner's, not the model's.
 - **Always asking.** A write that the owner confirms whatever its arguments (`people.create`, D-050) sets
-  `confirm: { escalation, card }`: the call is held with that escalation, and the held outcome carries `card(context,
-  input)`, read after the dry run, for the confirmation card (ids stay ids there: the card is the owner's, not the
-  model's). An approved call runs like any other.
+  `confirm: { escalation }`: the call is held with that escalation. An approved call runs like any other.
+- **Client directives.** A read that changes only what the device shows sets `clientAction(result, input)`: the
+  executed outcome carries it as `clientAction`, with real ids, and the model reads the same directive in the
+  projection, with handles. The envelope is `clientActionSchema` of `@dawwen/core` (`set_scope` today; `open_view`
+  joins with `views.open`). On the device, `applyClientAction(directive, handlers)` of `@dawwen/api-client` applies it
+  (`set_scope` → `useActiveScope().setScope`) and ignores a type from a newer server. `workspaces.switch` is the example
+  (`packages/agent-tools/src/workspaces.ts`).
+- **What the screens show.** `ui(result, input)` is the outcome's `ui`: what a chat shows besides the text, with real
+  ids, such as the choices of `workspaces.switch` (`workspaceSwitchUiSchema` of `@dawwen/core`) that
+  `WorkspaceChoices` of `@dawwen/ui` renders as chips.
+- **A deleted conversation workspace.** Every call is refused as `not_found` when the conversation's workspace is
+  gone, except a read with `runsWithoutWorkspace: true` (`workspaces.list`, `workspaces.switch`), which runs in the
+  portfolio so the owner can leave it.
 
 ## The export
 

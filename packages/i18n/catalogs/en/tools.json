@@ -1,7 +1,19 @@
 {
+  "items.set_status": "{count, plural, one {Set an item to “{status}”} other {Set # items to “{status}”}}",
   "people.create": "Add “{name}” to people",
   "people.get": "Read a person’s details",
   "people.merge": "{count, plural, one {Merge a person into another} other {Merge # people into one}}",
   "people.search": "Search people for “{query}”",
-  "people.update": "{count, plural, one {Edit a field of a person} other {Edit # fields of a person}}"
+  "people.update": "{count, plural, one {Edit a field of a person} other {Edit # fields of a person}}",
+  "projects.create": "Start the project “{name}”",
+  "projects.list": "List projects",
+  "projects.move": "Move a project and its items to another business",
+  "projects.set_status": "Set a project to “{status}”",
+  "projects.update": "{count, plural, one {Edit a field of a project} other {Edit # fields of a project}}",
+  "projects.update_and_set_status": "{count, plural, one {Edit a field of a project and set it to “{status}”} other {Edit # fields of a project and set it to “{status}”}}",
+  "tags.apply": "{count, plural, one {Tag an item “{tag}”} other {Tag # items “{tag}”}}",
+  "tags.remove": "{count, plural, one {Take the tag “{tag}” off an item} other {Take the tag “{tag}” off # items}}",
+  "workspaces.list": "List the businesses",
+  "workspaces.switch": "{target, select, portfolio {Show all businesses} named {Switch to “{name}”} other {Switch to the chosen business}}",
+  "workspaces.unarchive": "Bring back an archived business"
 }
