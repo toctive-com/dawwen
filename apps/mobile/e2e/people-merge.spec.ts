@@ -97,8 +97,10 @@ test('[F4.4-AC3] merge two people: side by side, counts, confirm, one undo, merg
       .poll(() => peopleOnServer(email), { timeout: 15_000 })
       // «Hassan», the other spelling only «حسن المخزن» had, was taken by default: the patch reached the server.
       .toEqual([`${HASSAN} Hassan 3 yes`, `${KARIM} - 0 no`]);
-    // The server moved the nicknames; sync brings them to the page.
-    await expect(page.getByTestId('person-aliases')).toContainText('7assan', { timeout: 30_000 });
+    // The server moved the names of the other; sync brings them to the page.
+    await expect(page.getByTestId('person-aliases')).toContainText(HASSAN_STORE, {
+      timeout: 30_000,
+    });
     await page.goto('/people');
     await expect(page.getByTestId('people-list').getByRole('listitem')).toHaveCount(2);
   });
