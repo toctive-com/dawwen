@@ -502,6 +502,12 @@ export interface Messages {
   "nudges.deadline_risk.cta": undefined;
   "nudges.deadline_risk.title": undefined;
   "nudges.deadline_risk.title_overdue": undefined;
+  "nudges.postponement.body": { "title": string };
+  "nudges.postponement.body_carried": { "times": string; "title": string };
+  "nudges.postponement.cta": undefined;
+  "nudges.postponement.times": { "count": number };
+  "nudges.postponement.title": { "times": string };
+  "nudges.postponement.title_carried": undefined;
   "nudges.review_inbox.body": { "count": number };
   "nudges.review_inbox.cta": undefined;
   "nudges.review_inbox.title": { "count": number };
@@ -1721,6 +1727,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "nudges.deadline_risk.cta": "فتح المهمة",
     "nudges.deadline_risk.title": "آخر موعد قرّب",
     "nudges.deadline_risk.title_overdue": "آخر موعد فات",
+    "nudges.postponement.body": "«{title}». {gender, select, m {تحب تبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} f {تحبي تبدئي بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} other {نبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟}}",
+    "nudges.postponement.body_carried": "«{title}» اتأجلت {times}. {gender, select, m {تحب تبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} f {تحبي تبدئي بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟} other {نبدأ بخطوة صغيرة دلوقتي، ولا نقسّمها، ولا نسيبها لبعدين؟}}",
+    "nudges.postponement.cta": "الاختيارات",
+    "nudges.postponement.times": "{count, plural, zero {ولا مرة} one {مرة واحدة} two {مرتين} few {# مرات} many {# مرة} other {# مرة}}",
+    "nudges.postponement.title": "الحاجة دي اتأجلت {times}",
+    "nudges.postponement.title_carried": "الحاجة دي بتترحّل من يوم ليوم",
     "nudges.review_inbox.body": "{count, plural, zero {كل حاجة في مكانها.} one {دوّن مش متأكد من ملاحظة واحدة. نظرة سريعة وتتحط في مكانها.} two {دوّن مش متأكد من ملاحظتين. نظرة سريعة ويتحطوا في مكانهم.} few {دوّن مش متأكد من # ملاحظات. نظرة سريعة ويتحطوا في مكانهم.} many {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.} other {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.}}",
     "nudges.review_inbox.cta": "فتح المراجعة",
     "nudges.review_inbox.title": "{count, plural, zero {مفيش حاجات للمراجعة} one {حاجة واحدة للمراجعة} two {حاجتين للمراجعة} few {# حاجات للمراجعة} many {# حاجة للمراجعة} other {# حاجة للمراجعة}}",
@@ -2938,6 +2950,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "nudges.deadline_risk.cta": "Open task",
     "nudges.deadline_risk.title": "Deadline coming up",
     "nudges.deadline_risk.title_overdue": "Deadline passed",
+    "nudges.postponement.body": "“{title}”. Start with a small step now, split it, or leave it for later?",
+    "nudges.postponement.body_carried": "“{title}” moved {times}. Start with a small step now, split it, or leave it for later?",
+    "nudges.postponement.cta": "See options",
+    "nudges.postponement.times": "{count, plural, one {once} other {# times}}",
+    "nudges.postponement.title": "Postponed {times}",
+    "nudges.postponement.title_carried": "This one keeps moving day to day",
     "nudges.review_inbox.body": "{count, plural, one {Dawwen isn’t sure about one note. A quick look puts it in place.} other {Dawwen isn’t sure about # notes. A quick look puts them in place.}}",
     "nudges.review_inbox.cta": "Open review",
     "nudges.review_inbox.title": "{count, plural, one {# item to review} other {# items to review}}",
