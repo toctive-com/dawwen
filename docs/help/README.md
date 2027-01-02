@@ -12,6 +12,7 @@ ships.
 
 | Page | Arabic | English | Feature |
 | --- | --- | --- | --- |
+| Businesses and switching | [الشركات والتحويل بينها](ar/businesses-and-switching.md) | [Businesses and switching](en/businesses-and-switching.md) | F4.1 |
 | Choosing models | [اختيار الموديلات](ar/choosing-models.md) | [Choosing models](en/choosing-models.md) | F0.9 |
 | Saying dates and times | [إزاي تقول المواعيد](ar/dates-and-times.md) | [Saying dates and times](en/dates-and-times.md) | F2.4 |
 | Spoken replies | [الرد بالصوت](ar/spoken-replies.md) | [Spoken replies](en/spoken-replies.md) | F3.3 |
