@@ -67,6 +67,52 @@ const MINUTE_UNITS = fold([
   'minute',
   'min',
 ]);
+/**
+ * Units after a number that make it a count, not an hour: «بعد العيد بـ 3 أيام الصبح» is three days, and the
+ * «الصبح» after it is the time of that day, not 03:00. «كمان 3 ساعات» is a duration (R04).
+ */
+const COUNT_UNITS = fold([
+  'يوم',
+  'أيام',
+  'ايام',
+  'اسبوع',
+  'أسبوع',
+  'اسابيع',
+  'أسابيع',
+  'شهر',
+  'شهور',
+  'أشهر',
+  'سنة',
+  'سنين',
+  'سنوات',
+  'ساعة',
+  'ساعات',
+  'yom',
+  'youm',
+  'ayam',
+  'ayyam',
+  'esbo3',
+  'osbo3',
+  'asabee3',
+  'shahr',
+  'shohor',
+  'sana',
+  'sneen',
+  'sa3a',
+  'sa3at',
+  'day',
+  'days',
+  'week',
+  'weeks',
+  'month',
+  'months',
+  'year',
+  'years',
+  'hour',
+  'hours',
+  'hr',
+  'hrs',
+]);
 /** «5 o'clock», «5 بالظبط»: words after a time that say it is one. */
 const EXACTLY = fold(["o'clock", 'oclock', 'بالظبط', 'بالضبط', 'sharp']);
 
@@ -278,7 +324,7 @@ export function parseSpokenTime(raw: string): SpokenTime | null {
     const hour = word === undefined ? null : readHour(word);
     if (!hour) continue;
     let end = start + 1;
-    if (MINUTE_UNITS.has(tokens[end] ?? '')) continue;
+    if (MINUTE_UNITS.has(tokens[end] ?? '') || COUNT_UNITS.has(tokens[end] ?? '')) continue;
     let offset = english?.offset ?? hour.minute ?? 0;
     let spokenMinutes = false;
     const minutes = english || hour.minute !== null ? null : readOffset(tokens, end);

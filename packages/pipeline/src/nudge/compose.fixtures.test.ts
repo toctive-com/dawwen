@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Replays the hand-written answers of `nudge.compose` v1 (packages/ai/prompts/nudge.compose/fixtures) through the real
+// Replays the hand-written answers of `nudge.compose` (packages/ai/prompts/nudge.compose/fixtures) through the real
 // client, with no network: the prompt renders, the answer passes the schema, the validators keep or reject it, and what
 // is sent is bidi-isolated.
 import { readFileSync } from 'node:fs';
@@ -68,18 +68,20 @@ function replay(content: string, model: string) {
   return { client, bodies };
 }
 
-describe('nudge.compose v1 recorded fixtures', () => {
+describe(`nudge.compose v${NUDGE_PROMPT_VERSION} recorded fixtures`, () => {
   test('are for this task and prompt version, and say they are synthetic', () => {
     expect(recording).toMatchObject({ task: 'nudge.compose', prompt_version: task.promptVersion });
     expect(recording.synthetic).toBe(true);
     expect(new Set(recording.cases.map(({ id }) => id)).size).toBe(recording.cases.length);
   });
 
-  test('cover both kinds, both languages, gender, bidi, external text, injection, grounding and length', () => {
+  test('cover every kind, both languages, gender, bidi, external text, injection, grounding and length', () => {
     const covered = new Set(recording.cases.flatMap(({ covers }) => covers));
     for (const kind of [
       'deadline_risk',
       'review_inbox',
+      'postponement',
+      'carried',
       'egyptian',
       'english',
       'gendered',

@@ -5,5 +5,11 @@
   "deadline_risk.cta": "Open task",
   "review_inbox.title": "{count, plural, one {# item to review} other {# items to review}}",
   "review_inbox.body": "{count, plural, one {Dawwen isn’t sure about one note. A quick look puts it in place.} other {Dawwen isn’t sure about # notes. A quick look puts them in place.}}",
-  "review_inbox.cta": "Open review"
+  "review_inbox.cta": "Open review",
+  "postponement.times": "{count, plural, one {once} other {# times}}",
+  "postponement.title": "Postponed {times}",
+  "postponement.title_carried": "This one keeps moving day to day",
+  "postponement.body": "“{title}”. Start with a small step now, split it, or leave it for later?",
+  "postponement.body_carried": "“{title}” moved {times}. Start with a small step now, split it, or leave it for later?",
+  "postponement.cta": "See options"
 }
