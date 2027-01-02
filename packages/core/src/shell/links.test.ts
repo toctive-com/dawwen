@@ -70,6 +70,12 @@ test.each([
     `dawwen://people/${PERSON.toUpperCase()}`,
     { id: 'person', params: { personId: PERSON }, query: {} },
   ],
+  // The brief notification and car mode (F5.2 Behavior 5, 8): a day or `today`, and playing without a tap.
+  [
+    'dawwen://brief/today?autoplay=1',
+    { id: 'brief', params: { date: 'today' }, query: { autoplay: '1' } },
+  ],
+  ['dawwen://brief/2027-01-03', { id: 'brief', params: { date: '2027-01-03' }, query: {} }],
   ['/today/', { id: 'today', params: {}, query: {} }],
   ['/today#top', { id: 'today', params: {}, query: {} }],
 ])('%s opens its destination', (link, expected) => {
@@ -149,6 +155,7 @@ test('the app links cover the sign-in link and every destination, a parameter as
     '/settings',
     '/settings/*',
     '/i/*',
+    '/brief/*',
   ]);
 });
 

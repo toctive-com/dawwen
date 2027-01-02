@@ -25,6 +25,8 @@ export default {
     '<rootDir>/parity/',
   ],
   moduleNameMapper: {
+    // A bundled sound is a number of Metro's asset registry; the transform of jest-expo for it is replaced above.
+    '\\.mp3$': '<rootDir>/test/asset.ts',
     // PowerSync ships ES modules only, which Jest cannot require.
     '^@dawwen/sync/(client|react)$': '<rootDir>/test/sync-client.ts',
     '^@powersync/react-native$': '<rootDir>/test/native-sqlite.ts',

@@ -3,6 +3,8 @@
   "add_workspace": "إضافة شغل",
   "all_people": "كل الناس",
   "back": "رجوع",
+  "brief": "ملخص الصبح",
+  "brief_missing": "مفيش ملخص لليوم ده.",
   "frame_failed": "التطبيق ماتحمّلش. اتأكد من النت وجرّب تاني.",
   "frame_retry": "جرّب تاني",
   "group_plan": "تخطيط",

@@ -147,6 +147,7 @@ development build shows them on a phone.
 | `Waveform` | The live level, from 0 to 1 (`levelOfDecibels()` turns a meter in dBFS into one). Time goes from left to right in both languages, so it does not turn around. Screen readers hear only its `label` |
 | `RecordingTimer` | `1:05` in the reader's digits, from left to right in both languages. It never speaks by itself. From 25 minutes it is a warning, with an icon; the words of the warning are the screen's |
 | `CaptureStatusBadge` | The state of a capture on its way: `local`, `uploading`, `processing`, `filed`, `needs_review`, `failed`. Each has its own icon; the words come from the screen, such as "بيترفع 40%" |
+| `BriefPlayer` | From `@dawwen/ui/brief`: only the brief screen loads it. It shows the morning brief (F5.2) and reports presses; the screen plays the audio (`expo-audio`) and decides where it goes with `briefTimeline` of `@dawwen/core`. Each part is a button named by its title and time, followed by its text; the sentence being read is lit and its part is `aria-current`. The transcript takes `transcriptDirection`, the language of the brief, not of the interface. Like the time of a recording, the bar, the times and the buttons of sound stay from left to right in both languages. Without audio (`hasAudio`) only the transcript, a `notice` and «رد» show |
 
 Everything that can be pressed is at least 48 high. The components know no language: pass texts from `t()`.
 

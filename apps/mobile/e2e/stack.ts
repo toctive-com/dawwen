@@ -571,3 +571,55 @@ export async function notesOnServer(email: string): Promise<NoteOnServer[]> {
   );
   return jsonRows<NoteOnServer>(rows);
 }
+
+/** A made-up script of three timed parts, as `brief.morning.script` and the TTS step would write it (F5.2). */
+const BRIEF_SCRIPTS = {
+  ar: [
+    ['greeting', 'صباح الخير يا سامي. النهارده الحد.', 0],
+    ['top3', 'أهم حاجة تكلّم المورد.', 8000],
+    ['question', 'تحب نبدأ بإيه؟', 16000],
+  ],
+  en: [
+    ['greeting', 'Good morning, Sami. Today is Sunday.', 0],
+    ['top3', 'First, call the supplier.', 8000],
+    ['question', 'Where do you want to start?', 16000],
+  ],
+} as const;
+
+/**
+ * A brief of the owner of `email` for `date` (a `YYYY-MM-DD` within the 30 days that sync), as the worker writes it
+ * (02 §2.7): `ready` with its audio in object storage, or `text_only` without.
+ */
+export async function addBrief(
+  email: string,
+  { date, locale, status }: { date: string; locale: 'ar' | 'en'; status: 'ready' | 'text_only' },
+): Promise<void> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Not a day');
+  const sections = BRIEF_SCRIPTS[locale].map(([kind, text, start_ms]) => ({
+    kind,
+    text,
+    refs: [],
+    start_ms,
+  }));
+  const script = JSON.stringify({ sections });
+  const isReady = status === 'ready';
+  const result = await psql(
+    'INSERT INTO briefs (id, tenant_id, user_id, date, locale, script, script_hash, voice, audio_object_key, ' +
+      'duration_ms, status) ' +
+      `SELECT gen_random_uuid(), u.tenant_id, u.id, '${date}', '${locale}', '${script}'::jsonb, 'sha256:e2e', ` +
+      (isReady
+        ? `'fixture-voice', 't/' || u.tenant_id || '/tts/e2e.mp3', 24000, 'ready' `
+        : "NULL, NULL, NULL, 'text_only' ") +
+      `FROM users u WHERE u.email = ${addressOfTests(email)}`,
+  );
+  if (result !== 'INSERT 0 1') throw new Error(`No brief for ${email}: ${result}`);
+}
+
+/** `played|listened_ms` of the owner's brief of `date`: `played` is `t` once `brief.markPlayed` reached the server. */
+export async function briefOnServer(email: string, date: string): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Not a day');
+  return psql(
+    `SELECT (played_at IS NOT NULL) || '|' || listened_ms FROM briefs ` +
+      `WHERE ${rowOfOwner(email)} AND date = '${date}'`,
+  );
+}

@@ -104,6 +104,7 @@ export * from './memory/sensitivity.js';
 export * from './people/merge.js';
 export * from './briefs/commands.js';
 export * from './briefs/row.js';
+export * from './briefs/timeline.js';
 export * from './notifications/commands.js';
 export * from './notifications/inbox.js';
 export * from './notifications/nudges.js';
