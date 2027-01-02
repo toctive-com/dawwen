@@ -39,12 +39,16 @@ import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Mic from 'lucide-react-native/icons/mic';
 import Minus from 'lucide-react-native/icons/minus';
 import Moon from 'lucide-react-native/icons/moon';
+import Pause from 'lucide-react-native/icons/pause';
 import Pencil from 'lucide-react-native/icons/pencil';
 import Phone from 'lucide-react-native/icons/phone';
+import Play from 'lucide-react-native/icons/play';
 import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import Settings from 'lucide-react-native/icons/settings';
 import Shield from 'lucide-react-native/icons/shield';
+import SkipBack from 'lucide-react-native/icons/skip-back';
+import SkipForward from 'lucide-react-native/icons/skip-forward';
 import Smartphone from 'lucide-react-native/icons/smartphone';
 import Square from 'lucide-react-native/icons/square';
 import Sun from 'lucide-react-native/icons/sun';
@@ -98,12 +102,16 @@ export const INTERFACE_ICONS = {
   mic: Mic,
   minus: Minus,
   moon: Moon,
+  pause: Pause,
   pencil: Pencil,
   phone: Phone,
+  play: Play,
   plus: Plus,
   search: Search,
   settings: Settings,
   shield: Shield,
+  'skip-back': SkipBack,
+  'skip-forward': SkipForward,
   smartphone: Smartphone,
   square: Square,
   sun: Sun,

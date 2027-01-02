@@ -21,6 +21,11 @@
       "types": "./dist/capture.d.ts",
       "default": "./dist/capture.js"
     },
+    "./brief": {
+      "@dawwen/source": "./src/brief.ts",
+      "types": "./dist/brief.d.ts",
+      "default": "./dist/brief.js"
+    },
     "./radio-list": {
       "@dawwen/source": "./src/components/radio-list.tsx",
       "types": "./dist/components/radio-list.d.ts",
