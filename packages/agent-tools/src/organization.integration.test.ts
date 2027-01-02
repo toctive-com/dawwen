@@ -24,11 +24,11 @@ import {
   executeToolCall,
   type ExecutorDependencies,
   type HandleMap,
-  memoryHandleMap,
   modelResultOf,
   type ToolCallOutcome,
   type TurnContext,
 } from './executor/index.js';
+import { memoryHandleMap } from './testing.js';
 import { TOOLS } from './registry.js';
 import type { PreviewLocale } from './schema/index.js';
 

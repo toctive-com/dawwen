@@ -20,8 +20,6 @@ export {
   type EntityRef,
   entityRef,
   type HandleMap,
-  type MemoryHandleMap,
-  memoryHandleMap,
   resolveHandles,
   withHandles,
 } from './handles.js';

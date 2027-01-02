@@ -66,7 +66,6 @@ describe('[F3.2] client and server entries', () => {
       'entityRef',
       'executeToolCall',
       'idempotencyKeyOf',
-      'memoryHandleMap',
       'modelResultOf',
       'resolveHandles',
       'toolCallIdOf',

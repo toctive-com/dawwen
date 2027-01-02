@@ -266,6 +266,8 @@ describe('[F3.2-AC9] the rejection table: nothing runs, and the trace says why',
     ['a raw UUID', testId(999), 'malformed_id'],
     ['a title', 'سمير النجار', 'malformed_id'],
     ['a handle of the wrong kind', 'W1', 'malformed_id'],
+    ['a number from zero', 'P0', 'malformed_id'],
+    ['a leading zero', 'P01', 'malformed_id'],
     ['a handle never issued', 'P99', 'hallucinated_ref'],
     ['a handle of another conversation', 'P1', 'hallucinated_ref'],
   ] as const)('%s', async (_case, handle, rejection) => {

@@ -25,6 +25,8 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
   written as `e.g. «…»`. No Arabic outside the quotes, no UUID.
 - **Entity arguments are handles** (Behavior 3a): an argument named `id`, `ids`, `…_id` or `…_ids` uses
   `handleOf(kind)` (`I12`, `W3`…), never `z.string()` or `z.uuid()`. The executor resolves handles to ids.
+  Put a handle only in objects, arrays, `nullable()` and `optional()`: the executor does not look inside unions,
+  records, tuples, defaults or pipes, and registry.test.ts fails on a tool that hides one there.
 - **Strict schema.** Every field is required: use `nullable()`, a `none` enum value or `""` instead of `optional()`. No
   records, tuples or recursion ([03-ai](plan/03-ai.md) §5.3).
 
@@ -36,7 +38,8 @@ Add it to `TOOL_SCHEMAS`, and the tool to `TOOLS`, in the same change.
 - **Args and queries get ids.** The executor resolves every `handleOf` argument through the conversation's handle map
   before `args` or `query` runs, in the call's transaction. The map is `agent_handles` of the call's conversation
   (`agentHandleMap`, 02 §2.9): numbers count per conversation and kind and are never reused, so a handle resolves in
-  any later turn, on any replica. Tests may pass `TurnContext.handles = memoryHandleMap()` instead. Nothing runs when an
+  any later turn, on any replica. Tests may pass `TurnContext.handles = memoryHandleMap()` (from
+  `@dawwen/agent-tools/testing`, never the main entry) instead. Nothing runs when an
   entity argument is refused, always with a hint and the argument's path:
 
   | The model passed | Error | Counted as |

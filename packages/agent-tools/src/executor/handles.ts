@@ -2,15 +2,14 @@
 // Handles, not UUIDs (E3 F3.2 Behavior 3a, T3.2-20): the executor turns the handles of a call's arguments into ids before
 // the tool runs, and the entity refs of its projection into handles before the model reads it. The map of a
 // conversation is `agent_handles` (`agentHandleMap`), so a handle resolves after a pause, on any replica and for the
-// whole history window; `memoryHandleMap` stands in for it in unit tests.
+// whole history window. Tests may hold one in memory (`memoryHandleMap` of `@dawwen/agent-tools/testing`).
 //
 // Rejections are of two kinds, counted apart on the F0.8 dashboard: `malformed_id` (a raw UUID, a title, another
 // format, a handle of another kind: the tool's schema refuses it) and `hallucinated_ref` (a well-formed handle of the
 // right kind that this conversation never issued). Nothing runs after either.
 import {
-  HANDLE,
+  CANONICAL_HANDLE,
   HANDLE_KINDS,
-  handleAt,
   type HandleEntity,
   type HandleKind,
   type HandleRejection,
@@ -50,57 +49,6 @@ export const agentHandleMap = (scope: HandleScope): HandleMap => ({
   lookup: (tx, handles) => lookupHandles(tx, scope.conversationId, handles),
   issueAll: (tx, entities, options) => issueHandles(tx, scope, entities, options),
 });
-
-/** A map held in memory, for tests: one conversation of one process. One handle at a time is enough there. */
-export interface MemoryHandleMap extends HandleMap {
-  /** The id of a handle issued for an entity of this kind, or undefined. */
-  resolve: (kind: HandleKind, handle: string) => Promise<string | undefined>;
-  /** The handle of an entity, issued now if it has none. */
-  issue: (kind: HandleKind, id: string, options?: { tainted: boolean }) => Promise<string>;
-}
-
-export function memoryHandleMap(): MemoryHandleMap {
-  const byHandle = new Map<string, IssuedHandle>();
-  const byEntity = new Map<string, string>();
-  const counts = new Map<HandleKind, number>();
-  const issueOne = (kind: HandleKind, id: string, tainted: boolean): string => {
-    const key = entityKeyOf({ kind, id });
-    let handle = byEntity.get(key);
-    if (handle === undefined) {
-      const next = (counts.get(kind) ?? 0) + 1;
-      counts.set(kind, next);
-      handle = handleAt(kind, next);
-      byEntity.set(key, handle);
-      byHandle.set(handle, { kind, id, tainted });
-    }
-    return handle;
-  };
-  return {
-    lookup: (_tx, handles) =>
-      Promise.resolve(
-        new Map(
-          handles.flatMap((handle) => {
-            const issued = byHandle.get(handle);
-            return issued ? [[handle, issued] as const] : [];
-          }),
-        ),
-      ),
-    issueAll: (_tx, entities, { tainted }) =>
-      Promise.resolve(
-        new Map(
-          entities.map((entity) => [
-            entityKeyOf(entity),
-            issueOne(entity.kind, entity.id, tainted),
-          ]),
-        ),
-      ),
-    resolve: (kind, handle) => {
-      const issued = byHandle.get(handle);
-      return Promise.resolve(issued?.kind === kind ? (issued.id ?? undefined) : undefined);
-    },
-    issue: (kind, id, options) => Promise.resolve(issueOne(kind, id, options?.tainted ?? false)),
-  };
-}
 
 /**
  * How a projection names an entity (Behavior 6): `entityRef('person', id)`. The executor shows the model its handle
@@ -204,6 +152,51 @@ function typeAt(type: z.ZodType, path: readonly PropertyKey[]): z.ZodType | unde
     return field ? typeAt(field, rest) : undefined;
   }
   return undefined;
+}
+
+/** The containers the handle walkers descend into; every other wrapper of a handle would hide it from them. */
+const WALKED = new Set(['object', 'array', 'nullable', 'optional']);
+
+const isZodType = (value: unknown): value is z.ZodType =>
+  typeof value === 'object' && value !== null && 'def' in value && '_zod' in value;
+
+/** The zod types directly inside a definition: fields, elements, options, inner types… */
+function childrenOf(def: object): z.ZodType[] {
+  return Object.values(def).flatMap((value: unknown) => {
+    if (isZodType(value)) return [value];
+    if (Array.isArray(value)) return value.filter(isZodType);
+    if (typeof value === 'object' && value !== null && !isZodType(value)) {
+      return Object.values(value).filter(isZodType);
+    }
+    return [];
+  });
+}
+
+const hasHandle = (type: z.ZodType, seen = new Set<object>()): boolean => {
+  if (handleKindOfType(type) !== undefined) return true;
+  const def = defOf(type);
+  if (seen.has(def)) return false;
+  seen.add(def);
+  return childrenOf(def).some((child) => hasHandle(child, seen));
+};
+
+/**
+ * The paths of the schema where a handle sits inside a wrapper the executor does not walk (a union, record, tuple,
+ * default, pipe…): its value would reach the command unresolved. Every tool input must have none (registry.test.ts).
+ */
+export function hiddenHandlePaths(type: z.ZodType, path = ''): string[] {
+  if (handleKindOfType(type) !== undefined) return [];
+  const def = defOf(type);
+  const kind = def.type ?? 'unknown';
+  if (!WALKED.has(kind)) return hasHandle(type) ? [`${path || '(input)'} (${kind})`] : [];
+  const at = (key: string) => (path === '' ? key : `${path}.${key}`);
+  if (kind === 'object') {
+    return Object.entries(def.shape ?? {}).flatMap(([key, field]) =>
+      hiddenHandlePaths(field, at(key)),
+    );
+  }
+  const inner = kind === 'array' ? def.element : def.innerType;
+  return inner ? hiddenHandlePaths(inner, kind === 'array' ? at('*') : path) : [];
 }
 
 /**
@@ -333,8 +326,8 @@ export async function resolveHandles(
   for (const { path, kind, handle } of args) {
     const found = issued.get(handle);
     if (!found) {
-      // The schema checked the kind's pattern; a string that is not a handle at all cannot get here.
-      (HANDLE.test(handle) ? unknown : wrongKind).push(path);
+      // The schema checked the kind's pattern; `I0` or `I01` pass it but are no handle the allocator writes.
+      (CANONICAL_HANDLE.test(handle) ? unknown : wrongKind).push(path);
     } else if (found.kind !== kind) wrongKind.push(path);
     else if (found.id === null) gone.push(path);
     else {

@@ -4,13 +4,8 @@ import { testId } from '@dawwen/testing';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { handleOf } from '../schema/index.js';
-import {
-  entityRef,
-  malformedHandlePaths,
-  memoryHandleMap,
-  resolveHandles,
-  withHandles,
-} from './handles.js';
+import { entityRef, malformedHandlePaths, resolveHandles, withHandles } from './handles.js';
+import { memoryHandleMap } from '../testing.js';
 
 const [a, b, c] = [testId(1), testId(2), testId(3)];
 /** The map in memory reads no transaction. */
