@@ -566,18 +566,23 @@ export interface Messages {
   "people.facts_dismissed": undefined;
   "people.facts_edit": { "fact": string };
   "people.facts_error_required": undefined;
-  "people.facts_error_sensitive": undefined;
   "people.facts_failed": undefined;
   "people.facts_field": undefined;
   "people.facts_offline": undefined;
   "people.facts_save": undefined;
   "people.facts_saved": undefined;
+  "people.facts_saved_sensitive": undefined;
   "people.facts_sensitive": undefined;
   "people.facts_sensitive_field": undefined;
   "people.facts_sensitive_hint": undefined;
   "people.facts_sensitive_marker": undefined;
   "people.facts_soon": undefined;
   "people.facts_suggested": undefined;
+  "people.facts_unmark": undefined;
+  "people.facts_unmark_confirm": undefined;
+  "people.facts_unmark_message": undefined;
+  "people.facts_unmark_title": undefined;
+  "people.facts_unmarked": undefined;
   "people.field_email": undefined;
   "people.field_name": undefined;
   "people.field_name_alt": undefined;
@@ -1812,18 +1817,23 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.facts_dismissed": "مش هتتحفظ.",
     "people.facts_edit": "تعديل «{fact}»",
     "people.facts_error_required": "المعلومة فاضية.",
-    "people.facts_error_sensitive": "دي معلومة حساسة (صحة أو دين أو سياسة)، ومكانها «ضيف معلومة حساسة».",
     "people.facts_failed": "ماتحفظتش، ومفيش حاجة اتغيرت.",
     "people.facts_field": "المعلومة",
     "people.facts_offline": "حفظ المعلومات وتعديلها بيشتغل بالإنترنت بس.",
     "people.facts_save": "حفظ",
     "people.facts_saved": "اتحفظت ✓",
+    "people.facts_saved_sensitive": "اتحفظت كمعلومة حساسة، مخفية عن الـAI ✓",
     "people.facts_sensitive": "معلومات حساسة",
     "people.facts_sensitive_field": "المعلومة الحساسة",
     "people.facts_sensitive_hint": "عن الصحة أو الدين أو السياسة. بتتحفظ على السيرفر بس، ودوّن مش بيستخدمها.",
     "people.facts_sensitive_marker": "حساسة",
     "people.facts_soon": "قبول الاقتراحات وتعديل المعلومات جاي قريب.",
     "people.facts_suggested": "اقتراحات: أحفظها؟",
+    "people.facts_unmark": "مش حساسة",
+    "people.facts_unmark_confirm": "أيوه، مش حساسة",
+    "people.facts_unmark_message": "هتبقى معلومة عادية: هتظهر على أجهزتك ودوّن هيقدر يستخدمها.",
+    "people.facts_unmark_title": "المعلومة دي مش حساسة؟",
+    "people.facts_unmarked": "بقت معلومة عادية.",
     "people.field_email": "البريد الإلكتروني",
     "people.field_name": "الاسم",
     "people.field_name_alt": "اسم تاني (بالإنجليزي مثلًا)",
@@ -3056,18 +3066,23 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.facts_dismissed": "Not kept.",
     "people.facts_edit": "Edit “{fact}”",
     "people.facts_error_required": "Type the fact.",
-    "people.facts_error_sensitive": "This is a sensitive fact (health, religion or politics). Add it with “Add a sensitive fact”.",
     "people.facts_failed": "It was not saved, and nothing changed.",
     "people.facts_field": "Fact",
     "people.facts_offline": "Saving and editing facts needs the internet.",
     "people.facts_save": "Save",
     "people.facts_saved": "Saved ✓",
+    "people.facts_saved_sensitive": "Saved as a sensitive fact, hidden from the AI ✓",
     "people.facts_sensitive": "Sensitive facts",
     "people.facts_sensitive_field": "Sensitive fact",
     "people.facts_sensitive_hint": "About health, religion or politics. It is kept on the server only, and Dawwen does not use it.",
     "people.facts_sensitive_marker": "Sensitive",
     "people.facts_soon": "Keeping suggestions and editing facts is coming soon.",
     "people.facts_suggested": "Suggestions: keep them?",
+    "people.facts_unmark": "Not sensitive",
+    "people.facts_unmark_confirm": "Yes, not sensitive",
+    "people.facts_unmark_message": "It becomes an ordinary fact: it shows on your devices and Dawwen can use it.",
+    "people.facts_unmark_title": "Is this fact not sensitive?",
+    "people.facts_unmarked": "It is an ordinary fact now.",
     "people.field_email": "Email",
     "people.field_name": "Name",
     "people.field_name_alt": "Other spelling (in English, for example)",

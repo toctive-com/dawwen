@@ -16,12 +16,11 @@ import { type PersonSectionProps, registerPersonSection, SectionFrame } from './
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
-/** Why a typed fact cannot be saved, or null. A normal fact must not name a sensitive category (D-090). */
-function factProblem(text: string, t: Translate, { sensitive }: { sensitive: boolean }) {
+/** Why a typed fact cannot be saved, or null. */
+function factProblem(text: string, t: Translate) {
   const fact = text.trim();
   if (fact.length === 0) return t('people.facts_error_required');
   if (fact.length > MEMORY_FACT_MAX) return t('people.error_too_long', { max: MEMORY_FACT_MAX });
-  if (!sensitive && isSensitiveFactText(fact)) return t('people.facts_error_sensitive');
   return null;
 }
 
@@ -62,7 +61,13 @@ function FactsSection({ person }: PersonSectionProps) {
         {groups.accepted.length > 0 && (
           <View role="list" style={styles.list} testID="facts-accepted">
             {groups.accepted.map((fact) => (
-              <Fact key={fact.id} fact={fact} isSensitive={false} writer={online} />
+              <Fact
+                key={fact.id}
+                fact={fact}
+                isSensitive={false}
+                writer={online}
+                onChange={reload}
+              />
             ))}
           </View>
         )}
@@ -160,7 +165,7 @@ function Suggestion({ fact, writer }: { fact: FactRow; writer: FactWriter | unde
   );
 }
 
-/** An accepted or a sensitive fact, with edit and delete. */
+/** An accepted or a sensitive fact, with edit and delete, and a sensitive one with "not sensitive". */
 function Fact({
   fact,
   isSensitive,
@@ -177,17 +182,22 @@ function Fact({
   const [draft, setDraft] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isUnmarking, setIsUnmarking] = useState(false);
 
   const save = async () => {
     if (!writer || draft === null) return;
-    const found = factProblem(draft, t, { sensitive: isSensitive });
+    const found = factProblem(draft, t);
     setProblem(found);
     if (found) return;
     if (draft.trim() === fact.fact) {
       setDraft(null);
       return;
     }
-    if (await change(() => writer.edit(fact.id, draft.trim()), t('people.facts_saved'))) {
+    // The owner's typing marks a normal fact sensitive when its text names health, religion or politics (F3.6
+    // Behavior 4a): it moves to the sensitive group, and the message says so.
+    const becomesSensitive = !isSensitive && isSensitiveFactText(draft);
+    const done = becomesSensitive ? t('people.facts_saved_sensitive') : t('people.facts_saved');
+    if (await change(() => writer.edit(fact.id, draft.trim()), done)) {
       setDraft(null);
       onChange?.();
     }
@@ -255,6 +265,47 @@ function Fact({
             }}
             testID={`fact-delete-${fact.id}`}
           />
+          {isSensitive && (
+            <Button
+              kind="quiet"
+              label={t('people.facts_unmark')}
+              isDisabled={isBusy}
+              onPress={() => {
+                setIsUnmarking(true);
+              }}
+              testID={`fact-unmark-${fact.id}`}
+            />
+          )}
+          <Dialog
+            isOpen={isUnmarking}
+            onClose={() => {
+              setIsUnmarking(false);
+            }}
+            title={t('people.facts_unmark_title')}
+            message={t('people.facts_unmark_message')}
+            actions={[
+              {
+                label: t('people.facts_unmark_confirm'),
+                isBusy,
+                onPress: () => {
+                  void change(() => writer.unmark(fact.id), t('people.facts_unmarked')).then(() => {
+                    setIsUnmarking(false);
+                    onChange?.();
+                  });
+                },
+                testID: `fact-unmark-confirm-${fact.id}`,
+              },
+              {
+                kind: 'secondary',
+                label: t('people.facts_cancel'),
+                onPress: () => {
+                  setIsUnmarking(false);
+                },
+              },
+            ]}
+          >
+            <Text isContent>{fact.fact}</Text>
+          </Dialog>
           <Dialog
             isOpen={isDeleting}
             onClose={() => {
@@ -349,7 +400,7 @@ function AddSensitive({
           kind="secondary"
           label={t('people.facts_save')}
           onPress={() => {
-            const found = factProblem(draft, t, { sensitive: true });
+            const found = factProblem(draft, t);
             setProblem(found);
             if (!found) setIsConfirming(true);
           }}

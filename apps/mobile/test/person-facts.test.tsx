@@ -91,7 +91,9 @@ const WORDS = {
     sensitiveField: 'المعلومة الحساسة',
     confirmTitle: 'أحفظ المعلومة دي؟ دي معلومة حساسة',
     confirmSave: 'أيوه، احفظها',
-    tooSensitive: 'دي معلومة حساسة (صحة أو دين أو سياسة)، ومكانها «ضيف معلومة حساسة».',
+    savedSensitive: 'اتحفظت كمعلومة حساسة، مخفية عن الـAI ✓',
+    unmark: 'مش حساسة',
+    unmarkConfirm: 'أيوه، مش حساسة',
     soon: 'قبول الاقتراحات وتعديل المعلومات جاي قريب.',
     offline: 'حفظ المعلومات وتعديلها بيشتغل بالإنترنت بس.',
   },
@@ -112,8 +114,9 @@ const WORDS = {
     sensitiveField: 'Sensitive fact',
     confirmTitle: 'Save this? It is a sensitive fact',
     confirmSave: 'Yes, save it',
-    tooSensitive:
-      'This is a sensitive fact (health, religion or politics). Add it with “Add a sensitive fact”.',
+    savedSensitive: 'Saved as a sensitive fact, hidden from the AI ✓',
+    unmark: 'Not sensitive',
+    unmarkConfirm: 'Yes, not sensitive',
     soon: 'Keeping suggestions and editing facts is coming soon.',
     offline: 'Saving and editing facts needs the internet.',
   },
@@ -125,6 +128,7 @@ function standIn(): jest.Mocked<FactWriter> {
     accept: jest.fn((_id: string) => Promise.resolve()),
     dismiss: jest.fn((_id: string) => Promise.resolve()),
     edit: jest.fn((_id: string, _fact: string) => Promise.resolve()),
+    unmark: jest.fn((_id: string) => Promise.resolve()),
     forget: jest.fn((_id: string) => Promise.resolve()),
     addSensitive: jest.fn((_personId: string, _fact: string) => Promise.resolve()),
     sensitiveFacts: jest.fn((_personId: string) => Promise.resolve([SENSITIVE])),
@@ -198,18 +202,40 @@ describe.each(LANGUAGES)('in %s', (language) => {
     expect(writer.dismiss).toHaveBeenCalledWith(WHATSAPP.id);
   });
 
-  test('an accepted fact is edited; a text that makes it sensitive is refused before the server', async () => {
+  test('an accepted fact is edited; an empty text is refused before the server', async () => {
     const writer = standIn();
     await open(language, writer);
     await fireEvent.press(screen.getByRole('button', { name: words.edit(EMAIL.fact) }));
     const field = screen.getByLabelText(words.field);
-    await fireEvent.changeText(field, 'بيروح الجامع كل يوم');
+    await fireEvent.changeText(field, '   ');
     await fireEvent.press(screen.getByRole('button', { name: words.save }));
-    expect(screen.getByText(words.tooSensitive)).toBeOnTheScreen();
     expect(writer.edit).not.toHaveBeenCalled();
     await fireEvent.changeText(field, '  بيفضّل الواتساب  ');
     await fireEvent.press(screen.getByRole('button', { name: words.save }));
     expect(writer.edit).toHaveBeenCalledWith(EMAIL.id, 'بيفضّل الواتساب');
+  });
+
+  test('[D-090] an edit that names health is saved without an error, as a sensitive fact', async () => {
+    const writer = standIn();
+    await open(language, writer);
+    await waitFor(() => expect(writer.sensitiveFacts).toHaveBeenCalledTimes(1));
+    await fireEvent.press(screen.getByRole('button', { name: words.edit(EMAIL.fact) }));
+    await fireEvent.changeText(screen.getByLabelText(words.field), 'بيروح الجامع كل يوم');
+    await fireEvent.press(screen.getByRole('button', { name: words.save }));
+    expect(writer.edit).toHaveBeenCalledWith(EMAIL.id, 'بيروح الجامع كل يوم');
+    expect(await screen.findByText(words.savedSensitive)).toBeOnTheScreen();
+    // The sensitive group is read again, where the fact now is.
+    expect(writer.sensitiveFacts).toHaveBeenCalledTimes(2);
+  });
+
+  test('"not sensitive" asks first, then unmarks the fact', async () => {
+    const writer = standIn();
+    await open(language, writer);
+    const row = await screen.findByTestId(`fact-${SENSITIVE.id}`);
+    await fireEvent.press(within(row).getByRole('button', { name: words.unmark }));
+    expect(writer.unmark).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: words.unmarkConfirm }));
+    expect(writer.unmark).toHaveBeenCalledWith(SENSITIVE.id);
   });
 
   test('delete asks first, then forgets the fact', async () => {

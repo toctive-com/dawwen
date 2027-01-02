@@ -8,7 +8,15 @@ import { executeCommand } from '../commands/execute.js';
 import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
 import { COMMANDS } from '../commands/registry.js';
 import type { Repo, Row } from '../commands/repo.js';
-import { acceptFact, editFact, forgetFact, MEMORY_COMMANDS, rejectFact } from './commands.js';
+import {
+  acceptFact,
+  editFact,
+  forgetFact,
+  MEMORY_COMMANDS,
+  markedFactId,
+  rejectFact,
+  unmarkSensitiveFact,
+} from './commands.js';
 
 const session = {
   tenantId: '01900000-0000-7000-8000-000000000001',
@@ -27,7 +35,11 @@ function factsRepo(rows: Row[]): Repo {
       return Promise.resolve(row ? { ...row } : undefined);
     },
     find: () => Promise.reject(new TypeError('not needed')),
-    insert: () => Promise.reject(new TypeError('not needed')),
+    insert: (_table, row) => {
+      // The Repo of the server stamps the caller as the author.
+      rows.push({ ...row, created_by: { kind: 'user', user_id: session.userId } });
+      return Promise.resolve();
+    },
     update: (_table, id, patch) => {
       Object.assign(find(id) ?? {}, patch);
       return Promise.resolve();
@@ -100,15 +112,10 @@ describe('the commands of facts about people (F3.6, D-052, D-090)', () => {
     expect(rows[0]).toMatchObject({ status: 'suggested' });
   });
 
-  test('edit changes an accepted fact; a normal fact cannot become sensitive by an edit', async () => {
+  test('edit changes an accepted fact; only accepted facts and real text are edited', async () => {
     const rows = [fact(1, { status: 'accepted' }), fact(2)];
     await run(rows, editFact, { id: FACT(1), fact: '  بتفضّل الواتساب  ' });
-    expect(rows[0]).toMatchObject({ fact: 'بتفضّل الواتساب' });
-    expect(await refusal(run(rows, editFact, { id: FACT(1), fact: 'بيروح الكنيسة' }))).toEqual([
-      'E_INVALID_ARGS',
-      'fact',
-      'sensitive',
-    ]);
+    expect(rows[0]).toMatchObject({ fact: 'بتفضّل الواتساب', sensitivity: 'normal' });
     expect(await refusal(run(rows, editFact, { id: FACT(2), fact: 'بيحب الشاي' }))).toEqual([
       'E_STATUS_TRANSITION',
       'status',
@@ -116,6 +123,50 @@ describe('the commands of facts about people (F3.6, D-052, D-090)', () => {
     expect(await refusal(run(rows, editFact, { id: FACT(1), fact: '   ' }))).toEqual([
       'E_INVALID_ARGS',
       'fact',
+    ]);
+  });
+
+  test('[D-090] an edit into health, religion or politics auto-marks the fact sensitive, as the owner’s', async () => {
+    const instruction = {
+      kind: 'user',
+      user_id: session.userId,
+      ref: { via: 'agent_instruction', confirmed: 'instruction', turn_id: FACT(9) },
+    };
+    const rows = [
+      fact(1, { status: 'accepted', created_by: { kind: 'pipeline' }, subject_id: FACT(7) }),
+      fact(2, { status: 'accepted', created_by: instruction }),
+    ];
+    await run(rows, editFact, { id: FACT(1), fact: 'بيروح الكنيسة' });
+    // «مسلم عليه» is a greeting, but the check fails closed: no dead end, the owner can unmark it.
+    await run(rows, editFact, { id: FACT(2), fact: 'مسلم عليه من بعيد' });
+    expect(rows).toMatchObject([
+      { fact: 'بتفضّل التواصل على الإيميل', sensitivity: 'normal', deleted_at: now.toISOString() },
+      { deleted_at: now.toISOString(), created_by: instruction },
+      {
+        id: markedFactId(session.tenantId, FACT(1)),
+        subject_id: FACT(7),
+        fact: 'بيروح الكنيسة',
+        sensitivity: 'sensitive',
+        ai_use_allowed: false,
+        status: 'accepted',
+        decided_at: now.toISOString(),
+        created_by: { kind: 'user', user_id: session.userId },
+      },
+      { id: markedFactId(session.tenantId, FACT(2)), sensitivity: 'sensitive' },
+    ]);
+  });
+
+  test('unmark makes a sensitive fact normal and drops its AI opt-in; a normal one is no change', async () => {
+    const rows = [
+      fact(1, { sensitivity: 'sensitive', status: 'accepted', ai_use_allowed: true }),
+      fact(2, { status: 'accepted' }),
+    ];
+    await run(rows, unmarkSensitiveFact, { id: FACT(1) });
+    expect(rows[0]).toMatchObject({ sensitivity: 'normal', ai_use_allowed: false });
+    expect(await run(rows, unmarkSensitiveFact, { id: FACT(2) })).toEqual([]);
+    expect(await refusal(run(rows, unmarkSensitiveFact, { id: FACT(9) }))).toEqual([
+      'E_NOT_FOUND',
+      'memory_facts',
     ]);
   });
 

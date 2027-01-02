@@ -6,8 +6,10 @@ import {
   type AnyCommand,
   editFact,
   forgetFact,
+  markedFactId,
   rejectFact,
   suggestableFacts,
+  unmarkSensitiveFact,
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
@@ -142,6 +144,32 @@ describe('[F4.4-AC8] facts on the person page, decided by the owner (D-052)', ()
     expect(await factOf(id)).toMatchObject({ sensitivity: 'sensitive', ai_use_allowed: false });
     await run(forgetFact, { id });
     expect((await factOf(id))?.deleted_at).toBeInstanceOf(Date);
+  });
+
+  test('[D-090] an edit into a sensitive text makes an owner-typed sensitive fact that passes the CHECKs', async () => {
+    const id = await addFact({
+      status: 'accepted',
+      decided_at: new Date(),
+      created_by: { kind: 'pipeline' },
+    });
+    await run(editFact, { id, fact: 'بيروح الكنيسة كل حد' });
+    expect((await factOf(id))?.deleted_at).toBeInstanceOf(Date);
+    const marked = await factOf(markedFactId(A, id));
+    expect(marked).toMatchObject({
+      subject_id: HASSAN,
+      source_item_id: NOTE,
+      fact: 'بيروح الكنيسة كل حد',
+      sensitivity: 'sensitive',
+      status: 'accepted',
+      ai_use_allowed: false,
+      created_by: { kind: 'user', user_id: session.userId },
+    });
+    // Unmarked by the owner, it is a normal accepted fact again, which the devices receive.
+    await run(unmarkSensitiveFact, { id: markedFactId(A, id) });
+    expect(await factOf(markedFactId(A, id))).toMatchObject({
+      sensitivity: 'normal',
+      deleted_at: null,
+    });
   });
 
   test('the shared filter: a suggestion that names health or religion is hidden and cannot be accepted', async () => {

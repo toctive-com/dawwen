@@ -62,6 +62,43 @@ describe('the sensitivity check of facts (F3.6 Behavior 4a, layer 1)', () => {
     }
   });
 
+  // The QA of #293: word forms, missing words and Franco spellings that the first lexicon let through.
+  test.each([
+    ...['hospitals', 'hospitalized', 'sickness', 'illnesses', 'diabetics', 'cancers'].map(
+      (word) => [word, 'health'] as const,
+    ),
+    ...['prayers', 'mosques', 'churches', 'muslims', 'christians'].map(
+      (word) => [word, 'religion'] as const,
+    ),
+    ...['voting', 'vote'].map((word) => [word, 'politics'] as const),
+    ...['علاجه', 'أدويته', 'دواؤه', 'مرضى', 'أمراض', 'مرضت', 'اتعالج'].map(
+      (word) => [word, 'health'] as const,
+    ),
+    ...['مسلمين', 'مسيحيين', 'مساجد', 'بيصلوا'].map((word) => [word, 'religion'] as const),
+    ...['الاخوان', 'انتخب'].map((word) => [word, 'politics'] as const),
+    ...['covid', 'stroke', 'heart attack', 'psychiatrist'].map((word) => [word, 'health'] as const),
+    ...['Islam', 'islamic', 'catholic', 'orthodox', 'رمضان', 'عمرة'].map(
+      (word) => [word, 'religion'] as const,
+    ),
+    ...['3ayyan', '3aian', 'mosta4fa'].map((word) => [word, 'health'] as const),
+    ['beysalli', 'religion'] as const,
+    ['ikhwani', 'politics'] as const,
+  ])('«%s» is %s in any of its forms', (word, category) => {
+    expect(sensitiveCategoriesOf(word)).toContain(category);
+    expect(sensitiveCategoriesOf(`قالوا إن ${word} من زمان`)).toContain(category);
+  });
+
+  test.each([
+    'شغال سكرتير في الشركة',
+    'ابنه في الجامعة',
+    'عمره 30 سنة',
+    'سايب إخوانه في البلد',
+    'still on the billing team',
+    'works at the pillow factory',
+  ])('«%s»: forms match whole words only, never a term inside another word', (fact) => {
+    expect(sensitiveCategoriesOf(fact)).toEqual([]);
+  });
+
   test('every term of the lexicon is found on its own', () => {
     for (const category of SENSITIVE_CATEGORIES) {
       for (const term of SENSITIVE_LEXICON[category]) {

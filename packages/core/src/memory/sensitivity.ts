@@ -14,12 +14,17 @@ export type SensitiveCategory = (typeof SENSITIVE_CATEGORIES)[number];
  * with another meaning too («سكر» in coffee) stays when the sensitive one is common: the check fails closed, and a
  * missed sensitive fact costs more than a suggestion that is not made. Words that are mostly something else («حاج» the
  * title, «عمره» his age, «اخوان» brothers, «معارض» exhibitions, «دين» a debt) are only in
- * phrases or left out.
+ * phrases, with the article («الإخوان»), spelled with «ة» («عمرة», see `MARBUTA_ONLY`) or left out.
  */
 export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly string[]>> = {
   health: [
     // Arabic
     'مرض',
+    'مرضى',
+    'أمراض',
+    'مرضت',
+    'اتعالج',
+    'صحة',
     'مرضه',
     'مرضها',
     'مريض',
@@ -71,6 +76,11 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'ill',
     'illness',
     'disease',
+    'covid',
+    'stroke',
+    'heart attack',
+    'psychiatrist',
+    'psychiatric',
     'diabetes',
     'diabetic',
     'cancer',
@@ -96,6 +106,9 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     // Franco
     '3ayan',
     '3ayana',
+    '3ayyan',
+    '3aian',
+    'mosta4fa',
     'mared',
     'marid',
     'mareed',
@@ -130,6 +143,13 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'مسيحية',
     'مسلم',
     'مسلمة',
+    'مساجد',
+    'كنايس',
+    'رمضان',
+    'عمل عمرة',
+    'بيطلع عمرة',
+    'إسلام',
+    'إسلامي',
     'قبطي',
     'يهودي',
     'شيعي',
@@ -142,6 +162,10 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'قرآن',
     'religion',
     'religious',
+    'islam',
+    'islamic',
+    'catholic',
+    'orthodox',
     'pray',
     'prays',
     'praying',
@@ -163,6 +187,7 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'bible',
     'bey2sally',
     'beysally',
+    'beysalli',
     'sayem',
     'sayma',
     'gam3',
@@ -176,6 +201,8 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'سياسية',
     'إخواني',
     'إخوانية',
+    'الإخوان',
+    'انتخب',
     'الإخوان المسلمين',
     'حزب',
     'انتخابات',
@@ -193,6 +220,7 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'election',
     'elections',
     'voted',
+    'vote',
     'brotherhood',
     'islamist',
     'leftist',
@@ -200,6 +228,7 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
     'regime',
     'ekhwan',
     'ekhwany',
+    'ikhwani',
     'ikhwan',
     'seyasa',
     'siyasa',
@@ -210,32 +239,106 @@ export const SENSITIVE_LEXICON: Readonly<Record<SensitiveCategory, readonly stri
   ],
 };
 
+/**
+ * Terms that only count when written with «ة»: folded, «عمرة» (the pilgrimage) is «عمره» (his age). Said as part of a
+ * phrase («بيعمل عمره») they are in the lexicon with either spelling.
+ */
+const MARBUTA_ONLY: Readonly<Record<string, SensitiveCategory>> = { عمرة: 'religion' };
+
 /** Letters that Arabic joins to the front of a word: «و», «ب», «ف», «ل», «ك» and the article, longest first. */
 const PREFIXES = ['وبال', 'وال', 'بال', 'فال', 'كال', 'لل', 'ال', 'و', 'ف', 'ب', 'ل'];
+/**
+ * Endings that Arabic joins to a word, folded (ة is ه): pronouns («علاجه», «أدويتها»), sound plurals («مسلمين»,
+ * «عمليات») and the plural of verbs («بيصلوا», «انتخبوا»). Longest first. «ه» alone is stripped only when the text
+ * wrote «ه», not «ة»: «الجامعة» is a university, not «جامع» with a pronoun.
+ */
+const ARABIC_ENDINGS = ['تهم', 'تها', 'هم', 'ها', 'ته', 'ين', 'ات', 'ون', 'وا', 'ه'];
+/** English endings, longest first: «hospitalized», «sickness», «churches», «voting», «prayers». */
+const ENGLISH_ENDINGS = ['ized', 'ness', 'ing', 'es', 'ed', 's'];
+/** The shortest stem an ending leaves: shorter ones are other words. */
+const STEM_MIN = 3;
+
+const ARABIC_LETTER = /\p{Script=Arabic}/u;
 /** A word of the text: letters and digits (Franco writes ع as 3). */
 const WORD = /[\p{L}\p{N}]+/gu;
+const MARKS = /[\u064B-\u065F\u0670\u0640]/g;
 
-const wordsOf = (text: string): string[] => normalizeArabic(text).match(WORD) ?? [];
+/** The words of a text as written, without harakat and tatweel: «ة» is still there. */
+const rawWordsOf = (text: string): string[] =>
+  text.normalize('NFKC').toLowerCase().replace(MARKS, '').match(WORD) ?? [];
 
-/** The word, and the word without each prefix that leaves at least two letters. */
-function formsOf(word: string): string[] {
-  const forms = [word];
+/**
+ * Franco and English spellings of one sound, folded the same way on both sides: «4» is «sh», y is i, u is o, and a
+ * doubled letter is one («3ayyan», «3aian» and «3ayan» meet).
+ */
+const latinKey = (word: string): string =>
+  word
+    .replaceAll('4', 'sh')
+    .replaceAll('ee', 'i')
+    .replaceAll('oo', 'o')
+    .replaceAll('y', 'i')
+    .replaceAll('u', 'o')
+    .replace(/(.)\1+/g, '$1');
+
+/** A folded Arabic word without each ending, with the letter that the ending replaced where Arabic drops one. */
+function arabicStems(word: string, pronounHa: boolean): string[] {
+  const stems: string[] = [];
+  for (const ending of ARABIC_ENDINGS) {
+    if (!word.endsWith(ending) || (ending === 'ه' && !pronounHa)) continue;
+    const stem = word.slice(0, -ending.length);
+    if (stem.length < STEM_MIN) continue;
+    stems.push(stem);
+    // «أدويته» ← «أدوية», «عمليات» ← «عملية»: the ة of the word comes back.
+    if (ending.startsWith('ت') || ending === 'ات') stems.push(`${stem}ه`);
+    // «بيصلوا» ← «بيصلي»: a verb ending in ي loses it before وا.
+    if (ending === 'وا' || ending === 'ون') stems.push(`${stem}ي`);
+    // «دواؤه» ← «دواء»: folded, the hamza's seat is left.
+    if (stem.endsWith('او')) stems.push(stem.slice(0, -1));
+  }
+  return stems;
+}
+
+/** Every form of a word of the text that the lexicon may hold, folded. */
+function formsOf(raw: string): string[] {
+  const word = normalizeArabic(raw);
+  if (!ARABIC_LETTER.test(word)) {
+    const stems = [word];
+    for (const ending of ENGLISH_ENDINGS) {
+      if (word.endsWith(ending) && word.length - ending.length >= STEM_MIN) {
+        const stem = word.slice(0, -ending.length);
+        // «voting» ← «vote».
+        stems.push(stem, `${stem}e`);
+      }
+    }
+    return stems.map(latinKey);
+  }
+  const bare = [word];
   for (const prefix of PREFIXES) {
     if (word.startsWith(prefix) && word.length - prefix.length >= 2) {
-      forms.push(word.slice(prefix.length));
+      bare.push(word.slice(prefix.length));
     }
   }
-  return forms;
+  const pronounHa = !raw.endsWith('ة');
+  return bare.flatMap((form) => [form, ...arabicStems(form, pronounHa)]);
 }
+
+/** The word without its longest prefix, when that leaves two letters: «والضغط» → «ضغط». */
+function withoutPrefix(word: string): string {
+  const prefix = PREFIXES.find((p) => word.startsWith(p) && word.length - p.length >= 2);
+  return prefix ? word.slice(prefix.length) : word;
+}
+
+/** The key of a lexicon term or of a word of the text that needs no ending stripped. */
+const keyOf = (word: string): string => (ARABIC_LETTER.test(word) ? word : latinKey(word));
 
 interface Folded {
   words: ReadonlySet<string>;
-  /** Phrases, as words joined by one space, each with a space on both ends. */
+  /** Phrases, as keys joined by one space, each with a space on both ends. */
   phrases: readonly string[];
 }
 
 function fold(terms: readonly string[]): Folded {
-  const folded = terms.map((term) => wordsOf(term).join(' '));
+  const folded = terms.map((term) => rawWordsOf(term).map(normalizeArabic).map(keyOf).join(' '));
   return {
     words: new Set(folded.filter((term) => !term.includes(' '))),
     phrases: folded.filter((term) => term.includes(' ')).map((term) => ` ${term} `),
@@ -248,15 +351,28 @@ const FOLDED: Readonly<Record<SensitiveCategory, Folded>> = {
   politics: fold(SENSITIVE_LEXICON.politics),
 };
 
-/** The sensitive categories that a fact's text names, in the order of `SENSITIVE_CATEGORIES`. Empty: none found. */
+/**
+ * The sensitive categories that a fact's text names, in the order of `SENSITIVE_CATEGORIES`. Empty: none found. Whole
+ * words only, in any of their forms: a term inside another word («سكرتير») is no match.
+ */
 export function sensitiveCategoriesOf(text: string): SensitiveCategory[] {
-  const words = wordsOf(text);
-  const forms = words.map(formsOf);
+  const raws = rawWordsOf(text);
+  const forms = raws.map(formsOf);
   // Phrases match on the words as written and on the words without their prefixes: «والضغط» ends «عنده ضغط» too.
-  const lines = [` ${words.join(' ')} `, ` ${forms.map((f) => f.at(-1)).join(' ')} `];
+  const lines = [
+    ` ${raws.map((raw) => keyOf(normalizeArabic(raw))).join(' ')} `,
+    ` ${raws.map((raw) => keyOf(withoutPrefix(normalizeArabic(raw)))).join(' ')} `,
+  ];
+  const marbuta = new Set(
+    raws.flatMap((raw) => {
+      const category = MARBUTA_ONLY[raw] ?? MARBUTA_ONLY[withoutPrefix(raw)];
+      return category ? [category] : [];
+    }),
+  );
   return SENSITIVE_CATEGORIES.filter((category) => {
     const { words: terms, phrases } = FOLDED[category];
     return (
+      marbuta.has(category) ||
       forms.some((wordForms) => wordForms.some((form) => terms.has(form))) ||
       phrases.some((phrase) => lines.some((line) => line.includes(phrase)))
     );
