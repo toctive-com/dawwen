@@ -178,7 +178,7 @@ async function runWrite(
   // stay true until this transaction ends.
   await lockAgentWrites(tx, session.tenantId, session.userId);
 
-  const previous = await agentCallGroup(tx, toolCallId);
+  const previous = await agentCallGroup(tx, { userId: session.userId, toolCallId });
   if (previous) {
     return {
       ...id,

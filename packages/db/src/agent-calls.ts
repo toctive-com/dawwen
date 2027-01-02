@@ -18,16 +18,21 @@ export async function lockAgentWrites(tx: Transaction, tenantId: string, userId:
   );
 }
 
-/** The group of the agent that a tool call wrote, with its changes in order; undefined when it has not run. */
+/**
+ * The group of the agent that a tool call of this user wrote, with its changes in order; undefined when it has not run.
+ * The user narrows the search to the `(tenant_id, user_id, created_at)` index; `agent_tool_calls.idempotency_key`
+ * (UNIQUE, T3.1) replaces this lookup once it exists.
+ */
 export async function agentCallGroup(
   tx: Transaction,
-  toolCallId: string,
+  { userId, toolCallId }: { userId: string; toolCallId: string },
 ): Promise<{ groupId: string; changes: Change[] } | undefined> {
   const [group] = await tx
     .select({ id: action_groups.id })
     .from(action_groups)
     .where(
       and(
+        eq(action_groups.user_id, userId),
         eq(action_groups.source, 'agent'),
         sql`${action_groups.source_ref} ->> 'tool_call_id' = ${toolCallId}`,
       ),
