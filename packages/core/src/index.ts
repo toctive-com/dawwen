@@ -142,6 +142,25 @@ export {
   type TierWorkspace,
 } from './agent/predict-tier.js';
 export { AGENT_RISKS, type AgentRisk, BULK_THRESHOLD, maxAgentRisk } from './agent/risk.js';
+export {
+  CONFIRMATION_TTL_MS,
+  confirmationExpiresAt,
+  type Decision,
+  type DecisionResult,
+  decideToolCall,
+  entityRefOf,
+  isConfirmationExpired,
+  TERMINAL_TOOL_CALL_STATUSES,
+  TOOL_CALL_EVENTS,
+  TOOL_CALL_MOVES,
+  TOOL_CALL_STATUSES,
+  TOOL_CALL_TRANSITIONS,
+  type ToolCallEvent,
+  type ToolCallStatus,
+  toolCallStatusSchema,
+  type ToolCallTransition,
+  transitionToolCall,
+} from './agent/confirmation.js';
 export { normalizeArabic } from './text/normalize.js';
 export { numbersIn, toWesternDigits } from './text/digits.js';
 export { prepassArabic } from './text/prepass.js';
