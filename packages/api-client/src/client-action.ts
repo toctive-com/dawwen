@@ -3,7 +3,9 @@
 // result that changes what this device shows, never data. `set_scope` of `workspaces.switch` sets `activeScope`, so
 // "افتحلي شغل النور" always changes the visible scope. The agent transport (T3.1-05) gives each tool result's directive
 // here; the app binds the handlers to its stores (`useActiveScope().setScope` of `@dawwen/sync/client`).
-import { type ActiveScope, type ClientActionType, clientActionSchema } from '@dawwen/core';
+// The subpath, not the root of core: the root would bring all of core into the first web route (web budgets).
+import { type ClientActionType, clientActionSchema } from '@dawwen/core/client-action';
+import type { ActiveScope } from '@dawwen/core/workspaces';
 import { z } from 'zod';
 
 /** What the app does for each directive. */

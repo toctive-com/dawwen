@@ -31,6 +31,11 @@
       "types": "./dist/workspaces.d.ts",
       "default": "./dist/workspaces.js"
     },
+    "./client-action": {
+      "@dawwen/source": "./src/agent/client-action.ts",
+      "types": "./dist/agent/client-action.d.ts",
+      "default": "./dist/agent/client-action.js"
+    },
     "./deep-link": {
       "@dawwen/source": "./src/deep-link.ts",
       "types": "./dist/deep-link.d.ts",
