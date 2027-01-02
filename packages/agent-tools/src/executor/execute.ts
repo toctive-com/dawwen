@@ -2,7 +2,8 @@
 // The executor of the agent tools (E3 F3.2 Behavior 3, 02-architecture §5.3-§5.4, T3.2-03): takes one tool call of the
 // model and runs it, or refuses it, or holds it for the owner. Order:
 //
-//   1. the tool of the wire name, on this step's allow-list → 2. the arguments, by the tool's zod schema → 3. the risk
+//   1. the tool of the wire name, on this step's allow-list → 2. the arguments, by the tool's zod schema, their handles
+//   resolved to ids by the conversation's map (Behavior 3a) → 3. the risk
 //   of these arguments, and the channel/taint rules of that tier → 4. in one transaction of the session's tenant: the
 //   conversation's workspace; for a write, the agent's write lock, a replay check, the escalations known before running
 //   (bulk, external, tainted), the write caps, then the command calls in a savepoint, checked for the escalations only
@@ -12,7 +13,10 @@
 // The tenant and the user come from the session only: a row of another tenant is invisible under row-level security,
 // so a call that names one fails as not found and writes nothing (F3.2-AC5).
 //
-// Not here yet: handle resolution (`I12` → uuid, T3.2-20) runs before step 2 once it lands; the `agent_tool_calls` row
+// The projection the model reads names entities by handles, issued by the same map (`withHandles`).
+//
+// Not here yet: the map of `agent_handles` and its rejection counters (T3.2-20; `TurnContext.handles` is where it plugs
+// in, `memoryHandleMap` until then); the `agent_tool_calls` row
 // and the stored result are the runner's (T3.1-17, T3.4-02), which persists this outcome; the unique
 // `agent_tool_call_executions` row that makes concurrent confirmations exactly-once is T3.2-17. Until then a replay is
 // found by the action group's `source_ref.tool_call_id`, under a per-user advisory lock, and must have the same
@@ -43,8 +47,8 @@ import {
   runCommands,
   type Transaction,
 } from '@dawwen/db';
-import type { AnyTool, CommandTool } from '../define.js';
-import type { Catalog, PreviewContext, PreviewLocale, Risk } from '../schema/index.js';
+import type { AnyTool, CommandTool, QueryContext } from '../define.js';
+import type { Catalog, PreviewContext, PreviewLocale, Risk, ToolInput } from '../schema/index.js';
 import { riskOf } from '../schema/index.js';
 import {
   AGENT_WRITE_LIMITS,
@@ -61,6 +65,7 @@ import {
   workspacesOf,
   type WriteLimits,
 } from './gates.js';
+import { type HandleMap, resolveHandles, withHandles } from './handles.js';
 import { argsHashOf, type CallPosition, idempotencyKeyOf, toolCallIdOf } from './keys.js';
 import type { Escalation, ModelError, ToolCallOutcome } from './outcome.js';
 
@@ -77,6 +82,8 @@ export interface TurnContext extends TurnPolicy {
   /** The signed-in owner: the only source of the tenant and the user. */
   session: Session;
   turnId: string;
+  /** The handles of the conversation: resolves those of the arguments, issues those of the result (Behavior 3a). */
+  handles: HandleMap;
 }
 
 export interface ExecutorDependencies {
@@ -116,7 +123,9 @@ export async function executeToolCall(
   if (refused) return { ...id, status: 'rejected', error: refused };
   const parsed = parseInput(tool, call.args);
   if (!parsed.ok) return { ...id, status: 'rejected', error: parsed.error };
-  const input = parsed.value as Input;
+  const resolved = await resolveHandles(tool.input as ToolInput, parsed.value, turn.handles);
+  if (!resolved.ok) return { ...id, status: 'rejected', error: resolved.error };
+  const input = resolved.value as Input;
   const risk = riskOf(tool, input, { workspaceId: turn.workspaceId });
   const tierRefused = checkTier(tool, risk, turn);
   if (tierRefused) return { ...id, status: 'rejected', error: tierRefused };
@@ -130,23 +139,13 @@ export async function executeToolCall(
       }
     }
     if (tool.kind === 'query') {
-      const now = deps.now().toISOString();
-      const rows: unknown = await tool.query(
-        {
-          workspaceId: turn.workspaceId,
-          session: turn.session,
-          now,
-          get: (table, rowId) => repo.get(table, rowId),
-          find: (table, where) => repo.find(table, where),
-        },
-        input,
-      );
+      const rows: unknown = await tool.query(queryContext(tx, turn, deps), input);
       return {
         ...id,
         status: 'executed',
         risk,
         input,
-        result: tool.project(rows, input),
+        result: await withHandles(tool.project(rows, input), turn.handles),
         actionGroupId: undefined,
         replayed: false,
       };
@@ -206,7 +205,7 @@ async function runWrite(
       status: 'executed',
       risk,
       input,
-      result: tool.project({ changes: previous.changes }, input),
+      result: await withHandles(tool.project({ changes: previous.changes }, input), turn.handles),
       actionGroupId: previous.groupId,
       replayed: true,
     };
@@ -216,19 +215,26 @@ async function runWrite(
     ar: tool.describe(input, deps.preview('ar')),
     en: tool.describe(input, deps.preview('en')),
   };
-  const hold = (escalations: readonly Escalation[], lockedFields: readonly string[]) =>
-    ({
-      ...id,
-      status: 'awaiting_confirmation',
-      risk: escalations.includes('cross_workspace') && risk === 'write' ? 'bulk' : risk,
-      escalations,
-      input,
-      lockedFields,
-      preview,
-    }) as const;
+  // Read after the dry run was rolled back, so the card shows the data as it is.
+  const hold = async (
+    escalations: readonly Escalation[],
+    lockedFields: readonly string[],
+  ): Promise<ToolCallOutcome> => ({
+    ...id,
+    status: 'awaiting_confirmation',
+    risk: escalations.includes('cross_workspace') && risk === 'write' ? 'bulk' : risk,
+    escalations,
+    input,
+    lockedFields,
+    preview,
+    card: tool.confirm ? await tool.confirm.card(queryContext(tx, turn, deps), input) : null,
+  });
 
   const { approval } = turn;
-  const known = escalationsBefore(risk, turn);
+  const known = [
+    ...escalationsBefore(risk, turn),
+    ...(tool.confirm ? [tool.confirm.escalation] : []),
+  ];
   const now = deps.now();
   // A call that will be held is not stopped by the caps: the owner decides it, and an approved call is the owner's.
   if (approval === null && known.length === 0) {
@@ -288,12 +294,12 @@ async function runWrite(
       status: 'executed',
       risk,
       input,
-      result: tool.project({ changes: run.changes }, input),
+      result: await withHandles(tool.project({ changes: run.changes }, input), turn.handles),
       actionGroupId: run.groupId,
       replayed: false,
     };
   } catch (error) {
-    if (error instanceof HoldForOwner) return hold(error.escalations, error.lockedFields);
+    if (error instanceof HoldForOwner) return await hold(error.escalations, error.lockedFields);
     const refusal = refusalOf(error);
     if (refusal) return { ...id, status: 'failed', error: refusal };
     throw error;
@@ -301,6 +307,22 @@ async function runWrite(
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** What a read query, and the card of a held call, may read: the rows of the tenant, nothing written. */
+function queryContext(
+  tx: Transaction,
+  turn: TurnContext,
+  deps: ExecutorDependencies,
+): QueryContext {
+  const repo = createRepo(tx, turn.session.tenantId, agentActor(turn), turn.session.userId);
+  return {
+    workspaceId: turn.workspaceId,
+    session: turn.session,
+    now: deps.now().toISOString(),
+    get: (table, rowId) => repo.get(table, rowId),
+    find: (table, where) => repo.find(table, where),
+  };
+}
 
 /** The agent acting for the owner of the session (§3.4 rule 13: from the server, never from the call). */
 const agentActor = (turn: TurnContext) => ({
